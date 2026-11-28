@@ -47,6 +47,7 @@ impl Loader {
         let r = s.advance(conn, &base, &mut self.inflight, until);
         s.page.swap_dom(dom);
         self.script_notes.extend(s.page.take_notes());
+        s.navigation = s.page.take_navigation().or(s.navigation.take());
         r?;
         let ran = s.ran > 0;
         self.live_ran |= ran;
@@ -106,6 +107,9 @@ impl Page {
     /// When the running script next has work, and the network connection
     /// whose responses it waits on; `None` without one.
     pub(crate) fn script_wake(&self) -> Option<(Option<Duration>, Option<RawFd>)> {
+        if self.script_navs > 0 && !matches!(self.loader.stage, Stage::Idle) {
+            return Some(self.script_load_wake());
+        }
         let s = self.loader.live.as_ref().filter(|_| matches!(self.loader.stage, Stage::Idle))?;
         let waiting = !self.loader.is_idle();
         let conn = self.conn.as_ref().filter(|_| waiting);
@@ -114,10 +118,24 @@ impl Page {
         Some((due, conn.map(NetConn::fd)))
     }
 
-    /// A turn of the running script: what is due and what has arrived,
-    /// without waiting for more.
+    /// The wake of a load script started, which goes on between
+    /// requests as the document it left would have: when its responses
+    /// arrive, and, once its scripts run, when their timers are due.
+    fn script_load_wake(&self) -> (Option<Duration>, Option<RawFd>) {
+        let conn = self.conn.as_ref();
+        let due = match &self.loader.stage {
+            _ if conn.is_some_and(NetConn::has_frame) => Some(Duration::ZERO),
+            Stage::Scripts(s) => s.due(),
+            _ => None,
+        };
+        (due, conn.map(NetConn::fd))
+    }
+
+    /// A turn of the running script, or of the load a script started:
+    /// what is due and what has arrived, without waiting for more.
     pub(crate) fn peek_scripts(&mut self, env: &Env) {
-        if self.loader.live.is_some() {
+        let script_load = self.script_navs > 0 && !matches!(self.loader.stage, Stage::Idle);
+        if self.loader.live.is_some() || script_load {
             let _ = self.settle(Instant::now() + PEEK, env);
         }
     }

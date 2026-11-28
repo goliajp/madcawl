@@ -26,6 +26,7 @@ use super::loader::{Loaded, Loader, Pending, Stage};
 use super::cookies::Cookies;
 use super::net::NetConn;
 use super::script_fetch::{ScriptFetch, ScriptFetches, ScriptResponse};
+pub use super::script_nav::ScriptNavigation;
 
 /// The most script sources one document fetches; past it a script's
 /// fetch fails at once, as an `error` event.
@@ -63,9 +64,12 @@ pub trait ScriptPage {
     /// neither.
     fn due(&self) -> Option<Duration>;
     /// What happened since the last call that the page's request log
-    /// shows: exceptions nothing caught, navigations script asked for
-    /// that were not followed; a line each.
+    /// shows, such as exceptions nothing caught; a line each. The
+    /// navigations script asked for are not among them.
     fn take_notes(&mut self) -> Vec<String>;
+    /// The last navigation script asked for since the last call, which
+    /// cancels the ones before it.
+    fn take_navigation(&mut self) -> Option<ScriptNavigation>;
     /// Exchange the document script runs on with `dom`: the page takes
     /// it once the window has loaded, and gives it back for each turn of
     /// the script after that, and before the page drops the script.
@@ -126,7 +130,7 @@ pub(crate) fn open(
     super::watch::stage("script");
     let page = open(&html, &url, cookies, limit);
     super::watch::stage("network");
-    Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, status })
+    Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })
 }
 
 /// A document waiting for its scripts, and what its commit will say.
@@ -149,7 +153,9 @@ pub(crate) struct Scripting {
     /// arrives still wakes it at once.
     pub(crate) quiet_until: Option<Instant>,
     pub(crate) url: String,
-    masked: bool,
+    pub(crate) masked: bool,
+    /// The navigation script asked for last, for the page to follow
+    pub(crate) navigation: Option<ScriptNavigation>,
     status: u16,
 }
 
@@ -162,6 +168,7 @@ impl Loader {
         let until = self.turn_end();
         let loaded = s.advance(conn, &base, &mut self.inflight, until)?;
         self.script_notes.extend(s.page.take_notes());
+        s.navigation = s.page.take_navigation().or(s.navigation.take());
         if !loaded {
             self.stage = Stage::Scripts(s);
             return Ok(None);

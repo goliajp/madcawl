@@ -2,7 +2,7 @@
 //! request was — method, URL, status, size, how long to the response
 //! head and to the end — a bounded ring of load errors, and one of what
 //! the page's scripts did that an agent needs to see (uncaught
-//! exceptions, navigations not followed). No bodies, no headers: the
+//! exceptions, navigations followed or not). No bodies, no headers: the
 //! URLs come in with the values of password fields already masked by
 //! the page. Script notes may hold URLs and what a page wrote into its
 //! messages, so they go to this log only, read by the `requests` call,

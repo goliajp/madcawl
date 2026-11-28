@@ -217,7 +217,7 @@ impl Loader {
             if let Some(out) = out {
                 return Ok(out);
             }
-            if ran || self.is_idle() && !self.live_due(deadline) {
+            if ran || self.navigation_asked() || self.is_idle() && !self.live_due(deadline) {
                 return Ok(Loaded::Pending);
             }
             let Some(f) = conn.next(self.read_until(deadline))? else {

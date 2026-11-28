@@ -3,7 +3,7 @@
 //! navigation of its own: a navigation script asks for that would leave
 //! the document (a URL that differs in more than its fragment, a
 //! reload, a traversal) is noted for the embedder
-//! ([`DomHost::take_notes`]) and not followed. A fragment
+//! ([`DomHost::take_notes`]), which may follow it. A fragment
 //! navigation and `pushState` / `replaceState` change the URL in place,
 //! with no `hashchange` or `popstate` event.
 
@@ -17,10 +17,14 @@ use crate::host::DomHost;
 use crate::notes::Note;
 use crate::side::SideRef;
 
-/// The longest URL a recorded navigation keeps.
+/// The longest URL a navigation's note shows.
 const MAX_URL: usize = 2048;
+/// The longest URL a navigation is recorded to, as browsers refuse
+/// longer ones.
+const MAX_NAVIGATION_URL: usize = 2 << 20;
 
-/// What a navigation script asked for and the host did not follow.
+/// What a navigation script asked for, for the embedder to follow or
+/// not.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Navigation {
     /// `location.href = url`, `location.assign(url)`
@@ -36,8 +40,8 @@ pub enum Navigation {
 impl fmt::Display for Navigation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Navigation::Assign(u) => write!(f, "assign {u}"),
-            Navigation::Replace(u) => write!(f, "replace {u}"),
+            Navigation::Assign(u) => write!(f, "assign {}", cut(u)),
+            Navigation::Replace(u) => write!(f, "replace {}", cut(u)),
             Navigation::Reload => f.write_str("reload"),
             Navigation::Traverse(d) => write!(f, "traverse {d:+}"),
         }
@@ -73,16 +77,15 @@ impl<E: Engine> Nav<E> {
     }
 }
 
-fn cut(u: &Url) -> String {
-    let s = u.as_str();
+fn cut(s: &str) -> std::borrow::Cow<'_, str> {
     if s.len() <= MAX_URL {
-        return s.to_owned();
+        return s.into();
     }
     let mut end = MAX_URL;
     while !s.is_char_boundary(end) {
         end -= 1;
     }
-    format!("{}…", &s[..end])
+    format!("{}…", &s[..end]).into()
 }
 
 /// `u` without its fragment.
@@ -167,7 +170,10 @@ impl<E: Engine> DomHost<E> {
             self.nav.url = url;
             return;
         }
-        let s = cut(&url);
+        if url.as_str().len() > MAX_NAVIGATION_URL {
+            return;
+        }
+        let s = url.as_str().to_owned();
         self.record_navigation(if replace { Navigation::Replace(s) } else { Navigation::Assign(s) });
     }
 

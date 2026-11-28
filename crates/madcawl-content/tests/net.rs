@@ -34,10 +34,10 @@ s.onerror = () => { s.remove(); f(); }; document.querySelector('head').appendChi
 f();
 </script>"#;
 
-/// A page whose script reads its URL, asks to navigate away and throws.
-const ERRORS: &str = r#"<!doctype html><title>Errors</title><p id=out></p><script>
-document.getElementById('out').textContent = location.pathname + location.search + '|' + atob(btoa('ok'));
-location.assign('/elsewhere?token=t1');
+/// A page whose script asks to navigate to what it read of its URL,
+/// and throws.
+const ERRORS: &str = r#"<!doctype html><title>Errors</title><script>
+location.assign('/elsewhere?seen=' + encodeURIComponent(location.pathname + location.search + '|' + atob(btoa('ok'))));
 throw new TypeError('boom at ' + location.hostname);
 </script>"#;
 
@@ -68,6 +68,7 @@ fn route(s: &mut TcpStream, path: &str, cookie: &str) -> bool {
         "/endless" => respond(s, "200 OK", "Content-Type: text/html\r\n", ENDLESS.as_bytes()),
         "/moved" => respond(s, "302 Found", "Location: /errors?from=moved\r\n", b""),
         "/errors?from=moved" => respond(s, "200 OK", "Content-Type: text/html\r\n", ERRORS.as_bytes()),
+        p if p.starts_with("/elsewhere?") => respond(s, "200 OK", "Content-Type: text/html\r\n", b"<p>elsewhere</p>"),
         "/defer.js" => respond(s, "200 OK", JS, b"log('defer')"),
         "/slow.js" => {
             std::thread::sleep(Duration::from_millis(300));
@@ -110,19 +111,22 @@ fn an_iframe_s_document_of_the_page_s_origin_comes_over_its_connection() {
 }
 
 /// The page's URL is where the redirect led; what its script threw and
-/// the navigation it asked for show in the page's request log.
+/// the navigation it asked for, which the page follows, show in its
+/// request log.
 #[test]
-fn a_page_s_uncaught_exceptions_and_unfollowed_navigations_show_in_its_request_log() {
+fn a_page_s_uncaught_exceptions_and_followed_navigations_show_in_its_request_log() {
     let origin = site(route);
     let mut h = Host::start();
     let opened = h.call("open", &format!("{{\"path\":{}}}", json::s(&format!("{origin}/moved")).to_json()));
     let page = opened.split_whitespace().nth(1).unwrap().to_owned();
     let text = h.call("read", &format!(r#"{{"page":"{page}"}}"#));
-    assert!(text.contains("/errors?from=moved|ok"), "{text}");
+    assert!(text.contains("elsewhere"), "{text}");
     let log = h.call("requests", &format!(r#"{{"page":"{page}"}}"#));
-    assert!(log.contains("script: uncaught exception: TypeError: boom at 127.0.0.1 @inline:4:"), "{log}");
-    // the document is still loading, so the navigation would replace it
-    assert!(log.contains(&format!("script: navigation not followed: replace {origin}/elsewhere?token=t1")), "{log}");
+    assert!(log.contains("script: uncaught exception: TypeError: boom at 127.0.0.1 @inline:3:"), "{log}");
+    // the document is still loading, so the navigation replaces it
+    let to = format!("{origin}/elsewhere?seen=%2Ferrors%3Ffrom%3Dmoved%7Cok");
+    assert!(log.contains(&format!("script: navigation: replace {to}")), "{log}");
+    assert!(log.contains(&format!("document GET {to} 200")), "{log}");
 }
 
 #[test]
