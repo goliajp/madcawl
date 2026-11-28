@@ -19,6 +19,7 @@ use super::{Shared, code, error_frame};
 
 mod act;
 mod display;
+mod display_input;
 mod listing;
 mod open;
 mod restore;

@@ -47,6 +47,7 @@ dependencies = [
  "madcawl-mcp",
  "madcawl-shell",
  "madcawl-str",
+ "madcawl-wire",
 ]
 
 [[package]]

@@ -181,6 +181,11 @@ impl Loader {
         matches!(self.stage, Stage::Idle) && self.inflight.iter().all(|(_, p)| p.done)
     }
 
+    /// Whether a response is still owed.
+    pub fn awaits_response(&self) -> bool {
+        self.inflight.iter().any(|(_, p)| !p.done)
+    }
+
     /// What is still in flight, a line each.
     pub fn lines(&self) -> Vec<String> {
         self.inflight.iter().filter(|(_, p)| !p.done).map(|(_, p)| p.line()).collect()

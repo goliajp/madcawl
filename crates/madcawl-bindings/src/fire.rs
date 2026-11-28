@@ -2,8 +2,9 @@
 
 use madcawl_dom::NodeId;
 use madcawl_js::{Engine, Halt, Host, Root};
-use madcawl_str::Atom;
+use madcawl_str::{Atom, atom};
 
+use crate::event::Target;
 use crate::host::DomHost;
 
 impl<E: Engine> DomHost<E> {
@@ -53,6 +54,14 @@ impl<E: Engine> DomHost<E> {
         self.recover(e);
         self.settle(e);
         called
+    }
+
+    /// A key the person pressed: `keydown`, then `keyup`, trusted and
+    /// bubbling, at `target`.
+    pub fn fire_key(&mut self, e: &mut E, target: NodeId) {
+        for ty in [atom!("keydown"), atom!("keyup")] {
+            self.fire_simple(e, Target::Node(target), ty, true);
+        }
     }
 
     pub fn listener_count(&self, n: NodeId) -> usize {

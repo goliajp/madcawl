@@ -1,6 +1,7 @@
 //! A test display end, plain Rust with no window: a host started as its
 //! own process with `--isolate`, a connection playing the display end,
-//! and a pane's display channel with shared-memory buffers it maps.
+//! and a pane's display channel with shared-memory buffers it maps. The
+//! test crate names the host's executable, `EXE` at its root.
 #![allow(dead_code)]
 
 pub mod png;
@@ -17,7 +18,7 @@ use madcawl_wire::os::{self, Mapping};
 use madcawl_wire::shm::Header;
 use madcawl_wire::{Frame, FrameError, Hello, Outcome};
 
-pub const EXE: &str = env!("CARGO_BIN_EXE_madcawl-shell");
+use crate::EXE;
 
 pub const PAGE: &str = r#"<!doctype html><title>Pane</title>
 <main><h1>Vec in std</h1>
@@ -155,15 +156,21 @@ pub fn display_end(h: &Host) -> Link {
 
 /// Opens `url` in a pane of `w` by `h` CSS px at `scale` hundredths;
 /// what the host said and the display channel, past its hello.
-pub fn open_pane(l: &mut Link, url: &str, (w, h): (u32, u32), scale: u32) -> (PaneOpened, Link) {
+pub fn open_pane(l: &mut Link, url: &str, size: (u32, u32), scale: u32) -> (PaneOpened, Link) {
+    let (opened, ch, version) = open_pane_at(l, url, size, scale, display::RANGE);
+    assert_eq!(version, Some(display::RANGE.cur));
+    (opened, ch)
+}
+
+/// The same, the display end speaking `range`; the version agreed.
+pub fn open_pane_at(l: &mut Link, url: &str, (w, h): (u32, u32), scale: u32, range: madcawl_wire::Range) -> (PaneOpened, Link, Option<u32>) {
     l.send(&PaneOpen { session: 9, url: url.into(), width: w, height: h, scale }.frame());
     let f = l.next();
     let opened = PaneOpened::from_frame(&f).unwrap_or_else(|e| panic!("{e}: {:?}", host::refusal(&f)));
     assert_eq!(l.fds.len(), 1, "the display channel comes with the answer");
     let mut ch = Link::new(UnixStream::from(l.fds.remove(0)));
-    let a = ch.hello(display::kind::HELLO, display::RANGE, None);
-    assert_eq!(a.version, Some(display::RANGE.cur));
-    (opened, ch)
+    let a = ch.hello(display::kind::HELLO, range, None);
+    (opened, ch, a.version)
 }
 
 /// A pane's surface as the display end holds it.

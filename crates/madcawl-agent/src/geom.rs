@@ -211,6 +211,17 @@ impl Geometry {
         let max = (self.bottom() - self.viewport.h).max(0.0);
         self.viewport.y = y.clamp(0.0, max);
     }
+
+    /// How far right the canvas anything reaches.
+    pub fn right(&self) -> f32 {
+        self.places.values().map(|p| p.rect.x + p.rect.w).fold(0.0, f32::max)
+    }
+
+    /// Moves the viewport across to `x`, as `scroll_to` moves it down.
+    pub fn scroll_x_to(&mut self, x: f32) {
+        let max = (self.right() - self.viewport.w).max(0.0);
+        self.viewport.x = x.clamp(0.0, max);
+    }
 }
 
 /// The layer a box paints in: below the flow for a negative `z-index`,

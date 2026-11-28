@@ -196,11 +196,20 @@ impl Page {
         let n = self.resolve(r)?;
         let (x, y) = self.point(n, true)?;
         let hit = self.geometry().hit(x, y).unwrap_or(n);
-        let dom = &self.doc.dom;
-        match activation(dom, hit) {
+        self.activate(hit, env)
+    }
+
+    /// Where the link `a` leads, if a link of the page may lead there.
+    pub(crate) fn link_target(&self, a: NodeId) -> Result<Url, ActError> {
+        let href = madcawl_agent::activate::attr(&self.doc.dom, a, madcawl_str::atom!("href")).unwrap_or_default();
+        self.linked(self.join(&href)?)
+    }
+
+    /// Runs the activation behaviour of what was hit, as a click does.
+    pub(crate) fn activate(&mut self, hit: NodeId, env: &Env) -> Acted {
+        match activation(&self.doc.dom, hit) {
             Activation::Follow(a) => {
-                let href = madcawl_agent::activate::attr(dom, a, madcawl_str::atom!("href")).unwrap_or_default();
-                let url = self.linked(self.join(&href)?)?;
+                let url = self.link_target(a)?;
                 self.start(Request::get(url, None), env)
             }
             Activation::Submit { form, submitter } => self.submit(form, Some(submitter), env),
