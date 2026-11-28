@@ -181,8 +181,9 @@ pub fn exchange(s: &mut UnixStream, f: Frame) -> Vec<Frame> {
     }
 }
 
+/// A request with credentials, of no navigation.
 pub fn get(s: &mut UnixStream, id: u64, url: &str) -> Vec<Frame> {
-    exchange(s, Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url))
+    exchange(s, Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::CREDENTIALS, 1))
 }
 
 /// The status and joined body of an answer.
@@ -193,7 +194,7 @@ pub fn status_body(frames: &[Frame]) -> (u64, String) {
 }
 
 pub fn navigate(s: &mut UnixStream, id: u64, url: &str) -> Vec<Frame> {
-    exchange(s, Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::NAVIGATION, 1))
+    exchange(s, Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::NAVIGATION, 1).num(tag::CREDENTIALS, 1))
 }
 
 /// Registers a document at `url` on the control channel, or the host's

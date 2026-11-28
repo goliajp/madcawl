@@ -121,9 +121,10 @@ fn a_login_survives_a_restart_and_a_profile_has_one_owner() {
     assert_eq!((status, body.as_str()), (200, "Welcome alice; cookies: sid=abc123"), "the session cookie is gone, the login is not");
     let script = script_cookies(&mut page, &format!("{origin}/home"));
     assert_eq!((script.kind, script.get_str(tag::TEXT)), (kind::COOKIES, Some("")), "the login cookie is HttpOnly");
-    // another site's document gets the page without them (Lax), and may not claim the site's initiator
+    // another site's document gets the page without them, and may not claim the site's initiator
     let mut other = hello(&sock, &register(&mut control, Some(&format!("http://localhost:{port}/"))));
-    assert_eq!(status_body(&get(&mut other, 4, &format!("{origin}/home"))).0, 403);
+    let no_cors = Frame::new(kind::FETCH).num(tag::ID, 4).str(tag::URL, &format!("{origin}/home")).num(tag::CREDENTIALS, 1).num(tag::MODE, 0);
+    assert_eq!(status_body(&exchange(&mut other, no_cors)).0, 403);
     let forged = Frame::new(kind::FETCH).num(tag::ID, 5).str(tag::URL, &format!("{origin}/home")).str(tag::INITIATOR, &origin);
     assert_eq!(exchange(&mut other, forged).last().unwrap().get_num(tag::REFUSED), Some(1));
 
