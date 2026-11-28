@@ -17,7 +17,7 @@ use super::doc::{self, Parsed};
 use super::net::{Net, NetConn};
 use super::reqlog::{Entry, RequestLog};
 use super::live::TURN;
-use super::scripts::initiator;
+use super::scripts::subresource;
 use crate::fetch::charset_of;
 use crate::load::MAX_FILE;
 
@@ -298,7 +298,7 @@ impl Loader {
             if !matches!(u.scheme(), "http" | "https") {
                 continue;
             }
-            let f = Frame::new(kind::FETCH).str(tag::URL, u.as_str()).str(tag::INITIATOR, &initiator(base.as_str()));
+            let f = subresource(u.as_str(), base.as_str());
             let id = conn.fetch(f)?;
             self.inflight.push((id, Pending::new("stylesheet", "GET", u.as_str().to_owned())));
             self.sheets.insert(href, id);

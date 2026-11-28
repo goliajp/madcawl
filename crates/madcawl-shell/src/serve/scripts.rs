@@ -187,7 +187,7 @@ impl Scripting {
         for (id, src) in self.page.requests() {
             match self.url_of(base, &src) {
                 Some(u) if self.asked < MAX_SCRIPTS => {
-                    let f = Frame::new(kind::FETCH).str(tag::URL, u.as_str()).str(tag::INITIATOR, &initiator(base));
+                    let f = subresource(u.as_str(), base);
                     let net = conn.fetch(f)?;
                     inflight.push((net, Pending::new("script", "GET", u.as_str().to_owned())));
                     self.fetches.insert(net, id);
@@ -221,7 +221,7 @@ impl Scripting {
         for (id, src) in self.page.frame_requests() {
             match self.url_of(base, &src) {
                 Some(u) if self.frames_asked < MAX_FRAME_DOCUMENTS => {
-                    let f = Frame::new(kind::FETCH).str(tag::URL, u.as_str()).str(tag::INITIATOR, &initiator(base));
+                    let f = subresource(u.as_str(), base);
                     let net = conn.fetch(f)?;
                     inflight.push((net, Pending::new("frame", "GET", u.as_str().to_owned())));
                     self.frames.insert(net, id);
@@ -277,6 +277,13 @@ impl Scripting {
 /// fragment, which may hold what a form sent.
 pub(crate) fn initiator(doc: &str) -> String {
     doc[..doc.find(['?', '#']).unwrap_or(doc.len())].to_owned()
+}
+
+/// The FETCH of a script, stylesheet or frame document of the document at
+/// `doc`: no-cors and with credentials, as an element's own load is; the
+/// network service sends no cookies with one to another origin.
+pub(crate) fn subresource(url: &str, doc: &str) -> Frame {
+    Frame::new(kind::FETCH).str(tag::URL, url).str(tag::INITIATOR, &initiator(doc)).num(tag::CREDENTIALS, 1).num(tag::MODE, 0)
 }
 
 #[cfg(test)]
