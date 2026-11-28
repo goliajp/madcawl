@@ -197,3 +197,24 @@ fn a_session_past_its_share_of_registrations_leaves_room_for_the_others() {
     assert_eq!(one.answer(&Frame::new(internal::NET_RELEASE).bytes(tag::DATA, &t)).unwrap().kind, kind::RESULT);
     assert_eq!(two.answer(&reg).unwrap().kind, kind::RESULT, "a released registration is room again");
 }
+
+#[test]
+fn a_registration_asked_between_requests_is_answered_and_a_page_number_refused() {
+    let (s, _dir) = shared("idle-ask", true, |_| {});
+    let (host, mut fake) = UnixStream::pair().unwrap();
+    let sleeper = std::process::Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    let mut p = Proxy::new(1, &s);
+    p.child = Some(Content::fake(sleeper, host));
+    write(&mut fake, &Frame::new(internal::NET_REGISTER)).unwrap();
+    write(&mut fake, &Frame::new(internal::NEW_PAGE)).unwrap();
+    assert!(p.child_spoke(), "the session goes on");
+    let mut buf = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let reg = read_until(&mut fake, &mut buf, deadline).unwrap().unwrap();
+    assert_eq!(reg.kind, kind::RESULT, "{reg:?}");
+    assert_eq!(p.tokens.len(), 1, "made in the session's partition and held for it");
+    let page = read_until(&mut fake, &mut buf, deadline).unwrap().unwrap();
+    assert_eq!(code_of(&page), Some(code::REFUSED), "{page:?}");
+    assert_eq!(s.pages.load(Ordering::SeqCst), 0, "no page number given out");
+    p.child.take().unwrap().kill();
+}

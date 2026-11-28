@@ -14,7 +14,7 @@ use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
 use madcawl_agent::Frame;
 
 use crate::serve::link::{internal, read_until, write};
-use crate::serve::memory;
+use crate::serve::{code, error_frame, memory};
 
 /// Where a content process holding a pane page finds its display
 /// channel.
@@ -33,6 +33,10 @@ const FINISH_WAIT: Duration = Duration::from_secs(30);
 /// The most frames read while idle before the host looks at the agent's
 /// side again; a process that keeps talking is read on the next turn.
 const IDLE_FRAMES: usize = 64;
+
+/// The answer to a question other than a network registration asked
+/// while no request is open.
+pub(super) const IDLE_REFUSED: &str = "the host takes that question only while it answers a request";
 
 pub(super) struct Content {
     child: Child,
@@ -126,16 +130,25 @@ impl Content {
         }
     }
 
-    /// Reads what the process said while no request was open (audit
-    /// lines, to `answer`): how it ended, when it has.
+    /// Reads what the process said while no request was open: audit
+    /// lines, and the network registrations a page's script running
+    /// between requests asks for, to `answer`; any other question is
+    /// refused, a page number waiting for a request. How it ended, when
+    /// it has.
     pub fn idle_read(&mut self, answer: Answer) -> Option<String> {
         let mut deadline = Instant::now() + Duration::from_millis(50);
         for _ in 0..IDLE_FRAMES {
             match read_until(&mut self.s, &mut self.buf, deadline) {
                 Ok(Some(q)) => {
-                    // only notices come while idle: questions wait for a request
-                    if q.kind == internal::AUDIT {
-                        answer(&q);
+                    let a = match q.kind {
+                        internal::AUDIT | internal::NET_REGISTER | internal::NET_RELEASE => answer(&q),
+                        k if internal::is_internal(k) => Some(error_frame(code::REFUSED, IDLE_REFUSED)),
+                        _ => None,
+                    };
+                    if let Some(a) = a
+                        && write(&mut self.s, &a).is_err()
+                    {
+                        return Some(self.reap());
                     }
                     deadline = Instant::now();
                 }

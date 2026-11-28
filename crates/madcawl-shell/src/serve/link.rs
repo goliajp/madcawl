@@ -3,7 +3,8 @@
 //! host's own (`internal`) that no agent may send. While it answers a
 //! request, a content process asks its host for what only the host has:
 //! a page number, or a registration with the network service, which the
-//! host makes in the session's own cookie partition. Its audit lines go
+//! host makes in the session's own cookie partition; a page's script
+//! running between requests may ask for a registration too. Its audit lines go
 //! to the host too, which writes them under the session's number.
 
 use std::io::{self, Read as _, Write as _};
@@ -92,8 +93,8 @@ pub fn write(s: &mut UnixStream, f: &Frame) -> io::Result<()> {
     s.write_all(&out)
 }
 
-/// A content process's end: questions to the host, asked only while a
-/// request is being answered, when the host reads nothing else from it.
+/// A content process's end: questions to the host, which it answers
+/// while it answers a request and, registrations only, between them.
 pub struct Link(Mutex<(UnixStream, Vec<u8>)>);
 
 impl Link {
