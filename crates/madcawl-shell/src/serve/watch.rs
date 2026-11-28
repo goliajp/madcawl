@@ -64,6 +64,9 @@ struct Inner {
     sink: Sink,
     /// Called while a request runs, every `limits.slow / 4` at most
     every: Option<Box<dyn Fn() + Send + Sync>>,
+    /// Whether the watchdog thread is in its untimed wait
+    #[cfg(test)]
+    parked: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Clone)]
@@ -88,7 +91,15 @@ impl Watch {
     /// given, runs on that thread while a request runs.
     pub fn start(limits: Limits, sink: Sink, every: Option<Box<dyn Fn() + Send + Sync>>) -> std::io::Result<Watch> {
         let state = State { seq: 0, busy: None, done: false };
-        let w = Watch(Arc::new(Inner { state: Mutex::new(state), cv: Condvar::new(), limits, sink, every }));
+        let w = Watch(Arc::new(Inner {
+            state: Mutex::new(state),
+            cv: Condvar::new(),
+            limits,
+            sink,
+            every,
+            #[cfg(test)]
+            parked: std::sync::atomic::AtomicBool::new(false),
+        }));
         let theirs = w.0.clone();
         std::thread::Builder::new().name("watchdog".into()).spawn(move || watchdog(&theirs))?;
         Ok(w)
@@ -149,6 +160,9 @@ impl Watch {
     pub fn end(&self) {
         let now = Instant::now();
         let Some(b) = self.lock().busy.take() else { return };
+        // the watchdog thread waits on the request with a timeout; told
+        // now, it goes back to the untimed wait instead of waking idle
+        self.0.cv.notify_all();
         if let Some(line) = slow_line(b, now, self.0.limits.slow) {
             (self.0.sink)(&line);
         }
@@ -205,7 +219,11 @@ fn watchdog(w: &Arc<Inner>) {
             return;
         }
         let Some(b) = s.busy.as_mut() else {
+            #[cfg(test)]
+            w.parked.store(true, std::sync::atomic::Ordering::Relaxed);
             s = w.cv.wait(s).unwrap_or_else(|e| e.into_inner());
+            #[cfg(test)]
+            w.parked.store(false, std::sync::atomic::Ordering::Relaxed);
             continue;
         };
         let elapsed = b.started.elapsed();
@@ -306,6 +324,29 @@ mod tests {
         let mut b = Busy::new(2, "read", t0);
         enter(&mut b, "parse", at(1));
         assert_eq!(slow_line(b, at(39), slow), None);
+    }
+
+    /// A request that ends sends the watchdog thread back to its untimed
+    /// wait at once, so an idle loop has no timer left to wake it.
+    #[test]
+    fn a_request_that_ends_leaves_the_watchdog_no_timed_wait() {
+        let (tx, rx) = mpsc::sync_channel(8);
+        let every: Box<dyn Fn() + Send + Sync> = Box::new(move || {
+            let _ = tx.try_send(());
+        });
+        // checks every 500 ms while a request runs
+        let limits = Limits { slow: Duration::from_secs(2), stuck: Duration::from_secs(60) };
+        let w = Watch::start(limits, Box::new(|_| {}), Some(every)).unwrap();
+        w.begin("act");
+        // the first check ran, and the thread goes back to a timed wait
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        w.end();
+        let deadline = Instant::now() + Duration::from_millis(200);
+        while !w.0.parked.load(std::sync::atomic::Ordering::Relaxed) {
+            assert!(Instant::now() < deadline, "the watchdog thread waits out its timer after the request ended");
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     #[test]
