@@ -14,9 +14,9 @@
 
 use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
+use std::sync::Arc;
 
-use madcawl_layout::Layout;
-use madcawl_paint::{Canvas, Raster, RectF};
+use madcawl_paint::Canvas;
 use madcawl_wire::display::{self, Commit, MAX_BUFFERS, PxRect, Surface, kind};
 use madcawl_wire::os::{self, Mapping};
 use madcawl_wire::shm::HEADER_LEN;
@@ -25,11 +25,14 @@ use madcawl_wire::{Frame, FrameError, Hello, MAX_FRAME, Outcome};
 use super::Conn;
 use super::display_input::{Nav, Press};
 use crate::serve::activation;
+use crate::serve::link::Link;
 use crate::serve::page::Page;
 use crate::serve::wire::Got;
 
 pub(crate) struct Channel {
     s: UnixStream,
+    /// The host, told once the display end is first heard from
+    host: Option<Arc<Link>>,
     buf: Vec<u8>,
     fds: Vec<OwnedFd>,
     /// The version agreed in the hello, 0 before it
@@ -48,10 +51,11 @@ pub(crate) struct Channel {
 }
 
 impl Channel {
-    pub fn new(fd: OwnedFd) -> Channel {
+    pub fn new(fd: OwnedFd, host: Arc<Link>) -> Channel {
         let s = UnixStream::from(fd);
         Channel {
             s,
+            host: Some(host),
             buf: Vec::new(),
             fds: Vec::new(),
             version: 0,
@@ -92,6 +96,11 @@ impl Channel {
         let n = os::recv(&self.s, &mut chunk, &mut self.fds).map_err(|e| format!("reading: {e}"))?;
         if n == 0 {
             return Err("the display end hung up".into());
+        }
+        if let Some(host) = self.host.take()
+            && let Err(e) = host.display_heard()
+        {
+            eprintln!("madcawl-shell: telling the host the display end spoke: {e}");
         }
         if self.buf.len() + n > MAX_FRAME + 4 || self.fds.len() > MAX_BUFFERS {
             return Err("more than a frame's worth".into());
@@ -209,30 +218,6 @@ impl Channel {
         self.owed = false;
         let dirty = PxRect { x: 0, y: 0, w: b.width, h: b.height };
         self.send(&Commit { epoch, seq: self.seq, buffer: i as u32, dirty, doc_width, doc_height, scroll_x, scroll_y }.frame_for(self.version))
-    }
-}
-
-impl Page {
-    /// A viewport of `size` CSS px, when it is not that already.
-    fn fit(&mut self, size: (f32, f32)) {
-        if (self.width, self.height) != size {
-            (self.width, self.height) = size;
-            self.doc.resize(size);
-        }
-    }
-
-    /// Lays out, paints and rasters the viewport where it is scrolled to
-    /// into `canvas` at `scale`, as a screenshot of the viewport is drawn;
-    /// the document's size, CSS px.
-    pub(crate) fn paint_viewport(&mut self, scale: f32, canvas: &mut Canvas) -> (u32, u32) {
-        let view = self.geometry().viewport;
-        let bottom = self.geometry().bottom().max(self.height);
-        let area = RectF { x: view.x, y: view.y, w: canvas.width as f32 / scale, h: canvas.height as f32 / scale };
-        let mut layout = Layout::new(&self.doc.dom, &self.doc.styles, self.width, self.height);
-        layout.fragments();
-        let list = madcawl_paint::paint(&mut layout, &self.doc.dom, &self.doc.styles, Some(area));
-        Raster { view: area, scale }.draw_into(&list, &mut layout.shaper().fonts, canvas);
-        (self.width.ceil() as u32, bottom.ceil() as u32)
     }
 }
 

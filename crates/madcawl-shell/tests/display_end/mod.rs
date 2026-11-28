@@ -88,6 +88,43 @@ impl Drop for Host {
 
 unsafe extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
+    fn getpid() -> i32;
+    fn proc_pidfdinfo(pid: i32, fd: i32, flavor: i32, buf: *mut u8, size: i32) -> i32;
+}
+
+/// The kernel's (hashed) name of the socket open as `fd` in process
+/// `pid`, the same in every process that holds it; `None` when `fd` is
+/// not an open socket there.
+fn socket_id(pid: i32, fd: i32) -> Option<u64> {
+    // a socket_fdinfo is 792 bytes, the socket's soi_so the u64 at 160
+    const PROC_PIDFDSOCKETINFO: i32 = 3;
+    let mut buf = [0u8; 792];
+    // SAFETY: the buffer is as long as the size passed
+    let n = unsafe { proc_pidfdinfo(pid, fd, PROC_PIDFDSOCKETINFO, buf.as_mut_ptr(), buf.len() as i32) };
+    (n == buf.len() as i32).then(|| u64::from_le_bytes(buf[160..168].try_into().unwrap()))
+}
+
+/// The kernel's name of the socket this process has as `s`.
+pub fn socket_of(s: &impl std::os::fd::AsRawFd) -> u64 {
+    // SAFETY: getpid has no preconditions
+    socket_id(unsafe { getpid() }, s.as_raw_fd()).expect("an open socket")
+}
+
+/// Whether process `pid` has socket `id` open.
+pub fn holds(pid: i32, id: u64) -> bool {
+    madcawl_shell::rusage::fds(pid).unwrap().into_iter().any(|fd| socket_id(pid, fd) == Some(id))
+}
+
+/// Whether `f` holds within five seconds, asked every 20 ms.
+pub fn within_5s(mut f: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !f() {
+        if Instant::now() > deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
 }
 
 /// Whether process `pid` is still there.

@@ -157,7 +157,7 @@ impl Content {
                             self.idle_net += 1;
                             answer(&q)
                         }
-                        internal::AUDIT => answer(&q),
+                        internal::AUDIT | internal::DISPLAY_HEARD => answer(&q),
                         k if internal::is_internal(k) => Some(error_frame(code::REFUSED, IDLE_REFUSED)),
                         _ => None,
                     };

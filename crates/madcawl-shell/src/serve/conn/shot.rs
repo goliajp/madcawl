@@ -1,7 +1,8 @@
 //! A session's screenshot requests: the page checked to be the
 //! session's own, the picture taken, and the reply — what was drawn and
 //! the marked elements, in an envelope, with the PNG beside it or saved
-//! as a new file in the session's downloads directory.
+//! as a new file in the session's downloads directory. A pane page's
+//! viewport is painted here too, as a screenshot of it is.
 
 use std::fs::{DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Write as _};
@@ -9,8 +10,11 @@ use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 
 use madcawl_agent::{Frame, kind, tag};
+use madcawl_layout::Layout;
+use madcawl_paint::{Canvas, Raster, RectF};
 
 use super::Conn;
+use crate::serve::page::Page;
 use crate::serve::shot::{Area, MAX_SHOT_BYTES, ShotRequest, Taken, describe};
 use crate::serve::{code, error_frame};
 
@@ -195,6 +199,30 @@ pub(crate) fn save(
         return Err(io(e));
     }
     Ok(path)
+}
+
+impl Page {
+    /// A viewport of `size` CSS px, when it is not that already.
+    pub(super) fn fit(&mut self, size: (f32, f32)) {
+        if (self.width, self.height) != size {
+            (self.width, self.height) = size;
+            self.doc.resize(size);
+        }
+    }
+
+    /// Lays out, paints and rasters the viewport where it is scrolled to
+    /// into `canvas` at `scale`, as a screenshot of the viewport is drawn;
+    /// the document's size, CSS px.
+    pub(crate) fn paint_viewport(&mut self, scale: f32, canvas: &mut Canvas) -> (u32, u32) {
+        let view = self.geometry().viewport;
+        let bottom = self.geometry().bottom().max(self.height);
+        let area = RectF { x: view.x, y: view.y, w: canvas.width as f32 / scale, h: canvas.height as f32 / scale };
+        let mut layout = Layout::new(&self.doc.dom, &self.doc.styles, self.width, self.height);
+        layout.fragments();
+        let list = madcawl_paint::paint(&mut layout, &self.doc.dom, &self.doc.styles, Some(area));
+        Raster { view: area, scale }.draw_into(&list, &mut layout.shaper().fonts, canvas);
+        (self.width.ceil() as u32, bottom.ceil() as u32)
+    }
 }
 
 #[cfg(test)]

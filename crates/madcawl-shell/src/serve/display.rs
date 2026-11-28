@@ -195,7 +195,7 @@ fn open<'a>(id: u32, shared: &'a Shared, s: &mut UnixStream, f: &Frame, panes: &
     let mut out = Vec::new();
     opened.frame().encode(&mut out);
     panes.push(pane);
-    // the display end's side of the channel goes with the answer, and
-    // this process keeps no copy of it
+    // the display end's side of the channel goes with the answer; the
+    // pane keeps a copy only until the display end is heard from on it
     os::send(s, &out, &[theirs.as_fd()]).is_ok()
 }

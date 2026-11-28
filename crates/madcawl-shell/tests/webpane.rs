@@ -13,7 +13,7 @@ use madcawl_agent::{Frame, kind, tag};
 use madcawl_shell::rusage::usage_of;
 use madcawl_wire::display::{Commit, CommitError, released};
 use madcawl_wire::{Hello, host};
-use display_end::{Host, Link, alive, attach, attach_with, display_end, open_pane, png};
+use display_end::{Host, Link, alive, attach, attach_with, display_end, holds, open_pane, png, socket_of, within_5s};
 
 const EXE: &str = env!("CARGO_BIN_EXE_madcawl-shell");
 
@@ -140,6 +140,12 @@ fn an_idle_pane_costs_no_cpu_in_any_process() {
     let (opened, ch) = open_pane(&mut d, &h.page(), (1280, 800), 200);
     let mut pane = attach(ch, (2560, 1600), 200, 2);
     pane.commit(None);
+    // the commit is sent while the system's drawing threads, started for
+    // the text, are still going idle, a few wakeups in the next
+    // milliseconds: they are not the idle pane's. a single product wake
+    // inside this settle is not seen here (the watchdog's own test covers
+    // that one); a periodic one still shows in both windows
+    std::thread::sleep(Duration::from_millis(500));
     let pids = [("host", h.pid()), ("content", opened.pid), ("netd", netd)];
     let window = || {
         let before: Vec<_> = pids.iter().map(|&(_, p)| cpu(p)).collect();
@@ -151,9 +157,9 @@ fn an_idle_pane_costs_no_cpu_in_any_process() {
         let parts: Vec<String> = pids.iter().zip(d).map(|((n, _), (ns, w))| format!("{n} {ns} ns {w} wakeups")).collect();
         parts.join(", ")
     };
-    // the first ten seconds may hold the system ending the dispatch worker
-    // threads that drawing text started, about five seconds later, at one
-    // wakeup in the content process; the next ten are held to zero
+    // the first ten seconds may hold the system ending those threads,
+    // about five seconds later, at a wakeup or two in the content
+    // process; the next ten are held to zero
     let first = window();
     eprintln!("the first 10 s after the first commit: {}", show(&first));
     assert!(first[0] == (0, 0) && first[2] == (0, 0), "the host or netd ran: {}", show(&first));
@@ -224,4 +230,37 @@ fn a_new_surface_passes_over_old_releases_and_refuses_old_commits() {
     let mut buf = [0u8; 64];
     assert_eq!(std::io::Read::read(&mut next.ch.s, &mut buf).unwrap(), 0, "the content process closed the channel");
     assert!(alive(opened.pid), "the page goes on without it");
+}
+
+#[test]
+fn the_host_keeps_the_display_ends_side_of_a_channel_until_the_display_end_speaks_on_it() {
+    let h = Host::start("held", &[]);
+    let mut d = display_end(&h);
+    d.send(&host::PaneOpen { session: 9, url: h.page(), width: 100, height: 100, scale: 100 }.frame());
+    host::PaneOpened::from_frame(&d.next()).unwrap();
+    let mut ch = Link::new(UnixStream::from(d.fds.remove(0)));
+    let id = socket_of(&ch.s);
+    assert!(holds(h.pid(), id), "the host keeps its copy while the display end is silent");
+    let a = ch.hello(madcawl_wire::display::kind::HELLO, madcawl_wire::display::RANGE, None);
+    assert_eq!(a.version, Some(madcawl_wire::display::RANGE.cur));
+    assert!(within_5s(|| !holds(h.pid(), id)), "the host let go of its copy once the display end spoke");
+}
+
+/// The bound on the copy: a display end that hangs up on a channel it
+/// never spoke on leaves the pane open until its connection to the
+/// host closes, which ends the pane's content process.
+#[test]
+fn a_pane_whose_channel_was_never_spoken_on_lasts_until_the_display_ends_connection_closes() {
+    let h = Host::start("silent", &[]);
+    let mut d = display_end(&h);
+    d.send(&host::PaneOpen { session: 9, url: h.page(), width: 100, height: 100, scale: 100 }.frame());
+    let opened = host::PaneOpened::from_frame(&d.next()).unwrap();
+    let ch = UnixStream::from(d.fds.remove(0));
+    let id = socket_of(&ch);
+    drop(ch);
+    assert!(holds(h.pid(), id), "the content process's peer is still open, in the host");
+    assert!(alive(opened.pid));
+    drop(d);
+    assert!(within_5s(|| !alive(opened.pid)), "the pane's content process ended with the connection");
+    assert!(within_5s(|| !holds(h.pid(), id)), "and the host let go of its copy");
 }

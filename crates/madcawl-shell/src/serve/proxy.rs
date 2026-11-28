@@ -77,12 +77,21 @@ struct Proxy<'a> {
     audit: audit::Budget,
     /// A pane's display channel, for the content process it starts first
     display: Option<OwnedFd>,
+    /// The display end's side of that channel, kept until the content
+    /// process hears from the display end on it: macOS may flush a socket
+    /// in flight with no descriptor open outside the message as garbage
+    /// while the receiver takes it, and the display end then reads only
+    /// the end of the stream. A display end that hangs up without ever
+    /// speaking leaves the content process no end of stream to read
+    /// while this is held, so its pane lasts until the content process
+    /// ends or the display end's connection to the host closes
+    display_end: Option<OwnedFd>,
 }
 
 impl<'a> Proxy<'a> {
     fn new(id: u32, shared: &'a Shared) -> Proxy<'a> {
         let (pages, reserved, tokens) = (Vec::new(), Vec::new(), HashMap::new());
-        Proxy { id, shared, child: None, pages, reserved, lost: VecDeque::new(), crashes: VecDeque::new(), restarts: 0, tokens, jar: None, jar_lost: false, audit: audit::Budget::new(), display: None }
+        Proxy { id, shared, child: None, pages, reserved, lost: VecDeque::new(), crashes: VecDeque::new(), restarts: 0, tokens, jar: None, jar_lost: false, audit: audit::Budget::new(), display: None, display_end: None }
     }
 
     fn log(&self, action: &str, result: &str) {
@@ -238,6 +247,10 @@ impl<'a> Proxy<'a> {
             internal::NET_RELEASE => self.net_release(q),
             internal::AUDIT => {
                 self.audit(q);
+                return None;
+            }
+            internal::DISPLAY_HEARD => {
+                self.display_end = None;
                 return None;
             }
             k => {

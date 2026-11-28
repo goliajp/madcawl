@@ -72,9 +72,10 @@ fn a_content_process_gets_registrations_only_in_its_own_sessions_partition() {
     let release = Frame::new(internal::NET_RELEASE).bytes(tag::DATA, &theirs);
     assert_eq!(code_of(&one.answer(&release).unwrap()), Some(code::REFUSED), "another session's token");
     assert_eq!(two.answer(&release).unwrap().kind, kind::RESULT);
-    for k in [internal::RESTORE, internal::STATE, internal::END, 247, 300] {
+    for k in [internal::RESTORE, internal::STATE, internal::END, 248, 300] {
         assert_eq!(code_of(&one.answer(&Frame::new(k)).unwrap()), Some(code::REFUSED), "kind {k}");
     }
+    assert!(one.answer(&Frame::new(internal::DISPLAY_HEARD)).is_none(), "a notice, answered with nothing");
     // session 1's three registrations were all in its own partition
     let dropped = net.end_session(1).unwrap();
     assert!(dropped, "session 1's partition was opened");
