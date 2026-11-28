@@ -78,7 +78,7 @@ impl<E: Engine> DomHost<E> {
                 Some(p) => p.target().into_js(e, self),
                 None => return,
             },
-            SideData::Attr(_) | SideData::AttrMap(_) | SideData::TokenList(_) | SideData::Style(_) => match self.owning_element(r) {
+            SideData::Attr(_) | SideData::AttrMap(_) | SideData::TokenList(_) | SideData::StringMap(_) | SideData::Style(_) => match self.owning_element(r) {
                 Some(el) => self.wrap(e, el),
                 None => return,
             },

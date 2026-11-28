@@ -157,7 +157,7 @@ pub(crate) fn slice<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef, sta
 }
 
 /// A promise of `realm`, the caller's, resolved with `value`, in a task.
-fn settle_later<E: Engine>(e: &mut E, h: &mut DomHost<E>, realm: E::Realm, value: madcawl_js::Owned<E::Value>) -> Result<Any<E>, Thrown> {
+pub(crate) fn settle_later<E: Engine>(e: &mut E, h: &mut DomHost<E>, realm: E::Realm, value: madcawl_js::Owned<E::Value>) -> Result<Any<E>, Thrown> {
     if E::is_thrown(value.get()) {
         let _sentinel = value.into_raw();
         return Err(Thrown);

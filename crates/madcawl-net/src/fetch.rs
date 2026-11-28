@@ -131,6 +131,9 @@ pub struct Response {
     pub url_list: Vec<Url>,
     pub headers: Vec<(String, Vec<u8>)>,
     pub body: Vec<u8>,
+    /// It passed the CORS check: a hop of a CORS request went to another
+    /// origin than the initiator's, even if a later redirect came back
+    pub cors: bool,
 }
 
 impl Response {

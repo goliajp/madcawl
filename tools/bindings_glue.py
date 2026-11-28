@@ -1,7 +1,8 @@
 """The Rust glue tools/gen-bindings.py writes for each member: a function
 generic over the engine that converts `this` and calls the member's
 implementation, and the C-ABI shell its table holds; the index getter,
-length and named getter of an interface with an indexed getter; and the
+length and named getter of an interface with an indexed getter, and the
+named getter, setter, deleter and names of a named property map; and the
 IDL types and effects in the signature of each table entry."""
 import re
 import sys
@@ -107,7 +108,31 @@ def op_sig(o, names):
             f"effects: {effects(bits)} }}")
 
 
+def interceptors(i, m):
+    """The INTERCEPTORS table of an interface with an indexed getter, or
+    with a named getter, setter and deleter (a named property map)."""
+    if not (i['getter'] or i['named']):
+        return []
+    named = f"Some(unsafe {{ Bound::named({m}_named_abi::<E>) }})" if i['named'] else 'None'
+    out = ['', '    // SAFETY: as for DEF', '    const INTERCEPTORS: Interceptors<E, DomHost<E>> = Interceptors {']
+    if i['getter']:
+        out += [f'        index: Some(unsafe {{ Bound::index({m}_index_abi::<E>) }}),',
+                f'        length: Some(unsafe {{ Bound::length({m}_count_abi::<E>) }}),',
+                f'        named: {named},', f"        iterable: {'true' if i['iterable'] else 'false'},", '        map: None,']
+    else:
+        if not (i['named_setter'] and i['named_deleter']):
+            sys.exit(f"{i['name']}: a named getter without an indexed one needs a setter and a deleter")
+        out += ['        index: None,', '        length: None,', f'        named: {named},', '        iterable: false,',
+                '        map: Some(NamedMap {',
+                f'            set: unsafe {{ Bound::named_set({m}_named_set_abi::<E>) }},',
+                f'            delete: unsafe {{ Bound::named_delete({m}_named_delete_abi::<E>) }},',
+                f'            names: unsafe {{ Bound::names({m}_names_abi::<E>) }},', '        }),']
+    return out + ['    };']
+
+
 def interceptor_glue(i, m):
+    if not i['getter']:
+        return named_glue(i, m) + map_glue(i, m)
     n, item = i['name'], ident(i['getter']['name'])
     if not any(a['name'] == 'length' for a in i['attrs']):
         sys.exit(f'{n}: an indexed getter needs a length attribute')
@@ -139,3 +164,42 @@ def named_glue(i, m):
         '// SAFETY: called as the named getter of its table',
         f'unsafe extern "C" fn {m}_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 {{ unsafe {{ shell::named(ctx, this, name, {m}_named::<E>) }} }}',
         '']
+
+
+def map_glue(i, m):
+    """The setter, deleter and names of a named property map: the
+    implementation's named_set, named_delete and supported_names."""
+    n = i['name']
+    this = f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF)?;'
+    name = '        let name = e.as_string(name).expect("a property name");'
+    value = i['named_setter']['args'][1]['type']
+    if value != 'DOMString':
+        sys.exit(f'{n}: a named setter takes a DOMString value')
+    return [
+        f'fn {m}_named_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value, value: E::Value) -> Owned<E::Value> {{',
+        '    cv::run(e, h, |e, h| {', this, name, '        let value = cv::dom_string(e, h, value)?;',
+        f'        impls::{m}::named_set(e, h, this, name, value)', '    })', '}', '',
+        '// SAFETY: called as the named setter of its table',
+        f'unsafe extern "C" fn {m}_named_set_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64, value: u64) -> u64 {{ unsafe {{ shell::named_set(ctx, this, name, value, {m}_named_set::<E>) }} }}',
+        '',
+        f'fn {m}_named_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {{',
+        '    cv::run(e, h, |e, h| {', this, name, f'        impls::{m}::named_delete(e, h, this, name)', '    })', '}', '',
+        '// SAFETY: called as the named deleter of its table',
+        f'unsafe extern "C" fn {m}_named_delete_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 {{ unsafe {{ shell::named(ctx, this, name, {m}_named_delete::<E>) }} }}',
+        '',
+        f'fn {m}_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {{',
+        '    cv::run(e, h, |e, h| {', this, f'        impls::{m}::supported_names(e, h, this)', '    })', '}', '',
+        '// SAFETY: called as the names of its table',
+        f'unsafe extern "C" fn {m}_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 {{ unsafe {{ shell::get(ctx, this, {m}_names::<E>) }} }}',
+        '']
+
+
+def forward(ifaces):
+    """Give each `[PutForwards=x]` attribute the type its setter converts
+    to: that of attribute `x` of the interface it returns."""
+    by_name = {i['name']: i for i in ifaces}
+    for i in ifaces:
+        for a in i['attrs']:
+            if a['forwards']:
+                target = next(t for t in by_name[a['type'].rstrip('?')]['attrs'] if t['name'] == a['forwards'])
+                a['set_type'] = target['type']

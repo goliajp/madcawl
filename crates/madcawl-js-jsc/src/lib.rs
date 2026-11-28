@@ -43,6 +43,7 @@ mod iface;
 mod isolate;
 mod lazy;
 mod lists;
+mod maps;
 mod members;
 mod micro;
 mod objects;

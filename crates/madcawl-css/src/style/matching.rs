@@ -4,8 +4,7 @@
 //! joins it to an element the parent rule matches, in `:has()` to the
 //! element `:has()` is on.
 
-use std::borrow::Cow;
-use std::cell::RefCell;
+use std::{borrow::Cow, cell::RefCell};
 
 use madcawl_dom::{Dom, NodeId, NodeKind};
 use madcawl_html::{AttrNamespace, Namespace as ElementNs};
@@ -23,13 +22,13 @@ pub(crate) struct Matcher<'r, 'a> {
     pub rules: &'r Rules<'a>,
     /// Ids and classes compare ASCII case-insensitively
     pub quirks: bool,
-    /// By node index, where an element is among its parent's element
-    /// children (`Place`); all zero until some selector asks about one
-    /// of them
+    /// By node index, where an element is among its parent's element children (`Place`); zero until asked
     pub places: RefCell<Vec<Place>>,
     pub states: &'r ElementStates,
     /// The pseudo-element of the element being matched for, if any: a selector naming it matches it
     pub pseudo: std::cell::Cell<Option<crate::selector::PseudoElement>>,
+    /// The element `:scope` matches; none (a style sheet) means the root
+    pub scope: Option<NodeId>,
 }
 
 /// An element's position among its siblings, from 1: from the first,

@@ -56,9 +56,12 @@ interface Crypto {
 };
 
 // The High Resolution Time Standard's Performance, with the Performance
-// Timeline's entry getters; it is not an EventTarget here. No entry type
-// is supported yet, so the entry buffer stays empty; the entry lists
-// (sequence<PerformanceEntry>) are arrays, given as any
+// Timeline's entry getters and User Timing's marks and measures; it is
+// not an EventTarget here. Marks and measures are the only entry types
+// kept; the entry lists (sequence<PerformanceEntry>) are arrays, given
+// as any. The options dictionaries and the (DOMString or
+// PerformanceMeasureOptions) union are given as any; a null name for
+// the entries to clear is read as one left out
 [Exposed=*, Side]
 interface Performance {
   double now();
@@ -66,10 +69,39 @@ interface Performance {
   any getEntries();
   any getEntriesByType(DOMString type);
   any getEntriesByName(DOMString name, optional DOMString? type);
+
+  [Throws] PerformanceMark mark(DOMString markName, optional any markOptions);
+  undefined clearMarks(optional DOMString? markName);
+  [Throws] PerformanceMeasure measure(DOMString measureName, optional any startOrMeasureOptions, optional DOMString? endMark);
+  undefined clearMeasures(optional DOMString? measureName);
 };
 
-// The Performance Timeline's observer. With no supported entry type its
-// callback is never called and observe only checks its options. The
+// The Performance Timeline's entry; the default toJSON gives an object
+// of its four attributes, as [Default] object toJSON() does
+[Exposed=*, Side]
+interface PerformanceEntry {
+  readonly attribute DOMString name;
+  readonly attribute DOMString entryType;
+  readonly attribute DOMHighResTimeStamp startTime;
+  readonly attribute DOMHighResTimeStamp duration;
+  any toJSON();
+};
+
+// User Timing's; the PerformanceMarkInit dictionary is given as any
+[Exposed=*, Side]
+interface PerformanceMark : PerformanceEntry {
+  constructor(DOMString markName, optional any markOptions);
+  readonly attribute any detail;
+};
+
+[Exposed=*, Side]
+interface PerformanceMeasure : PerformanceEntry {
+  readonly attribute any detail;
+};
+
+// The Performance Timeline's observer. No entry type is observed yet,
+// marks and measures neither: its callback is never called and observe
+// only checks its options. The
 // callback and the PerformanceObserverInit dictionary are given as any;
 // the static supportedEntryTypes is not bound yet
 [Exposed=*, Side]

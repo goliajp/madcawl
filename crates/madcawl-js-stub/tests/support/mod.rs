@@ -33,7 +33,7 @@ pub static OPS: HostOps<Stub, Log> = HostOps {
 };
 
 // SAFETY: these functions read their context as Stub and Log
-pub static INTERCEPTORS: Interceptors<Stub, Log> = Interceptors { index: Some(unsafe { Bound::index(item) }), length: None, named: None, iterable: false };
+pub static INTERCEPTORS: Interceptors<Stub, Log> = Interceptors { index: Some(unsafe { Bound::index(item) }), length: None, named: None, iterable: false, map: None };
 
 pub static CLASS: ClassDef<Stub, Log> = ClassDef {
     name: "List",

@@ -8,8 +8,9 @@
 //! so one that would need it fails as a network error; the network
 //! service refuses it too). The CORS check is the network service's,
 //! which knows every hop and whether a redirect made the request's origin
-//! null; a response that failed it never arrives, so here a response of
-//! another origin is only cut down to the headers it exposes. Cookies
+//! null; a response that failed it never arrives, so here a response that
+//! passed it, one that came back to the window's origin after a redirect
+//! included, is only cut down to the headers it exposes. Cookies
 //! go to another origin only when `withCredentials` is set; otherwise
 //! the credentials mode is same-origin, so no hop to another origin
 //! carries or stores any. A blob URL of the window's origin is read from
@@ -23,7 +24,7 @@ use alt_url::Url;
 use madcawl_js::{Engine, Root};
 use madcawl_str::{Atom, atom};
 
-use crate::fetches::{Credentials, FetchRequest, FetchResponse, Mode, Owner};
+use crate::fetches::{Credentials, FetchRequest, FetchResponse, Mode, Owner, Redirect};
 use crate::frames::same_origin;
 use crate::host::DomHost;
 use crate::side::{SideData, SideRef};
@@ -147,7 +148,8 @@ impl<E: Engine> DomHost<E> {
         let cors = !same_origin(&url.origin(), &self.origin_of(w));
         let credentials = if x.credentials { Credentials::Include } else { Credentials::SameOrigin };
         let (method, initiator) = (x.method.clone(), self.initiator_of(w));
-        let req = FetchRequest { id: 0, destination: "xhr", method, url: url.as_str().to_owned(), headers, body, initiator, credentials, mode: Mode::Cors };
+        let (mode, redirect) = (Mode::Cors, Redirect::Follow);
+        let req = FetchRequest { id: 0, destination: "xhr", method, url: url.as_str().to_owned(), headers, body, initiator, credentials, mode, redirect };
         let local = self.local_response(&req, &url, cors);
         let wrapper = Root::new(self.wrap_side(e, r));
         let id = self.start_fetch(req, Owner::Xhr { xhr: r, wrapper, window: w }, local);
@@ -160,10 +162,17 @@ impl<E: Engine> DomHost<E> {
         }
     }
 
+    /// Whether the headers of a response window `w` asked for are cut down
+    /// to what it exposes: it passed the CORS check, or it ended at another
+    /// origin, whatever the network process said
+    pub(crate) fn filtered(&self, w: u64, cors: bool, url: &str) -> bool {
+        cors || Url::parse(url).map_or(true, |u| !same_origin(&u.origin(), &self.origin_of(w)))
+    }
+
     /// What a request is answered with without the network: `Some(None)`
     /// for one that fails at once (not HTTP(S), a CORS request that
     /// needs a preflight), a blob URL's bytes, or `None` to fetch it.
-    fn local_response(&self, req: &FetchRequest, url: &Url, cors: bool) -> Option<Option<FetchResponse>> {
+    pub(crate) fn local_response(&self, req: &FetchRequest, url: &Url, cors: bool) -> Option<Option<FetchResponse>> {
         if url.scheme() == "blob" {
             let blob = self.blob_urls.get(url.as_str()).filter(|_| !cors && req.method == "GET");
             return Some(blob.map(|b| FetchResponse {
@@ -172,6 +181,7 @@ impl<E: Engine> DomHost<E> {
                 url: url.as_str().to_owned(),
                 headers: vec![("Content-Type".to_owned(), b.ty.clone().into_bytes()), ("Content-Length".to_owned(), b.bytes().len().to_string().into_bytes())],
                 body: b.bytes().to_vec(),
+                cors: false,
             }));
         }
         let simple = matches!(req.method.as_str(), "GET" | "HEAD" | "POST") && req.headers.iter().all(|(n, v)| is_safelisted_request_header(n, v));
@@ -220,17 +230,13 @@ impl<E: Engine> DomHost<E> {
         if self.xhr(r).request != Some(id) {
             return;
         }
-        let x = self.xhr(r);
-        let origin = self.origin_of(x.window);
-        let delivered = response.map(|resp| {
-            let cors = Url::parse(&resp.url).map_or(true, |u| !same_origin(&u.origin(), &origin));
-            Response {
-                status: resp.status,
-                status_text: resp.status_text.into_bytes(),
-                url: resp.url,
-                headers: visible(resp.headers, cors, x.credentials),
-                body: resp.body.into(),
-            }
+        let (w, credentials) = (self.xhr(r).window, self.xhr(r).credentials);
+        let delivered = response.map(|resp| Response {
+            status: resp.status,
+            status_text: resp.status_text.into_bytes(),
+            headers: visible(resp.headers, self.filtered(w, resp.cors, &resp.url), credentials),
+            url: resp.url,
+            body: resp.body.into(),
         });
         let Some(resp) = delivered else { return self.xhr_error(e, r, atom!("error")) };
         self.xhr_clear_timer(e, r);

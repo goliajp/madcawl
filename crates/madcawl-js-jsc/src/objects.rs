@@ -86,6 +86,15 @@ pub(crate) struct Classes {
     /// The index getter and length of each host class whose wrappers
     /// answer indices (`lists.rs`), by id.
     pub lists: std::collections::HashMap<u16, crate::lists::ListCalls>,
+    /// The named property calls of each host class whose wrappers are
+    /// named property maps (`maps.rs`), by id.
+    pub maps: std::collections::HashMap<u16, crate::maps::MapCalls>,
+}
+
+/// The property callbacks a host class's wrappers have, if any.
+pub(crate) enum PropCalls {
+    List(crate::lists::ListCalls),
+    Map(crate::maps::MapCalls),
 }
 
 impl Classes {
@@ -112,23 +121,31 @@ impl Classes {
             wrapper: make(c"Object", |d| d.finalize = Some(finalize_wrapper)),
             by_class: std::collections::HashMap::new(),
             lists: std::collections::HashMap::new(),
+            maps: std::collections::HashMap::new(),
         }
     }
 
     /// The class of the wrappers of host class `id`, called `name`; one
-    /// that answers indices when the class has `list` calls.
-    pub(crate) fn wrapper_of(&mut self, id: u16, name: &str, list: Option<crate::lists::ListCalls>) -> JSClassRef {
+    /// with property callbacks when the class has `props`.
+    pub(crate) fn wrapper_of(&mut self, id: u16, name: &str, props: Option<PropCalls>) -> JSClassRef {
         let base = self.wrapper;
-        let lists = &mut self.lists;
+        let (lists, maps) = (&mut self.lists, &mut self.maps);
         *self.by_class.entry(id).or_insert_with(|| {
             let name = std::ffi::CString::new(name).expect("an interface name has no NUL");
             let mut def = JSClassDefinition::EMPTY;
             def.class_name = name.as_ptr();
             def.attributes = ffi::kJSClassAttributeNoAutomaticPrototype;
             def.parent_class = base;
-            if let Some(calls) = list {
-                crate::lists::add_callbacks(&mut def);
-                lists.insert(id, calls);
+            match props {
+                Some(PropCalls::List(calls)) => {
+                    crate::lists::add_callbacks(&mut def);
+                    lists.insert(id, calls);
+                }
+                Some(PropCalls::Map(calls)) => {
+                    crate::maps::add_callbacks(&mut def);
+                    maps.insert(id, calls);
+                }
+                None => {}
             }
             // SAFETY: a complete definition; the framework copies the name
             unsafe { ffi::JSClassCreate(&def) }

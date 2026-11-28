@@ -9,7 +9,7 @@ use madcawl_js::{ClassDef, Host, HostRef, Owned};
 
 use crate::ffi;
 use crate::isolate::{Jsc, Realm};
-use crate::objects::WrapRec;
+use crate::objects::{PropCalls, WrapRec};
 use crate::protos::Helper;
 use crate::value::{UNDEFINED, Value};
 
@@ -41,10 +41,14 @@ impl Jsc {
             members: Vec::new(),
             shared: self.shared,
         }));
-        let list = class.chain().find_map(|c| c.interceptors).and_then(|x| {
-            Some(crate::lists::ListCalls::of::<H>(x.index?.get(), x.length?.get(), x.named.map(|f| f.get())))
+        let props = class.chain().find_map(|c| c.interceptors).and_then(|x| match &x.map {
+            Some(m) => {
+                let get = x.named.expect("a named property map has a named getter").get();
+                Some(PropCalls::Map(crate::maps::MapCalls::of::<H>(get, m.set.get(), m.delete.get(), m.names.get())))
+            }
+            None => Some(PropCalls::List(crate::lists::ListCalls::of::<H>(x.index?.get(), x.length?.get(), x.named.map(|f| f.get())))),
         });
-        let jsclass = self.classes.wrapper_of(class.id.0, class.name, list);
+        let jsclass = self.classes.wrapper_of(class.id.0, class.name, props);
         // SAFETY: the record lives until the host is told the wrapper died
         let w = Value(unsafe { ffi::JSObjectMake(ctx, jsclass, rec.cast()) } as u64);
         // one count for the caller, one that keeps it while strong

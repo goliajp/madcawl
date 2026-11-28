@@ -159,6 +159,18 @@ fn a_cors_response_comes_back_only_when_its_origin_allows_it() {
 }
 
 #[test]
+fn a_response_says_whether_it_passed_the_cors_check() {
+    let c = client();
+    let (a, b) = two_sites(&c);
+    let page = a.url("/page");
+    let cors = |url: String, mode| c.fetch(&req(&url, &page, Credentials::Omit, mode)).unwrap().cors;
+    assert!(!cors(a.url("/echo"), Mode::Cors), "its own origin");
+    assert!(cors(b.url("/echo"), Mode::Cors));
+    assert!(cors(format!("{}?{}", b.url("/go"), a.url("/echo")), Mode::Cors), "back home after another origin");
+    assert!(!cors(b.url("/echo"), Mode::NoCors), "a no-cors response is never checked");
+}
+
+#[test]
 fn a_tainted_request_is_checked_as_origin_null() {
     let c = client();
     let (a, b) = two_sites(&c);

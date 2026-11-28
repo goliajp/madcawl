@@ -109,3 +109,13 @@ interface HTMLScriptElement : HTMLElement {
   [CEReactions] attribute boolean defer;
   [CEReactions, RunsScript] attribute DOMString text;
 };
+
+// an element's dataset, of its data-* attributes. [LegacyOverrideBuiltIns]
+// in the standard, which the named property map does: its names are
+// looked up before the object's own properties and its prototypes
+[Exposed=Window, Side]
+interface DOMStringMap {
+  getter DOMString (DOMString name);
+  [CEReactions] setter undefined (DOMString name, DOMString value);
+  [CEReactions] deleter undefined (DOMString name);
+};

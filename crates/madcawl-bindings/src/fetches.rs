@@ -39,6 +39,15 @@ pub enum Mode {
     SameOrigin,
 }
 
+/// What a redirect does to a request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Redirect {
+    Follow,
+    /// the request fails at the first redirect, before it is followed
+    Error,
+    Manual,
+}
+
 /// A request for the embedder to fetch.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchRequest {
@@ -57,6 +66,7 @@ pub struct FetchRequest {
     pub initiator: Option<String>,
     pub credentials: Credentials,
     pub mode: Mode,
+    pub redirect: Redirect,
 }
 
 /// A response the embedder fetched, after its redirects.
@@ -69,6 +79,9 @@ pub struct FetchResponse {
     /// The headers a page may see: no `Set-Cookie`
     pub headers: Vec<(String, Vec<u8>)>,
     pub body: Vec<u8>,
+    /// It passed a CORS check: a hop went to another origin than the
+    /// initiator's, even when a later redirect came back to it
+    pub cors: bool,
 }
 
 /// Who waits on a request.
@@ -77,6 +90,8 @@ pub(crate) enum Owner<E: Engine> {
     Xhr { xhr: SideRef, wrapper: Root<E>, window: u64 },
     /// The script of a worker (`workers.rs`)
     Worker(u64),
+    /// A `fetch()` (`fetch_call.rs`)
+    Fetch(Box<crate::fetch_call::FetchCall<E>>),
 }
 
 pub(crate) struct Fetches<E: Engine> {
@@ -118,8 +133,10 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn cancel_fetch(&mut self, e: &mut E, id: u64) {
         self.fetches.requests.retain(|r| r.id != id);
         self.fetches.done.remove(&id);
-        if let Some(Owner::Xhr { wrapper, .. }) = self.fetches.waiting.remove(&id) {
-            wrapper.release(e);
+        match self.fetches.waiting.remove(&id) {
+            Some(Owner::Xhr { wrapper, .. }) => wrapper.release(e),
+            Some(Owner::Fetch(call)) => call.release(e),
+            _ => {}
         }
     }
 
@@ -153,6 +170,7 @@ impl<E: Engine> DomHost<E> {
                 wrapper.release(e);
             }
             Some(Owner::Worker(w)) => self.worker_script(e, w, response),
+            Some(Owner::Fetch(call)) => self.fetch_settled(e, *call, response),
             None => {}
         }
     }
@@ -160,6 +178,10 @@ impl<E: Engine> DomHost<E> {
     /// Window `w` is gone: its requests are not waited on, and its
     /// XMLHttpRequests wait on nothing, with no timer.
     pub(crate) fn drop_window_fetches(&mut self, e: &mut E, w: u64) {
+        let calls: Vec<u64> = self.fetches.waiting.iter().filter(|(_, o)| matches!(o, Owner::Fetch(c) if c.window == w)).map(|(&id, _)| id).collect();
+        for id in calls {
+            self.cancel_fetch(e, id);
+        }
         let ids: Vec<(u64, SideRef)> = self
             .fetches
             .waiting

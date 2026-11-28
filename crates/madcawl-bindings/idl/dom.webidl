@@ -170,6 +170,9 @@ interface Element : Node {
   // CSSOM's ElementCSSInlineStyle, which HTML, SVG and MathML elements
   // include: every element here
   [SameObject, PutForwards=cssText] readonly attribute CSSStyleDeclaration style;
+  // the HTML Standard's HTMLOrSVGElement, which HTML, SVG and MathML
+  // elements include: every element here
+  [SameObject] readonly attribute DOMStringMap dataset;
   // the HTML Standard's: InnerHTML's innerHTML, and outerHTML; (TrustedHTML
   // or [LegacyNullToEmptyString] DOMString) in the standard, with no
   // trusted types here
@@ -191,6 +194,10 @@ interface Element : Node {
   [CEReactions, RunsScript] Attr? setAttributeNode(Attr attr);
   [CEReactions, RunsScript] Attr? setAttributeNodeNS(Attr attr);
   [CEReactions] Attr removeAttributeNode(Attr attr);
+
+  Element? closest(DOMString selectors);
+  boolean matches(DOMString selectors);
+  boolean webkitMatchesSelector(DOMString selectors); // legacy alias of matches
 
   HTMLCollection getElementsByTagName(DOMString qualifiedName);
   HTMLCollection getElementsByClassName(DOMString classNames);

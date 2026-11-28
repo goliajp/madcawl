@@ -15,11 +15,13 @@ pub(crate) mod document;
 pub(crate) mod document_fragment;
 pub(crate) mod document_state;
 pub(crate) mod dom_exception;
+pub(crate) mod dom_string_map;
 pub(crate) mod dom_token_list;
 pub(crate) mod error_event;
 pub(crate) mod element;
 pub(crate) mod event;
 pub(crate) mod event_target;
+pub(crate) mod headers;
 pub(crate) mod history;
 pub(crate) mod html_element;
 mod html_elements;
@@ -33,8 +35,12 @@ pub(crate) mod navigator;
 pub(crate) mod node;
 pub(crate) mod parent;
 pub(crate) mod performance;
+pub(crate) mod performance_entry;
+pub(crate) mod performance_measure;
 pub(crate) mod performance_observer;
 pub(crate) mod progress_event;
+pub(crate) mod request;
+pub(crate) mod response;
 mod streams;
 pub(crate) use streams::{readable_stream, readable_stream_default_controller, readable_stream_default_reader};
 mod reflect;
@@ -63,6 +69,11 @@ pub(crate) mod node_list {
 
 pub(crate) mod html_collection {
     pub(crate) use super::collections::{item, length, named_item};
+}
+
+pub(crate) mod performance_mark {
+    pub(crate) use super::performance::new_mark as constructor;
+    pub(crate) use super::performance_entry::detail;
 }
 
 pub(crate) mod comment {

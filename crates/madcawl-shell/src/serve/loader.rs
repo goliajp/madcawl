@@ -29,16 +29,16 @@ pub(crate) struct Pending {
     pub method: String,
     /// As logs and replies show it
     pub url: String,
-    /// Query fields whose values are masked wherever the URL the load
-    /// ends at is written: a password form's
+    /// Query fields masked wherever the URL the load ends at is written: a password form's
     pub mask: Vec<String>,
     started: Instant,
     head_at: Option<Instant>,
     pub(super) status: Option<u16>,
     pub(super) reason: String,
     pub(super) final_url: Option<String>,
-    /// The response headers, kept for a request script made
+    /// The response headers, kept for a request script made, and whether it passed the CORS check
     pub(super) headers: Vec<(String, Vec<u8>)>,
+    pub(super) cors: bool,
     content_type: String,
     pub(super) body: Vec<u8>,
     download: Option<(String, u64)>,
@@ -59,6 +59,7 @@ impl Pending {
             reason: String::new(),
             final_url: None,
             headers: Vec::new(),
+            cors: false,
             content_type: String::new(),
             body: Vec::new(),
             download: None,
@@ -169,8 +170,7 @@ pub(crate) struct Loader {
     pub(crate) live: Option<Box<super::scripts::Scripting>>,
     /// A turn of that script ran tasks since the page last looked
     pub(crate) live_ran: bool,
-    /// No wait drives the page: a turn of its script runs its whole
-    /// `TURN`, whatever the read's deadline (`live.rs`)
+    /// No wait drives the page: a turn of its script runs its whole `TURN`, whatever the read's deadline (`live.rs`)
     pub(crate) background: bool,
     /// When the turn of a script that `pump` runs stops taking tasks
     pub(super) turn_end: Option<Instant>,

@@ -91,6 +91,7 @@ impl<'r, 'a> Run<'r, 'a> {
                 places: Default::default(),
                 states,
                 pseudo: Default::default(),
+                scope: None,
             },
             prep,
             inline: HashMap::new(),

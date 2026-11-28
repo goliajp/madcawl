@@ -96,7 +96,7 @@ fn a_request_keeps_one_timer_however_often_its_timeout_changes() {
     run(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return log.join();"), "timeout 4");
     assert_eq!((h.event_loop().pending(), h.fetches_in_flight()), (0, 0));
-    h.fetch_done(id, Some(FetchResponse { status: 200, status_text: "OK".into(), url: "https://a.test/slow".into(), headers: Vec::new(), body: b"late".to_vec() }));
+    h.fetch_done(id, Some(FetchResponse { status: 200, status_text: "OK".into(), url: "https://a.test/slow".into(), headers: Vec::new(), body: b"late".to_vec(), cors: false }));
     run(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return x.status;"), "0");
     h.close(&mut e);

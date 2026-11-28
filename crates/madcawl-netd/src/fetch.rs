@@ -77,6 +77,9 @@ impl Sink for Frames<'_> {
         for (n, v) in r.headers.iter().filter(|(n, _)| !is_hidden_response_header(n)) {
             head = head.header(n, v);
         }
+        if r.cors {
+            head = head.num(tag::CORS, 1);
+        }
         send(self.w, &head).map_err(io_error)
     }
 

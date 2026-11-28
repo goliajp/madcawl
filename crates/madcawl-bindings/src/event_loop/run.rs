@@ -9,6 +9,11 @@ use crate::host::DomHost;
 
 impl<E: Engine> DomHost<E> {
     pub(super) fn run_timer(&mut self, e: &mut E, t: Timer<E>) {
+        if t.kind == TimerKind::Frame {
+            self.event_loop.by_id.remove(&t.id);
+            t.handler.release(e);
+            return self.run_frame(e);
+        }
         if t.kind != TimerKind::Script {
             self.event_loop.by_id.remove(&t.id);
             match t.kind {
@@ -60,7 +65,8 @@ impl<E: Engine> DomHost<E> {
 
     /// Give back the timers and tasks: the window is going.
     pub(crate) fn close_loop(&mut self, e: &mut E) {
-        for (_, t) in std::mem::take(&mut self.event_loop.timers) {
+        let frames = self.event_loop.frames.take_all();
+        for t in std::mem::take(&mut self.event_loop.timers).into_values().chain(frames) {
             t.handler.release(e);
             for a in t.args {
                 a.release(e);

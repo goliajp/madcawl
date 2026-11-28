@@ -178,8 +178,8 @@ impl<E: Engine> DomHost<E> {
         }
     }
 
-    /// Worker `w` goes: its realm detached, its timers, listeners,
-    /// messages and blob URLs dropped, its Worker object let go of, and
+    /// Worker `w` goes: its realm detached, its timers, requests,
+    /// listeners, messages and blob URLs dropped, its Worker object let go of, and
     /// its tasks, those of messages to its object too.
     pub(crate) fn destroy_worker(&mut self, e: &mut E, w: u64) {
         self.end_worker(e, w, true);
@@ -201,6 +201,7 @@ impl<E: Engine> DomHost<E> {
         if let Some(id) = k.request {
             self.cancel_fetch(e, id);
         }
+        self.drop_window_fetches(e, w);
         for mut l in k.listeners {
             l.callback.clear(e);
         }

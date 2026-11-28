@@ -47,8 +47,9 @@ pub(crate) enum SideData {
     Attr(crate::attr::AttrState),
     /// An element's `attributes`: the element, by a count.
     AttrMap(Held),
-    /// An element's `classList`: the element, by a count.
+    /// An element's `classList` and `dataset`: the element, by a count.
     TokenList(Held),
+    StringMap(Held),
     /// An element's `style` (`style_attr.rs`).
     Style(Box<crate::style_attr::StyleState>),
     /// The window's `Location`, `History`, `Crypto`, `Performance` and
@@ -58,6 +59,9 @@ pub(crate) enum SideData {
     Crypto,
     Performance,
     Navigator,
+    /// A Headers, Request or Response (`fetch_body.rs`); a mark or measure (`user_timing.rs`).
+    Fetch(Box<crate::fetch_body::FetchData>),
+    Entry(Box<crate::user_timing::EntryState>),
     /// A `PerformanceObserver`: the kind its first `observe` gave it; its
     /// callback is in the host's `details`.
     Observer(Option<crate::impls::performance_observer::Kind>),
@@ -87,7 +91,7 @@ impl SideData {
         match self {
             SideData::Event(ev) => ev.held(f),
             SideData::List(l) => l.held(f),
-            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) => f(s),
+            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => f(s),
             SideData::Style(s) => f(&s.owner),
             SideData::Attr(a) => a.owner.iter().for_each(f),
             SideData::Url(u) => u.params.iter().for_each(f),
@@ -101,7 +105,7 @@ impl SideData {
             SideData::Event(ev) => ev.release(out),
             SideData::List(l) => l.release(out),
             // given back once: the object is freed or unlinked after this
-            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) => out.push(std::mem::replace(s, Held::Window(0))),
+            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => out.push(std::mem::replace(s, Held::Window(0))),
             SideData::Style(s) => out.push(std::mem::replace(&mut s.owner, Held::Window(0))),
             SideData::Attr(a) => out.extend(a.owner.take()),
             SideData::Url(u) => out.extend(u.params.take()),
@@ -124,12 +128,15 @@ impl SideData {
             SideData::Attr(_) => &g::AttrClass::<E>::DEF,
             SideData::AttrMap(_) => &g::NamedNodeMapClass::<E>::DEF,
             SideData::TokenList(_) => &g::DOMTokenListClass::<E>::DEF,
+            SideData::StringMap(_) => &g::DOMStringMapClass::<E>::DEF,
             SideData::Style(_) => &g::CSSStyleDeclarationClass::<E>::DEF,
             SideData::Location => &g::LocationClass::<E>::DEF,
             SideData::History => &g::HistoryClass::<E>::DEF,
             SideData::Crypto => &g::CryptoClass::<E>::DEF,
             SideData::Performance => &g::PerformanceClass::<E>::DEF,
             SideData::Navigator => &g::NavigatorClass::<E>::DEF,
+            SideData::Entry(s) => s.class::<E>(),
+            SideData::Fetch(f) => f.class::<E>(),
             SideData::Observer(_) => &g::PerformanceObserverClass::<E>::DEF,
             SideData::TextDecoder(_) => &g::TextDecoderClass::<E>::DEF,
             SideData::TextEncoder => &g::TextEncoderClass::<E>::DEF,
