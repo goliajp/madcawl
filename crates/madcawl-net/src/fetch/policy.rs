@@ -2,8 +2,14 @@
 //! site context its cookies are read in, whether cookies go with it at
 //! all (its credentials mode), and its mode's rules. In CORS mode a hop
 //! to another origin than the initiator's carries `Origin` and must be a
-//! request that needs no preflight, since none is made; in same-origin
-//! mode it is refused.
+//! request that needs no preflight, since none is made, as must one in
+//! no-cors mode that is not a navigation; from that hop on
+//! every response must pass the CORS check here, so a response another
+//! origin did not allow never reaches the requester. In same-origin mode
+//! such a hop is refused. A request that is neither a navigation nor in
+//! CORS mode carries no cookies to another origin than the initiator's:
+//! its response goes to the requester unchecked, so it must not be one
+//! only the user's cookies could get.
 
 use super::Request;
 use crate::cookie::{SiteContext, site_of};
@@ -59,10 +65,51 @@ pub(super) fn site_context(req: &Request, url: &Url, method: &str) -> SiteContex
 
 /// Whether the hop to `url` sends and stores cookies.
 pub(super) fn with_cookies(req: &Request, url: &Url) -> bool {
+    let own = same_origin(&origin_of(req), &url.origin());
     match req.credentials {
         Credentials::Omit => false,
-        Credentials::SameOrigin => same_origin(&origin_of(req), &url.origin()),
+        _ if !own && !req.navigation && req.mode != Mode::Cors => false,
+        Credentials::SameOrigin => own,
         Credentials::Include => true,
+    }
+}
+
+/// Whether the hop to `url` makes the request's responses CORS-checked
+/// from now on: a CORS request's first hop to another origin.
+pub(super) fn starts_cors(req: &Request, url: &Url) -> bool {
+    req.mode == Mode::Cors && !same_origin(&origin_of(req), &url.origin())
+}
+
+/// The request's origin as a CORS check compares it: "null" for an opaque
+/// initiator and once a redirect tainted the request.
+pub(super) fn checked_origin(req: &Request, tainted: bool) -> String {
+    match tainted {
+        true => "null".into(),
+        false => origin_of(req).ascii_serialization(),
+    }
+}
+
+/// The value of the one `name` field in `headers`; `None` when there is
+/// none or more than one, which a CORS check reads as a combined value
+/// no origin matches.
+fn single<'h>(headers: &'h [(String, Vec<u8>)], name: &str) -> Option<&'h [u8]> {
+    let mut found = headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name));
+    let first = found.next()?;
+    found.next().is_none().then_some(first.1.as_slice())
+}
+
+/// The CORS check of a response to a request of `origin` (as
+/// `checked_origin` gives it).
+pub(super) fn cors_check(req: &Request, origin: &str, headers: &[(String, Vec<u8>)]) -> Result<(), NetError> {
+    let include = req.credentials == Credentials::Include;
+    let allowed = match single(headers, "access-control-allow-origin") {
+        Some(b"*") => !include,
+        Some(o) => o == origin.as_bytes() && (!include || single(headers, "access-control-allow-credentials") == Some(b"true")),
+        None => false,
+    };
+    match allowed {
+        true => Ok(()),
+        false => Err(NetError::Refused(format!("a cross-origin response that does not allow {origin} to read it"))),
     }
 }
 
@@ -88,17 +135,18 @@ pub(super) fn check_hop(req: &Request, url: &Url, method: &str, headers: &[(Stri
     }
     match req.mode {
         Mode::SameOrigin => Err(NetError::Refused(format!("a same-origin request going to {}", url.origin().ascii_serialization()))),
-        Mode::Cors if !is_simple(method, headers) => Err(NetError::Refused("a cross-origin request that needs a preflight".into())),
+        Mode::Cors | Mode::NoCors if !req.navigation && !is_simple(method, headers) => {
+            Err(NetError::Refused("a cross-origin request that needs a preflight".into()))
+        }
         _ => Ok(()),
     }
 }
 
-/// The `Origin` header of the hop to `url`: on a method other than GET
-/// and HEAD, and on a CORS request to another origin; "null" for an
-/// opaque initiator and once a redirect tainted the request.
-pub(super) fn origin_header(req: &Request, url: &Url, method: &str, tainted: bool) -> Option<String> {
-    let origin = origin_of(req);
-    let cors = req.mode == Mode::Cors && !same_origin(&origin, &url.origin());
+/// The `Origin` header of a hop: on a method other than GET and HEAD,
+/// and on every hop of a CORS request from its first to another origin
+/// (`cors`); "null" for an opaque initiator and once a redirect tainted
+/// the request.
+pub(super) fn origin_header(req: &Request, method: &str, tainted: bool, cors: bool) -> Option<String> {
     let send = cors || !matches!(method, "GET" | "HEAD");
     send.then(|| match &req.initiator {
         Some(i) if !tainted => i.origin().ascii_serialization(),

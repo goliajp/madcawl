@@ -238,15 +238,18 @@ impl Client {
             req.headers.iter().filter(|(n, v)| !is_forbidden(n, v)).cloned().collect();
         let mut url_list = vec![url.clone()];
         let mut tainted = false;
+        let mut cors = false;
         loop {
             policy::may_go(req, &url, deadline)?;
             policy::check_hop(req, &url, &method, &headers)?;
+            cors |= policy::starts_cors(req, &url);
+            let checked = cors.then(|| policy::checked_origin(req, tainted));
             let credentials = policy::with_cookies(req, &url);
             let cookie = credentials.then(|| partition::lock(&jar).header(&url, policy::site_context(req, &url, &method), now_secs())).flatten();
-            let origin = policy::origin_header(req, &url, &method, tainted);
+            let origin = policy::origin_header(req, &method, tainted, cors);
             let extra = exchange::Extra { cookie: cookie.as_deref(), origin: origin.as_deref(), body, deadline, cancel: req.cancel.as_ref() };
             let mut hop =
-                Hop { client: self, jar: &jar, req, url: &url, url_list: &url_list, method: &method, credentials, sink: &mut *sink, decoder: None, delivered: false };
+                Hop { client: self, jar: &jar, req, url: &url, url_list: &url_list, method: &method, credentials, cors: checked.as_deref(), sink: &mut *sink, decoder: None, delivered: false };
             let raw = self.exchange(&method, &url, &headers, extra, &mut hop)?;
             if hop.delivered {
                 let Hop { decoder, sink, .. } = hop;

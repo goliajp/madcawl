@@ -96,18 +96,6 @@ pub(crate) fn header(headers: &[(String, Vec<u8>)], name: &str) -> Option<Vec<u8
     out
 }
 
-/// Whether a CORS response lets `origin` read it: its
-/// `Access-Control-Allow-Origin` is `origin`, or `*` when no credentials
-/// went, and with credentials its `Access-Control-Allow-Credentials` is
-/// `true`.
-pub(crate) fn cors_allows(headers: &[(String, Vec<u8>)], origin: &str, credentials: bool) -> bool {
-    let Some(allow) = header(headers, "access-control-allow-origin") else { return false };
-    if allow == b"*" {
-        return !credentials;
-    }
-    allow == origin.as_bytes() && (!credentials || header(headers, "access-control-allow-credentials").as_deref() == Some(b"true"))
-}
-
 /// The headers of a response a page may see: never `Set-Cookie`, and of a
 /// CORS response only the safelisted ones and those it exposes.
 pub(crate) fn visible(headers: Vec<(String, Vec<u8>)>, cors: bool, credentials: bool) -> Vec<(String, Vec<u8>)> {
@@ -176,13 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn the_cors_check_and_what_a_page_sees() {
-        let r = h(&[("Access-Control-Allow-Origin", "https://a.test"), ("Access-Control-Allow-Credentials", "true")]);
-        assert!(cors_allows(&r, "https://a.test", true));
-        assert!(!cors_allows(&r, "https://b.test", false));
-        let star = h(&[("Access-Control-Allow-Origin", "*")]);
-        assert!(cors_allows(&star, "https://a.test", false) && !cors_allows(&star, "https://a.test", true));
-        assert!(!cors_allows(&h(&[]), "https://a.test", false));
+    fn what_a_page_sees_of_a_response() {
         let all = h(&[("Content-Type", "text/plain"), ("X-A", "1"), ("X-B", "2"), ("Set-Cookie", "s=1"), ("Access-Control-Expose-Headers", "x-a")]);
         let names = |v: Vec<(String, Vec<u8>)>| v.into_iter().map(|(n, _)| n).collect::<Vec<_>>().join(",");
         assert_eq!(names(visible(all.clone(), false, false)), "Content-Type,X-A,X-B,Access-Control-Expose-Headers");

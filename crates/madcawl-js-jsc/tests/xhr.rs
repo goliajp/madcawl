@@ -200,7 +200,7 @@ post({ toString() { return 'obj'; } }, 'application/json'); post(null); post(new
 }
 
 #[test]
-fn another_origin_is_read_only_past_the_cors_check() {
+fn another_origins_response_shows_only_what_it_exposes() {
     let (mut e, mut h) = page(true);
     let src = "window.xs = []; function get(url, creds, header) { const x = new XMLHttpRequest(); x.open('GET', url); x.withCredentials = creds;
   if (header) x.setRequestHeader('X-Custom', '1'); x.onloadend = () => x.done = x.status + ':' + x.responseText; x.send(); xs.push(x); }
@@ -212,8 +212,9 @@ get('/same-then-elsewhere', false);";
     assert_eq!(reqs.iter().map(|r| r.credentials).collect::<Vec<_>>(), [same, include, same, same], "a request that needs a preflight is not sent");
     let star = [("Access-Control-Allow-Origin", "*"), ("X-Hidden", "h"), ("X-Shown", "s"), ("Access-Control-Expose-Headers", "x-shown"), ("Content-Type", "text/plain")];
     h.fetch_done(reqs[0].id, Some(response(200, "https://b.test/1", &star, b"one")));
-    h.fetch_done(reqs[1].id, Some(response(200, "https://b.test/2", &star, b"two")));
-    h.fetch_done(reqs[2].id, Some(response(200, "https://b.test/3", &[], b"three")));
+    // the network service withholds what fails the CORS check: a wildcard with credentials, no allowed origin
+    h.fetch_done(reqs[1].id, None);
+    h.fetch_done(reqs[2].id, None);
     h.fetch_done(reqs[3].id, Some(response(200, "https://c.test/x", &[("Access-Control-Allow-Origin", "https://a.test")], b"four")));
     run(&mut e, &mut h);
     let got = eval(&mut e, &mut h, "return xs.map(x => x.done).join('|') + '|' + JSON.stringify(xs[0].getAllResponseHeaders());");

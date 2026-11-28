@@ -1,7 +1,7 @@
 //! One hop of a fetch: cookies stored from its response, and the final
 //! response's head and decoded body handed to the requester's sink.
 
-use super::{Client, Redirect, Request, Response, now_secs};
+use super::{Client, Redirect, Request, Response, now_secs, policy};
 use crate::cookie::{Api, CookieJar};
 use crate::decode::{self, Decoder};
 use crate::error::NetError;
@@ -33,6 +33,8 @@ pub(super) struct Hop<'a, 's> {
     pub method: &'a str,
     /// cookies are stored from this hop's response
     pub credentials: bool,
+    /// the origin this hop's response must pass the CORS check for
+    pub cors: Option<&'a str>,
     pub sink: &'s mut dyn Sink,
     pub decoder: Option<Decoder>,
     pub delivered: bool,
@@ -46,6 +48,9 @@ impl BodySink for Hop<'_, '_> {
             for (_, v) in head.headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case("set-cookie")) {
                 jar.set(self.url, &String::from_utf8_lossy(v), Api::Http, now);
             }
+        }
+        if let Some(origin) = self.cors {
+            policy::cors_check(self.req, origin, &head.headers)?;
         }
         if is_followed_redirect(head, self.req.redirect) {
             return Ok(false);
