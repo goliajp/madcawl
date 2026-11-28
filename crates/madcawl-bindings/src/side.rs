@@ -25,6 +25,12 @@ pub(crate) struct Side {
     pub data: SideData,
 }
 
+impl Side {
+    pub(crate) fn count(&self) -> u32 {
+        abi::refcount(self.header)
+    }
+}
+
 pub(crate) enum SideData {
     Event(EventState),
     /// An `EventTarget` script made: its listeners are in the host's
@@ -45,12 +51,13 @@ pub(crate) enum SideData {
     TokenList(Held),
     /// An element's `style` (`style_attr.rs`).
     Style(Box<crate::style_attr::StyleState>),
-    /// The window's `Location`, `History` and `Crypto`: what they read is
-    /// the host's (`nav.rs`).
+    /// The window's `Location`, `History`, `Crypto`, `Performance` and
+    /// `Navigator`: what they read is the host's (`nav.rs`).
     Location,
     History,
     Crypto,
     Performance,
+    Navigator,
     /// A `PerformanceObserver`: the kind its first `observe` gave it; its
     /// callback is in the host's `details`.
     Observer(Option<crate::impls::performance_observer::Kind>),
@@ -64,6 +71,14 @@ pub(crate) enum SideData {
     Xhr(Box<crate::xhr::XhrState>),
     /// A Worker object: its worker's id (`workers.rs`), alive or not.
     Worker(u64),
+    /// The objects of the Streams Standard (`streams.rs`): a controller
+    /// names its stream, a reader or writer its stream while it has one.
+    Readable(Box<crate::readable::ReadableState>),
+    ReadableController(SideRef),
+    ReadableReader(Option<SideRef>),
+    Writable(Box<crate::writable::WritableState>),
+    WritableController(SideRef),
+    WritableWriter(Option<SideRef>),
 }
 
 impl SideData {
@@ -114,6 +129,7 @@ impl SideData {
             SideData::History => &g::HistoryClass::<E>::DEF,
             SideData::Crypto => &g::CryptoClass::<E>::DEF,
             SideData::Performance => &g::PerformanceClass::<E>::DEF,
+            SideData::Navigator => &g::NavigatorClass::<E>::DEF,
             SideData::Observer(_) => &g::PerformanceObserverClass::<E>::DEF,
             SideData::TextDecoder(_) => &g::TextDecoderClass::<E>::DEF,
             SideData::TextEncoder => &g::TextEncoderClass::<E>::DEF,
@@ -122,6 +138,12 @@ impl SideData {
             SideData::Blob(_) => &g::BlobClass::<E>::DEF,
             SideData::Xhr(_) => &g::XMLHttpRequestClass::<E>::DEF,
             SideData::Worker(_) => &g::WorkerClass::<E>::DEF,
+            SideData::Readable(_) => &g::ReadableStreamClass::<E>::DEF,
+            SideData::ReadableController(_) => &g::ReadableStreamDefaultControllerClass::<E>::DEF,
+            SideData::ReadableReader(_) => &g::ReadableStreamDefaultReaderClass::<E>::DEF,
+            SideData::Writable(_) => &g::WritableStreamClass::<E>::DEF,
+            SideData::WritableController(_) => &g::WritableStreamDefaultControllerClass::<E>::DEF,
+            SideData::WritableWriter(_) => &g::WritableStreamDefaultWriterClass::<E>::DEF,
         }
     }
 }
@@ -130,9 +152,9 @@ impl SideData {
 pub(crate) struct Sides {
     pub(crate) map: HashMap<usize, Box<Side>>,
     /// Whose count reached 0, freed when the host settles.
-    zero: Vec<usize>,
+    pub(crate) zero: Vec<usize>,
     /// Whose count dropped and stayed above 0: cycle candidates.
-    suspects: Vec<usize>,
+    pub(crate) suspects: Vec<usize>,
 }
 
 impl Sides {
@@ -176,6 +198,13 @@ impl Sides {
 }
 
 impl SideRef {
+    /// No side object: a place a real one fills before it is read.
+    pub(crate) const NONE: SideRef = SideRef(0);
+
+    pub(crate) fn at(addr: usize) -> SideRef {
+        SideRef(addr)
+    }
+
     pub(crate) fn host_ref(self) -> HostRef {
         HostRef::new(self.0).expect("a box is never at 0")
     }
@@ -260,39 +289,5 @@ impl<E: Engine> DomHost<E> {
             e.release(unsafe { Owned::from_raw(E::wrapper_value(w & !1)) });
         }
         self.sides.dec(r);
-    }
-
-    /// Free the side objects no one counts, give back what they held,
-    /// and pass on the candidates; whether anything changed.
-    pub(crate) fn settle_sides(&mut self, e: &mut E) -> bool {
-        let mut held = Vec::new();
-        let zero = std::mem::take(&mut self.sides.zero);
-        let changed = !zero.is_empty();
-        for addr in zero {
-            let live = self.sides.map.get(&addr).is_some_and(|s| abi::refcount(s.header) == 0);
-            if live {
-                self.forget_list(SideRef(addr));
-                self.forget_owned(SideRef(addr), true);
-            }
-            if live && let Some(mut s) = self.sides.map.remove(&addr) {
-                s.data.release(&mut held);
-                if let Some(mut d) = self.details.remove(&SideRef(addr)) {
-                    d.clear(e);
-                }
-                for mut l in self.side_listeners.remove(&SideRef(addr)).unwrap_or_default() {
-                    l.callback.clear(e);
-                }
-                e.forget(HostRef::new(addr).expect("nonzero"));
-            }
-        }
-        for x in held {
-            self.let_go_held(x);
-        }
-        for addr in std::mem::take(&mut self.sides.suspects) {
-            if self.sides.map.contains_key(&addr) {
-                e.suspect(HostRef::new(addr).expect("nonzero"));
-            }
-        }
-        changed
     }
 }

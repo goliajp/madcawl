@@ -37,6 +37,13 @@ impl<E: Engine> DomHost<E> {
         }
     }
 
+    /// `navigator.cookieEnabled`: the window's document is not
+    /// cookie-averse and has a store.
+    pub(crate) fn cookie_enabled(&mut self) -> bool {
+        let doc = self.dom.document();
+        self.cookie_store(doc).is_some()
+    }
+
     /// The store for `doc`, unless it is cookie-averse: a document other
     /// than the window's has no browsing context, and one whose URL is
     /// not HTTP(S) has no cookies. An HTTP(S) URL never has an opaque

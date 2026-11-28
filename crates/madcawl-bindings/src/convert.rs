@@ -26,6 +26,14 @@ pub(crate) fn throw_dom<E: Engine>(e: &mut E, h: &mut DomHost<E>, name: &'static
     Thrown
 }
 
+impl Thrown {
+    /// Throw `x` again.
+    pub(crate) fn rethrow<E: Engine>(e: &mut E, x: Owned<E::Value>) -> Thrown {
+        let _sentinel = e.throw(x).into_raw();
+        Thrown
+    }
+}
+
 pub(crate) trait IntoJs<E: Engine> {
     fn into_js(self, e: &mut E, h: &mut DomHost<E>) -> Owned<E::Value>;
 }

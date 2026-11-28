@@ -26,6 +26,14 @@ interface Location {
   DOMString toString();
 };
 
+// The HTML Standard's Navigator with only cookieEnabled bound: true for
+// a document that is not cookie-averse (an HTTP(S) URL, with a cookie
+// store from the embedder), false otherwise, as for an opaque origin
+[Exposed=Window, Side]
+interface Navigator {
+  readonly attribute boolean cookieEnabled;
+};
+
 // scrollRestoration is not bound yet; go's delta has no written default,
 // as undefined converts to the standard's 0
 [Exposed=Window, Side]

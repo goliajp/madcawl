@@ -86,6 +86,13 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::WorkerClass::<E>::DEF,
         &crate::generated::MessageEventClass::<E>::DEF,
         &crate::generated::ErrorEventClass::<E>::DEF,
+        &crate::generated::ReadableStreamClass::<E>::DEF,
+        &crate::generated::ReadableStreamDefaultReaderClass::<E>::DEF,
+        &crate::generated::ReadableStreamDefaultControllerClass::<E>::DEF,
+        &crate::generated::WritableStreamClass::<E>::DEF,
+        &crate::generated::WritableStreamDefaultWriterClass::<E>::DEF,
+        &crate::generated::WritableStreamDefaultControllerClass::<E>::DEF,
+        &crate::generated::NavigatorClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's

@@ -213,6 +213,7 @@ impl<E: Engine> DomHost<E> {
         }
         self.blob_urls.drop_window(w);
         k.wrapper.release(e);
+        self.drop_realm_streams(e, k.realm);
         e.detach_realm(k.realm);
     }
 

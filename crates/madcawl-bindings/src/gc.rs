@@ -11,7 +11,7 @@
 use std::marker::PhantomData;
 
 use madcawl_dom::Edge;
-use madcawl_js::{Engine, HostOps, HostRef, Owned, Tracer, Unlinker};
+use madcawl_js::{Deadline, Engine, HostOps, HostRef, Owned, Step, Tracer, Unlinker};
 
 use crate::host::DomHost;
 
@@ -82,4 +82,15 @@ fn died<E: Engine>(h: &mut DomHost<E>, obj: HostRef) {
     let n = h.node(obj);
     h.dom.clear_wrapper(n);
     h.drop_members(n);
+}
+
+impl<E: Engine> DomHost<E> {
+    /// Run the cycle collector until `deadline`.
+    pub fn collect(&mut self, e: &mut E, deadline: Deadline) -> Step {
+        self.settle(e);
+        let step = e.collect_cycles(self, deadline);
+        self.collect_due = step == Step::More;
+        self.settle(e);
+        step
+    }
 }

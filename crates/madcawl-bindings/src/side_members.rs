@@ -1,7 +1,7 @@
-//! A side object's members, and giving back what every side object
-//! holds when the host closes.
+//! A side object's members, freeing the side objects no one counts, and
+//! giving back what every side object holds when the host closes.
 
-use madcawl_js::{Engine, Owned};
+use madcawl_js::{Engine, HostRef, Owned};
 
 use crate::host::DomHost;
 use crate::side::SideRef;
@@ -18,6 +18,7 @@ impl<E: Engine> DomHost<E> {
         }
         self.forget_fixed(r);
         self.forget_owned(r, false);
+        self.streams.forget(r);
         for mut l in self.side_listeners.remove(&r).unwrap_or_default() {
             l.callback.forget();
         }
@@ -47,5 +48,40 @@ impl<E: Engine> DomHost<E> {
         for x in held {
             self.let_go_held(x);
         }
+    }
+
+    /// Free the side objects no one counts, give back what they held,
+    /// and pass on the candidates; whether anything changed.
+    pub(crate) fn settle_sides(&mut self, e: &mut E) -> bool {
+        let mut held = Vec::new();
+        let zero = std::mem::take(&mut self.sides.zero);
+        let changed = !zero.is_empty();
+        for addr in zero {
+            let live = self.sides.map.get(&addr).is_some_and(|s| s.count() == 0);
+            if live {
+                self.forget_list(SideRef::at(addr));
+                self.forget_owned(SideRef::at(addr), true);
+            }
+            if live && let Some(mut s) = self.sides.map.remove(&addr) {
+                s.data.release(&mut held);
+                if let Some(mut d) = self.details.remove(&SideRef::at(addr)) {
+                    d.clear(e);
+                }
+                self.streams.free(e, SideRef::at(addr));
+                for mut l in self.side_listeners.remove(&SideRef::at(addr)).unwrap_or_default() {
+                    l.callback.clear(e);
+                }
+                e.forget(HostRef::new(addr).expect("nonzero"));
+            }
+        }
+        for x in held {
+            self.let_go_held(x);
+        }
+        for addr in std::mem::take(&mut self.sides.suspects) {
+            if self.sides.map.contains_key(&addr) {
+                e.suspect(HostRef::new(addr).expect("nonzero"));
+            }
+        }
+        changed
     }
 }

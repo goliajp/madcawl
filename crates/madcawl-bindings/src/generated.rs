@@ -1,4 +1,4 @@
-// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
+// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
 //! The class tables of the bound interfaces, and the glue between
 //! script values and the implementations in `impls`.
 
@@ -5095,14 +5095,485 @@ fn blob_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, a
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn blob_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, blob_constructor::<E>) } }
 
+pub struct ReadableStreamClass<E>(PhantomData<E>);
+
+impl<E: Engine> ReadableStreamClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ReadableStream",
+        id: ClassId(45),
+        last: ClassId(45),
+        parent: None,
+        attributes: &[
+            Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "cancel", length: 0, call: unsafe { Bound::host_fn(readable_stream_cancel_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Any, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "getReader", length: 0, call: unsafe { Bound::host_fn(readable_stream_get_reader_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "pipeThrough", length: 1, call: unsafe { Bound::host_fn(readable_stream_pipe_through_abi::<E>) }, sig: Signature { args: &[IdlType::Any, IdlType::Any], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "pipeTo", length: 1, call: unsafe { Bound::host_fn(readable_stream_pipe_to_abi::<E>) }, sig: Signature { args: &[IdlType::Any, IdlType::Any], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(readable_stream_constructor_abi::<E>) }),
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn readable_stream_get_locked<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        impls::readable_stream::locked(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_get_locked_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, readable_stream_get_locked::<E>) } }
+
+fn readable_stream_cancel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream::cancel(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_cancel_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_cancel::<E>) } }
+
+fn readable_stream_get_reader<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream::get_reader(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_get_reader_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_get_reader::<E>) } }
+
+fn readable_stream_pipe_through<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        impls::readable_stream::pipe_through(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_pipe_through_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_pipe_through::<E>) } }
+
+fn readable_stream_pipe_to<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        impls::readable_stream::pipe_to(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_pipe_to_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_pipe_to::<E>) } }
+
+fn readable_stream_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        impls::readable_stream::constructor(e, h, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_constructor::<E>) } }
+
+pub struct ReadableStreamDefaultReaderClass<E>(PhantomData<E>);
+
+impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ReadableStreamDefaultReader",
+        id: ClassId(46),
+        last: ClassId(46),
+        parent: None,
+        attributes: &[
+            Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "read", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_reader_read_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "releaseLock", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_reader_release_lock_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::WRITES) } },
+            Operation { name: "cancel", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_reader_cancel_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(readable_stream_default_reader_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn readable_stream_default_reader_get_closed<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        impls::readable_stream_default_reader::closed(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_reader_get_closed_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, readable_stream_default_reader_get_closed::<E>) } }
+
+fn readable_stream_default_reader_read<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        impls::readable_stream_default_reader::read(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_reader_read_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_reader_read::<E>) } }
+
+fn readable_stream_default_reader_release_lock<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        impls::readable_stream_default_reader::release_lock(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_reader_release_lock_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_reader_release_lock::<E>) } }
+
+fn readable_stream_default_reader_cancel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream_default_reader::cancel(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_reader_cancel_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_reader_cancel::<E>) } }
+
+fn readable_stream_default_reader_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream_default_reader::constructor(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_reader_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_reader_constructor::<E>) } }
+
+pub struct ReadableStreamDefaultControllerClass<E>(PhantomData<E>);
+
+impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ReadableStreamDefaultController",
+        id: ClassId(47),
+        last: ClassId(47),
+        parent: None,
+        attributes: &[
+            Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "close", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_controller_close_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::WRITES) } },
+            Operation { name: "enqueue", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_controller_enqueue_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "error", length: 0, call: unsafe { Bound::host_fn(readable_stream_default_controller_error_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn readable_stream_default_controller_get_desired_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        impls::readable_stream_default_controller::desired_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_controller_get_desired_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, readable_stream_default_controller_get_desired_size::<E>) } }
+
+fn readable_stream_default_controller_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        impls::readable_stream_default_controller::close(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_controller_close_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_controller_close::<E>) } }
+
+fn readable_stream_default_controller_enqueue<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream_default_controller::enqueue(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_controller_enqueue_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_controller_enqueue::<E>) } }
+
+fn readable_stream_default_controller_error<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::readable_stream_default_controller::error(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn readable_stream_default_controller_error_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, readable_stream_default_controller_error::<E>) } }
+
+pub struct WritableStreamClass<E>(PhantomData<E>);
+
+impl<E: Engine> WritableStreamClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "WritableStream",
+        id: ClassId(48),
+        last: ClassId(48),
+        parent: None,
+        attributes: &[
+            Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "abort", length: 0, call: unsafe { Bound::host_fn(writable_stream_abort_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "close", length: 0, call: unsafe { Bound::host_fn(writable_stream_close_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "getWriter", length: 0, call: unsafe { Bound::host_fn(writable_stream_get_writer_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(writable_stream_constructor_abi::<E>) }),
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn writable_stream_get_locked<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        impls::writable_stream::locked(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_get_locked_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, writable_stream_get_locked::<E>) } }
+
+fn writable_stream_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::writable_stream::abort(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_abort_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_abort::<E>) } }
+
+fn writable_stream_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        impls::writable_stream::close(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_close_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_close::<E>) } }
+
+fn writable_stream_get_writer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        impls::writable_stream::get_writer(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_get_writer_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_get_writer::<E>) } }
+
+fn writable_stream_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        impls::writable_stream::constructor(e, h, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_constructor::<E>) } }
+
+pub struct WritableStreamDefaultWriterClass<E>(PhantomData<E>);
+
+impl<E: Engine> WritableStreamDefaultWriterClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "WritableStreamDefaultWriter",
+        id: ClassId(49),
+        last: ClassId(49),
+        parent: None,
+        attributes: &[
+            Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "ready", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_ready_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "abort", length: 0, call: unsafe { Bound::host_fn(writable_stream_default_writer_abort_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "close", length: 0, call: unsafe { Bound::host_fn(writable_stream_default_writer_close_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "releaseLock", length: 0, call: unsafe { Bound::host_fn(writable_stream_default_writer_release_lock_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::WRITES) } },
+            Operation { name: "write", length: 0, call: unsafe { Bound::host_fn(writable_stream_default_writer_write_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Any, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(writable_stream_default_writer_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn writable_stream_default_writer_get_closed<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        impls::writable_stream_default_writer::closed(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_get_closed_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, writable_stream_default_writer_get_closed::<E>) } }
+
+fn writable_stream_default_writer_get_desired_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        impls::writable_stream_default_writer::desired_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_get_desired_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, writable_stream_default_writer_get_desired_size::<E>) } }
+
+fn writable_stream_default_writer_get_ready<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        impls::writable_stream_default_writer::ready(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_get_ready_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, writable_stream_default_writer_get_ready::<E>) } }
+
+fn writable_stream_default_writer_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::writable_stream_default_writer::abort(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_abort_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_writer_abort::<E>) } }
+
+fn writable_stream_default_writer_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        impls::writable_stream_default_writer::close(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_close_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_writer_close::<E>) } }
+
+fn writable_stream_default_writer_release_lock<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        impls::writable_stream_default_writer::release_lock(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_release_lock_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_writer_release_lock::<E>) } }
+
+fn writable_stream_default_writer_write<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::writable_stream_default_writer::write(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_write_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_writer_write::<E>) } }
+
+fn writable_stream_default_writer_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::writable_stream_default_writer::constructor(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_writer_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_writer_constructor::<E>) } }
+
+pub struct WritableStreamDefaultControllerClass<E>(PhantomData<E>);
+
+impl<E: Engine> WritableStreamDefaultControllerClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "WritableStreamDefaultController",
+        id: ClassId(50),
+        last: ClassId(50),
+        parent: None,
+        attributes: &[],
+        operations: &[
+            Operation { name: "error", length: 0, call: unsafe { Bound::host_fn(writable_stream_default_controller_error_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn writable_stream_default_controller_error<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultControllerClass::<E>::DEF)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::writable_stream_default_controller::error(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn writable_stream_default_controller_error_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, writable_stream_default_controller_error::<E>) } }
+
 pub struct URLClass<E>(PhantomData<E>);
 
 impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(45),
-        last: ClassId(45),
+        id: ClassId(51),
+        last: ClassId(51),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -5451,8 +5922,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(46),
-        last: ClassId(46),
+        id: ClassId(52),
+        last: ClassId(52),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -5646,8 +6117,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(47),
-        last: ClassId(47),
+        id: ClassId(53),
+        last: ClassId(53),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -5832,14 +6303,47 @@ fn location_to_string<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn location_to_string_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, location_to_string::<E>) } }
 
+pub struct NavigatorClass<E>(PhantomData<E>);
+
+impl<E: Engine> NavigatorClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "Navigator",
+        id: ClassId(54),
+        last: ClassId(54),
+        parent: None,
+        attributes: &[
+            Attribute { name: "cookieEnabled", get: unsafe { Bound::host_fn(navigator_get_cookie_enabled_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn navigator_get_cookie_enabled<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        impls::navigator::cookie_enabled(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn navigator_get_cookie_enabled_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, navigator_get_cookie_enabled::<E>) } }
+
 pub struct HistoryClass<E>(PhantomData<E>);
 
 impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(48),
-        last: ClassId(48),
+        id: ClassId(55),
+        last: ClassId(55),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -5947,8 +6451,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(49),
-        last: ClassId(49),
+        id: ClassId(56),
+        last: ClassId(56),
         parent: None,
         attributes: &[],
         operations: &[
@@ -5993,8 +6497,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(50),
-        last: ClassId(50),
+        id: ClassId(57),
+        last: ClassId(57),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -6076,8 +6580,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(51),
-        last: ClassId(51),
+        id: ClassId(58),
+        last: ClassId(58),
         parent: None,
         attributes: &[],
         operations: &[
