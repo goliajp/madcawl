@@ -152,6 +152,7 @@ impl Page {
         self.going_to = r.entry;
         if r.url.scheme() == "file" {
             let (path, url) = target::resolve(r.url.as_str(), env.allow).map_err(|e| e.message())?;
+            self.retire_scripts();
             return self.load_file(&path, url, None, env.allow).map_err(|e| format!("cannot open the page: {e}"));
         }
         if !matches!(r.url.scheme(), "http" | "https") {
@@ -173,6 +174,7 @@ impl Page {
         let id = net.fetch(&mut self.conn, env.owner, fetch_frame(&nav)).map_err(|e| format!("the network service: {e}"))?;
         let mut p = Pending::new("document", r.method, r.shown);
         p.mask = r.mask;
+        self.retire_scripts();
         self.loader.begin(id, p, (net, env.owner), env.script_limit, &mut self.log);
         Ok(())
     }
@@ -182,9 +184,12 @@ impl Page {
     pub(crate) fn settle(&mut self, deadline: Instant, env: &Env) -> Option<String> {
         let conn = self.conn.as_mut()?;
         super::watch::stage("network");
-        let loaded = match self.loader.pump(conn, deadline, &mut self.log) {
+        let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom);
+        self.after_scripts();
+        let loaded = match pumped {
             Ok(l) => l,
             Err(e) => {
+                self.retire_scripts();
                 self.loader = Loader::default();
                 self.conn = None;
                 return Some(format!("the load failed: the network service: {e}"));
@@ -197,7 +202,10 @@ impl Page {
             Loaded::Committed(p, sheets) => {
                 let size = (self.width, self.height);
                 let mut links = HeldSheets(&sheets);
-                let doc = Doc::new(p.dom, p.encoding, size, (self.owner, &p.url), &mut links);
+                let mut doc = Doc::new(p.dom, p.encoding, size, (self.owner, &p.url), &mut links);
+                if self.loader.live.is_some() {
+                    doc.keep_sheets(sheets);
+                }
                 let status = p.status;
                 self.commit(doc, p.url, p.masked);
                 Some(format!("navigated to {} (status {status})", self.url))
@@ -274,6 +282,7 @@ impl Page {
 
     pub fn close(mut self) {
         self.agents.detach(self.session, &mut self.doc.dom);
+        self.retire_scripts();
         if let (Some(net), Some(conn)) = (&self.net, &self.conn) {
             net.release(conn);
         }

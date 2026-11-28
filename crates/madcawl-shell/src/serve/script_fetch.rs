@@ -18,6 +18,7 @@ use madcawl_net::wire::{Frame, kind, tag};
 
 use super::loader::{Loader, Pending, Stage};
 use super::net::NetConn;
+use super::reqlog::RequestLog;
 use super::scripts::{Scripting, initiator};
 
 /// The most requests one document's script makes.
@@ -58,7 +59,7 @@ pub struct ScriptResponse {
 /// to the page's request id, and how many were asked for.
 #[derive(Default)]
 pub(crate) struct ScriptFetches {
-    by_net: HashMap<u64, u64>,
+    pub(super) by_net: HashMap<u64, u64>,
     asked: usize,
 }
 
@@ -81,12 +82,28 @@ impl Pending {
 }
 
 impl Loader {
-    /// Drops the requests of a document's script that ended once the
-    /// scripts stage is over, when no script is left to take them.
+    /// Drops the requests script made that ended and that no script left
+    /// will take: those of a document that is gone.
     pub(crate) fn drop_script_responses(&mut self) {
-        if !matches!(self.stage, Stage::Scripts(_)) {
-            self.inflight.retain(|(_, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker")));
-        }
+        let owner = match (&self.stage, &self.live) {
+            (Stage::Scripts(s), _) | (_, Some(s)) => Some(&s.requests.by_net),
+            _ => None,
+        };
+        self.inflight.retain(|(id, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker")) || owner.is_some_and(|o| o.contains_key(id)));
+    }
+
+    /// Drops every request the document of `s` and its script made,
+    /// ended or not: that document is gone; those still in flight are
+    /// logged as let go.
+    pub(crate) fn drop_requests_of(&mut self, s: &Scripting, log: &mut RequestLog) {
+        self.inflight.retain_mut(|(id, p)| {
+            let owned = s.owns(*id);
+            if owned && !p.is_done() {
+                p.failed = Some("its document is gone".into());
+                log.push(p.entry());
+            }
+            !owned
+        });
     }
 }
 

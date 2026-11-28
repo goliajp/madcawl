@@ -1,10 +1,10 @@
 //! The engine the content process runs documents' scripts on, picked
 //! here and nowhere else: the system engine of `madcawl-js-jsc`, until
 //! torajs-engine replaces it. A document gets an isolate of its own, as
-//! one live host per isolate requires, and gives it up with its DOM once
-//! loaded.
+//! one live host per isolate requires, which lives as long as the page
+//! keeps the document.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, Mode};
 use madcawl_dom::Dom;
@@ -17,7 +17,7 @@ use madcawl_str::DomString;
 
 pub struct JscPage {
     e: Jsc,
-    /// `None` once the DOM is taken.
+    /// `None` once closed.
     h: Option<DomHost<Jsc>>,
 }
 
@@ -59,7 +59,7 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
 
 impl JscPage {
     fn host(&mut self) -> (&mut Jsc, &mut DomHost<Jsc>) {
-        (&mut self.e, self.h.as_mut().expect("a host until the DOM is taken"))
+        (&mut self.e, self.h.as_mut().expect("a host until the page closes"))
     }
 }
 
@@ -110,22 +110,21 @@ impl ScriptPage for JscPage {
         h.fetch_done(id, r);
     }
 
-    fn run(&mut self, max: usize) -> bool {
+    fn run(&mut self, max: usize, until: Instant) -> (bool, usize) {
         let (e, h) = self.host();
         let mut ran = 0;
-        while ran < max {
-            let n = h.run_tasks(e, max - ran);
-            if n == 0 {
+        while ran < max && (ran == 0 || Instant::now() < until) {
+            if h.run_tasks(e, 1) == 0 {
                 break;
             }
-            ran += n;
+            ran += 1;
         }
         h.cookies_idle();
-        h.is_loaded()
+        (h.is_loaded(), ran)
     }
 
     fn due(&self) -> Option<Duration> {
-        let h = self.h.as_ref().expect("a host until the DOM is taken");
+        let h = self.h.as_ref().expect("a host until the page closes");
         h.next_work_in().map(Duration::from_nanos)
     }
 
@@ -134,9 +133,15 @@ impl ScriptPage for JscPage {
         h.take_notes().iter().map(ToString::to_string).collect()
     }
 
-    fn into_dom(mut self: Box<Self>) -> Dom {
-        let h = self.h.take().expect("a host until the DOM is taken");
-        h.into_dom(&mut self.e)
+    fn swap_dom(&mut self, dom: &mut Dom) {
+        let (_, h) = self.host();
+        std::mem::swap(&mut h.dom, dom);
+    }
+
+    fn close(mut self: Box<Self>, dom: &mut Dom) {
+        let mut h = self.h.take().expect("a host until the page closes");
+        std::mem::swap(&mut h.dom, dom);
+        *dom = h.into_dom(&mut self.e);
     }
 }
 

@@ -142,6 +142,7 @@ impl Page {
     /// before. The semantic tree takes it in at once, between two syncs,
     /// so what the geometry refines can be told from what changed.
     pub(crate) fn geometry(&mut self) -> &mut Geometry {
+        self.doc.refresh();
         if self.doc.geometry.is_none() && self.agents.is_attached() {
             super::watch::stage("layout");
             let before = self.sync();

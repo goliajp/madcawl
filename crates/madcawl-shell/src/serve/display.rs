@@ -136,7 +136,7 @@ fn serve<'a>(id: u32, shared: &'a Shared, mut s: UnixStream, panes: &mut Vec<Pan
         fds.clear();
         fds.push(s.as_raw_fd());
         fds.extend(panes.iter().map(|p| p.fd().unwrap_or(-1)));
-        if activation::readable_any(&fds, &mut ready).is_err() {
+        if activation::readable_any(&fds, &mut ready, None).is_err() {
             return;
         }
         // panes whose content process ended go first, before a request

@@ -137,3 +137,36 @@ pub fn executable(dir: &std::path::Path, extra: &[&str]) -> (Child, Host) {
 pub fn open_at(h: &mut Host, url: &str) -> (String, bool) {
     h.call_any("open", &format!("{{\"path\":{}}}", json::s(url).to_json()))
 }
+
+#[repr(C)]
+struct RusageInfoV0 {
+    uuid: [u8; 16],
+    user_time: u64,
+    system_time: u64,
+    pkg_idle_wkups: u64,
+    interrupt_wkups: u64,
+    rest: [u64; 6],
+}
+
+#[repr(C)]
+struct Timebase {
+    numer: u32,
+    denom: u32,
+}
+
+unsafe extern "C" {
+    fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut RusageInfoV0) -> i32;
+    fn mach_timebase_info(info: *mut Timebase) -> i32;
+}
+
+/// The CPU time process `pid` has used, and how many times it woke.
+pub fn usage(pid: i32) -> (Duration, u64) {
+    let mut u = RusageInfoV0 { uuid: [0; 16], user_time: 0, system_time: 0, pkg_idle_wkups: 0, interrupt_wkups: 0, rest: [0; 6] };
+    let mut tb = Timebase { numer: 0, denom: 0 };
+    // SAFETY: a buffer of the v0 flavor's layout, and a timebase struct
+    let (r, t) = unsafe { (proc_pid_rusage(pid, 0, &mut u), mach_timebase_info(&mut tb)) };
+    assert!(r == 0 && t == 0, "the usage of {pid}");
+    let ticks = (u.user_time + u.system_time) as u128;
+    let ns = ticks * tb.numer as u128 / tb.denom as u128;
+    (Duration::from_nanos(ns as u64), u.pkg_idle_wkups + u.interrupt_wkups)
+}
