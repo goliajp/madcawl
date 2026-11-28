@@ -1,14 +1,18 @@
 //! A compromised content process, sending whatever frames it likes on
 //! either kind of registration, reads no response of another origin that
 //! the user's cookies got, and sends no request to another origin that
-//! would need a preflight. The two origins are two ports of 127.0.0.1,
-//! which share cookies: `/home` greets only a request carrying the login
-//! cookie, and allows no other origin to read it.
+//! would need a preflight, as long as the frames are not navigations. On
+//! a page loader's registration a navigation frame still goes unchecked,
+//! to any origin and with cookies, so these tests do not cover it. The
+//! two origins are two ports of 127.0.0.1, which share cookies: `/home`
+//! greets only a request carrying the login cookie, and allows no other
+//! origin to read it.
 
 mod fixture;
 
-use fixture::{LOGIN_BODY, Guarded, assert_refused, exchange, guarded, site, status_body};
+use fixture::{LOGIN_BODY, Guarded, assert_refused, exchange, guarded, site, status_body, temp_path};
 use madcawl_net::wire::{Frame, kind, tag};
+use madcawl_netd::Downloads;
 use std::os::unix::net::UnixStream;
 
 /// Logs in to `origin` with a navigation on the host's own connection,
@@ -52,7 +56,7 @@ fn attacks(s: &mut UnixStream, other: &str, initiator: &str) {
 }
 
 #[test]
-fn a_page_loaders_requests_get_no_credentialed_response_of_another_origin() {
+fn a_page_loaders_non_navigation_requests_get_no_credentialed_response_of_another_origin() {
     let (a, b) = (site(), site());
     let mut g = guarded(None);
     // the host's own connection is the kind it hands a process that loads whole pages
@@ -80,4 +84,24 @@ fn a_documents_requests_get_no_credentialed_response_of_another_origin() {
     assert_eq!(status_body(&exchange(&mut s, own)).0, 200);
     attacks(&mut s, &b, &page);
     assert_refused(&exchange(&mut s, Frame::new(kind::FETCH).num(tag::ID, 3).str(tag::URL, &page).str(tag::INITIATOR, &format!("{b}/"))));
+}
+
+/// A navigation whose response was saved as a download loaded no page,
+/// so its origin is not one the page loader may name.
+#[test]
+fn a_navigation_that_became_a_download_gives_no_origin() {
+    let origin = site();
+    let dir = temp_path("dl");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut g = guarded(Some(Downloads::with_caps(dir.clone(), 1 << 20, 1 << 20, 10)));
+    let mut s = g.host();
+    // /away redirects to the attachment on localhost
+    let nav = Frame::new(kind::FETCH).num(tag::ID, 1).str(tag::URL, &format!("{origin}/away")).num(tag::NAVIGATION, 1).num(tag::CREDENTIALS, 1);
+    assert!(exchange(&mut s, nav).iter().any(|f| f.kind == kind::DOWNLOAD_DONE));
+    let echo = |id: u64, initiator: String| Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, &format!("{origin}/echo")).str(tag::INITIATOR, &initiator);
+    assert_refused(&exchange(&mut s, echo(2, format!("{}/attach", origin.replace("127.0.0.1", "localhost")))));
+    let page = Frame::new(kind::FETCH).num(tag::ID, 3).str(tag::URL, &format!("{origin}/echo")).num(tag::NAVIGATION, 1);
+    assert_eq!(status_body(&exchange(&mut s, page)).0, 200);
+    assert_eq!(status_body(&exchange(&mut s, echo(4, format!("{origin}/")))).0, 200, "a page it did load");
+    std::fs::remove_dir_all(&dir).unwrap();
 }

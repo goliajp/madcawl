@@ -17,6 +17,7 @@ mod quarantine;
 
 pub use name::{is_attachment, renders, sanitize, suggested};
 
+use crate::guard::Navigated;
 use crate::{Writer, send};
 use budget::Budget;
 use madcawl_net::fetch::Sink;
@@ -125,6 +126,9 @@ pub(crate) struct Tee<'a> {
     pub downloads: Option<&'a Downloads>,
     pub navigation: bool,
     pub forced: bool,
+    /// a navigation's: told where it went, before the requester is,
+    /// unless the response is saved
+    pub navigated: Option<&'a Navigated>,
     active: Option<Active>,
 }
 
@@ -134,7 +138,7 @@ fn io_error(what: &str, e: io::Error) -> NetError {
 
 impl<'a> Tee<'a> {
     pub fn new(inner: &'a mut dyn Sink, w: &'a Writer, id: u64, cancel: &'a Cancel, downloads: Option<&'a Downloads>) -> Self {
-        Tee { inner, w, id, cancel, downloads, navigation: false, forced: false, active: None }
+        Tee { inner, w, id, cancel, downloads, navigation: false, forced: false, navigated: None, active: None }
     }
 
     fn wanted(&self, r: &Response) -> bool {
@@ -195,10 +199,14 @@ impl<'a> Tee<'a> {
 
 impl Sink for Tee<'_> {
     fn head(&mut self, r: &Response) -> Result<(), NetError> {
+        let saved = self.downloads.filter(|_| self.wanted(r));
+        if let (None, Some(n)) = (saved, self.navigated) {
+            n.record(r.url());
+        }
         self.inner.head(r)?;
-        match self.downloads {
-            Some(d) if self.wanted(r) => self.start(d, r),
-            _ => Ok(()),
+        match saved {
+            Some(d) => self.start(d, r),
+            None => Ok(()),
         }
     }
 

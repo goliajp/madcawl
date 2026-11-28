@@ -28,9 +28,14 @@
 //! `NAVIGATION` set instead of a URL, held to the registration's cookie
 //! partition. A host may hand such a token to a process of its own that
 //! loads whole pages, navigations included, in one partition; the network
-//! process then remembers where each navigation on it went, and any other
-//! request on it must name one of those origins as its initiator, so the
-//! process never speaks for an origin it has not loaded a page of.
+//! process then remembers where each navigation on it went that was not
+//! saved as a download, and any other request on it must name one of
+//! those origins as its initiator. Navigation frames on such a
+//! registration still pass unchecked: to any URL, with credentials, their
+//! responses read whole, and where they went is then an origin the
+//! process may name. So a compromised page loader can still read any
+//! site in its partition with the session's cookies, and speak for it
+//! after; that stays so until navigations are fetched by the host.
 //!
 //! Each registration is in a cookie partition the host names, the
 //! profile's own jar when it names none (`partition`). Dropping a

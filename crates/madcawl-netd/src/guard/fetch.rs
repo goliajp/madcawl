@@ -84,8 +84,9 @@ fn for_document(doc: &Url, frame: Frame) -> Result<Frame, &'static str> {
 }
 
 /// A FETCH on a registration the host made for a page loader: a
-/// navigation goes as sent; any other request names an initiator of an
-/// origin a navigation on the registration went to.
+/// navigation goes as sent, unchecked, to any origin and with
+/// credentials; any other request names an initiator of an origin a
+/// navigation on the registration went to.
 fn for_pages(origins: &[String], mut frame: Frame) -> Result<Frame, &'static str> {
     if frame.all(tag::NAVIGATION).any(|v| v != [0]) {
         frame.fields.retain(|(t, _)| *t != tag::NAVIGATION);

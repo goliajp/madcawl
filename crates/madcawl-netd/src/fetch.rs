@@ -1,7 +1,8 @@
 //! One fetch for a content process: the request out of its frame, the
 //! response back as frames. Where a navigation went is recorded with its
 //! registration before its HEAD goes out, so the requests its document
-//! makes next find that origin known.
+//! makes next find that origin known; a navigation saved as a download
+//! loaded no document, so it is not recorded.
 
 use crate::download::{Downloads, Tee};
 use crate::guard::Navigated;
@@ -47,8 +48,6 @@ struct Frames<'a> {
     id: u64,
     pending: Vec<u8>,
     cancel: &'a Cancel,
-    /// a navigation's: told where it went before the requester is
-    navigated: Option<&'a Navigated>,
 }
 
 fn io_error(e: io::Error) -> NetError {
@@ -68,9 +67,6 @@ impl Frames<'_> {
 
 impl Sink for Frames<'_> {
     fn head(&mut self, r: &Response) -> Result<(), NetError> {
-        if let Some(n) = self.navigated {
-            n.record(r.url());
-        }
         let mut head = Frame::new(kind::HEAD)
             .num(tag::ID, self.id)
             .num(tag::STATUS, u64::from(r.status))
@@ -116,9 +112,9 @@ pub(crate) fn run_fetch(
     };
     req.cancel = Some(cancel.clone());
     let navigated = navigated.filter(|_| req.navigation);
-    let mut out = Frames { w, id, pending: Vec::new(), cancel: &cancel, navigated: navigated.as_ref() };
+    let mut out = Frames { w, id, pending: Vec::new(), cancel: &cancel };
     let mut tee = Tee::new(&mut out, w, id, &cancel, downloads);
-    (tee.navigation, tee.forced) = (req.navigation, forced);
+    (tee.navigation, tee.forced, tee.navigated) = (req.navigation, forced, navigated.as_ref());
     let r = client.fetch_into(&req, &mut tee);
     let downloaded = match tee.finish(r) {
         Ok(d) => d,
