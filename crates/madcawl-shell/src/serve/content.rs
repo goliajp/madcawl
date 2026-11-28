@@ -103,8 +103,9 @@ fn serve(session: u32, run: &str, config: Config) -> std::io::Result<()> {
     // SAFETY: the host passed this descriptor on purpose, and the sweep
     // of inherited ones left it open for this process to own
     let display = config.display_fd.map(|fd| unsafe { OwnedFd::from_raw_fd(fd) });
+    let display = display.map(|d| Channel::new(d, link.clone()));
     let shared = Shared::new(config, log, net, run.to_owned(), Some(link));
-    Conn::new(session, &shared).with_display(display.map(Channel::new)).run(stream);
+    Conn::new(session, &shared).with_display(display).run(stream);
     Ok(())
 }
 

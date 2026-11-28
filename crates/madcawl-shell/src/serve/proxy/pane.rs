@@ -29,6 +29,8 @@ impl<'a> Pane<'a> {
         }
         let (ours, theirs) = UnixStream::pair().map_err(|e| error_frame(code::IO, &format!("no display channel: {e}")))?;
         let mut proxy = Proxy::new(id, shared);
+        let ours = OwnedFd::from(ours);
+        proxy.display_end = Some(ours.try_clone().map_err(|e| error_frame(code::IO, &format!("no display channel: {e}")))?);
         proxy.display = Some(OwnedFd::from(theirs));
         let f = Frame::new(kind::OPEN)
             .str(tag::URL, &o.url)
@@ -46,7 +48,7 @@ impl<'a> Pane<'a> {
             }
         };
         proxy.log("pane-open", "ok");
-        Ok((Pane { proxy, page }, OwnedFd::from(ours)))
+        Ok((Pane { proxy, page }, ours))
     }
 
     /// The content process's channel, while it runs.
