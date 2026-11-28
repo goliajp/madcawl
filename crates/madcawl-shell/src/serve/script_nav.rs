@@ -1,17 +1,17 @@
 //! The navigations a document's script asks for, followed once the turn
 //! that asked ends, the last of a turn's winning: to an http or https URL
-//! only, so a page from the network never opens a local file; a reload
-//! or a traversal never to a URL a form with a password led to, which
-//! would send the mask as the password; and at most `MAX_IN_A_ROW` in a
-//! row without the agent navigating the page, so a page that reloads
-//! itself forever stops. What was followed or not shows in the page's
-//! request log.
+//! only, so a page from the network never opens a local file; never to a
+//! URL a form with a password led to, which would send the mask as the
+//! password; and at most `MAX_IN_A_ROW` in a row without the agent
+//! navigating the page, so a page that reloads itself forever stops.
+//! What was followed or not shows in the page's request log.
 
 use madcawl_net::Url;
 
 use super::loader::{Loader, Stage};
 use super::page::{Env, Page, Request};
 use super::scripts::Scripting;
+use super::submit;
 
 /// The most navigations script leads a page through one after another
 /// with no navigation of the agent's between them.
@@ -32,23 +32,12 @@ pub enum ScriptNavigation {
 impl std::fmt::Display for ScriptNavigation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ScriptNavigation::Go { url, replace: false } => write!(f, "assign {}", shown(url)),
-            ScriptNavigation::Go { url, replace: true } => write!(f, "replace {}", shown(url)),
+            ScriptNavigation::Go { url, replace: false } => write!(f, "assign {url}"),
+            ScriptNavigation::Go { url, replace: true } => write!(f, "replace {url}"),
             ScriptNavigation::Reload => f.write_str("reload"),
             ScriptNavigation::Traverse(d) => write!(f, "traverse {d:+}"),
         }
     }
-}
-
-/// The longest URL the request log shows of a navigation.
-const MAX_SHOWN: usize = 2048;
-
-fn shown(url: &str) -> std::borrow::Cow<'_, str> {
-    if url.len() <= MAX_SHOWN {
-        return url.into();
-    }
-    let end = (0..=MAX_SHOWN).rev().find(|&i| url.is_char_boundary(i)).unwrap_or(0);
-    format!("{}…", &url[..end]).into()
 }
 
 const MASKED: &str = "its URL came from a form with a password, which is not sent again";
@@ -80,6 +69,8 @@ impl Page {
             _ => Some(self.at),
         };
         let (url, entry) = match n {
+            // script reads the masked URL of a page a form with a password led to
+            ScriptNavigation::Go { url, .. } if submit::holds_mask(url) => return Err(MASKED.into()),
             ScriptNavigation::Go { url, replace } => (url.clone(), current.filter(|_| *replace)),
             ScriptNavigation::Reload => {
                 let (url, masked) = self.loader.script_document().ok_or("no document to reload")?;

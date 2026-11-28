@@ -1,13 +1,17 @@
 //! Navigations a page's script asks for are followed: a reload after a
 //! cookie it set, in place of the current history entry or as a new
-//! one, while a wait drives the page and between requests; never to a
-//! local file, and no more than a few in a row without the agent
-//! navigating. The site is a small server on 127.0.0.1.
+//! one, a traversal, while a wait drives the page and between requests,
+//! where the document a navigation loads is woken no more than about
+//! once a second; never to a URL that is not http or https, nor to one
+//! holding the mask of a password, and no more than a few in a row
+//! without the agent navigating. The site is a small server on
+//! 127.0.0.1.
 
 mod common;
 
 use std::net::TcpStream;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use common::{Host, executable, open_at, respond, site};
 use madcawl_mcp::json;
@@ -23,8 +27,46 @@ addEventListener('load', function () { setTimeout(function () {
 }, 50); });
 </script>"#;
 
+/// Counts the turns its timer ran in while its parser waits on a script
+/// that never comes, a turn being runs with no 200 ms gap between them,
+/// and reports them after three seconds.
+const SPIN_LOAD: &str = r#"<!doctype html><p>spinning</p><script>
+var turns = 0, last = 0, t0 = Date.now(), sent = false;
+setInterval(function () {
+  var now = Date.now();
+  if (now - last > 200) turns++;
+  last = now;
+  if (!sent && now - t0 > 3000) { sent = true; var x = new XMLHttpRequest(); x.open('GET', '/report?' + turns); x.send(); }
+}, 0);
+</script><script src=/hang.js></script>"#;
+
+/// What `/report?<n>` said last.
+static REPORT: Mutex<Option<u32>> = Mutex::new(None);
+
+fn leads_to(s: &mut TcpStream, to: &str) {
+    leads_after(s, to, 0);
+}
+
+fn leads_after(s: &mut TcpStream, to: &str, ms: u32) {
+    let body = format!("<p>leaving</p><script>addEventListener('load', () => setTimeout(() => {to}, {ms}))</script>");
+    respond(s, "200 OK", HTML, body.as_bytes());
+}
+
 fn route(s: &mut TcpStream, path: &str, cookie: &str) -> bool {
     match path {
+        "/js" => leads_to(s, "location.assign('javascript:void 0')"),
+        "/data" => leads_to(s, "location.assign('data:text/html,x')"),
+        "/about" => leads_to(s, "location.assign('about:blank')"),
+        "/masked" => leads_to(s, "location.assign('/end?pin=' + '\\u2022'.repeat(6))"),
+        "/goback" => leads_to(s, "history.go(-1)"),
+        // late enough that the open's wait has ended
+        "/golater" => leads_after(s, "location.assign('/spinload')", 500),
+        "/spinload" => respond(s, "200 OK", HTML, SPIN_LOAD.as_bytes()),
+        "/hang.js" => std::thread::sleep(Duration::from_secs(20)),
+        p if p.starts_with("/report?") => {
+            *REPORT.lock().unwrap() = p[8..].parse().ok();
+            respond(s, "200 OK", HTML, b"");
+        }
         "/once" => respond(s, "200 OK", HTML, ONCE.as_bytes()),
         "/start" => respond(s, "200 OK", HTML, b"<p>start</p>"),
         "/replace" => respond(s, "200 OK", HTML, b"<p>replace</p><script>addEventListener('load', () => location.replace('/end'))</script>"),
@@ -74,9 +116,78 @@ fn a_reload_goes_on_between_requests() {
     let (opened, error) = open_at(&mut h, &format!("{origin}/once"));
     assert!(!error, "{opened}");
     let page = page_of(&opened);
-    std::thread::sleep(Duration::from_millis(2500));
-    let read = h.call("read", &format!(r#"{{"page":"{page}"}}"#));
+    let t0 = Instant::now();
+    let read = loop {
+        let read = h.call("read", &format!(r#"{{"page":"{page}"}}"#));
+        if read.contains("reloaded") || t0.elapsed() > Duration::from_secs(10) {
+            break read;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
     assert!(read.contains("reloaded"), "{read}");
+}
+
+/// The document a script's navigation is loading, its parser waiting
+/// on a script that never comes, runs its timers between requests about
+/// once a second, as a loaded document does, not as often as they are
+/// due.
+#[test]
+fn a_loading_document_between_requests_is_woken_about_once_a_second() {
+    let origin = site(route);
+    let mut h = Host::start();
+    let (opened, error) = open_at(&mut h, &format!("{origin}/golater"));
+    assert!(!error, "{opened}");
+    let t0 = Instant::now();
+    let report = loop {
+        let r = *REPORT.lock().unwrap();
+        if r.is_some() || t0.elapsed() > Duration::from_secs(10) {
+            break r;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    let turns = report.expect("the page reported its timer's runs");
+    assert!((2..=6).contains(&turns), "{turns} turns in three seconds");
+}
+
+/// Script leads a page to no URL but an http or https one, nor to one
+/// holding the mask a password's value was replaced by.
+#[test]
+fn script_navigations_to_other_schemes_or_a_mask_are_refused() {
+    let origin = site(route);
+    let mut h = Host::start();
+    for (path, why) in [
+        ("js", "assign javascript:void 0: `javascript:` URLs are not followed from script"),
+        ("data", "assign data:text/html,x: `data:` URLs are not followed from script"),
+        ("about", "assign about:blank: `about:` URLs are not followed from script"),
+        ("masked", "its URL came from a form with a password, which is not sent again"),
+    ] {
+        let (opened, error) = open_at(&mut h, &format!("{origin}/{path}"));
+        assert!(!error, "{opened}");
+        let page = page_of(&opened);
+        h.call("wait", &format!(r#"{{"page":"{page}","timeout_ms":500}}"#));
+        let log = h.call("requests", &format!(r#"{{"page":"{page}"}}"#));
+        assert!(log.contains("script: navigation not followed: ") && log.contains(why), "{path}: {log}");
+        assert_eq!(log.matches("document GET").count(), 1, "{path}: {log}");
+        h.call("close", &format!(r#"{{"page":"{page}"}}"#));
+    }
+}
+
+/// `history.go` goes to the history entry it names.
+#[test]
+fn history_go_traverses_the_pages_history() {
+    let origin = site(route);
+    let mut h = Host::start();
+    let (opened, error) = open_at(&mut h, &format!("{origin}/start"));
+    assert!(!error, "{opened}");
+    let page = page_of(&opened);
+    let to = json::s(&format!("{origin}/goback")).to_json();
+    h.call("act", &format!(r#"{{"page":"{page}","action":"navigate","value":{to},"timeout_ms":3000}}"#));
+    let waited = h.call("wait", &format!(r#"{{"page":"{page}","until_text":"start","timeout_ms":3000}}"#));
+    assert!(!waited.contains("not stable"), "{waited}");
+    let log = h.call("requests", &format!(r#"{{"page":"{page}"}}"#));
+    assert!(log.contains("script: navigation: traverse -1"), "{log}");
+    let forward = h.call("act", &format!(r#"{{"page":"{page}","action":"forward","timeout_ms":3000}}"#));
+    assert!(forward.contains(&format!("{origin}/goback")), "the entry it left is still after it: {forward}");
 }
 
 /// `location.replace` takes the place of the current history entry, and

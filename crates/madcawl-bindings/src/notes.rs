@@ -23,6 +23,9 @@ const JOB_STOPPED: &str = "script stopped: a promise job ran past the time limit
 pub enum Note {
     Exception(ScriptError),
     Navigation(Navigation),
+    /// A navigation script asked for to a URL longer than one is
+    /// recorded to.
+    NavigationTooLong,
     /// An iframe got no navigable: as many as a host keeps were alive.
     FrameLimit,
 }
@@ -32,6 +35,7 @@ impl fmt::Display for Note {
         match self {
             Note::Exception(x) => write!(f, "uncaught exception: {x}"),
             Note::Navigation(n) => write!(f, "navigation not followed: {n}"),
+            Note::NavigationTooLong => f.write_str("navigation not followed: URL over 2 MiB"),
             Note::FrameLimit => write!(f, "iframe left without a document: {} are alive", crate::frames::MAX_FRAMES),
         }
     }

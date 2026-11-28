@@ -171,7 +171,7 @@ impl<E: Engine> DomHost<E> {
             return;
         }
         if url.as_str().len() > MAX_NAVIGATION_URL {
-            return;
+            return self.note(Note::NavigationTooLong);
         }
         let s = url.as_str().to_owned();
         self.record_navigation(if replace { Navigation::Replace(s) } else { Navigation::Assign(s) });

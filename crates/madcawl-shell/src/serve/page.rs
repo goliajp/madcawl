@@ -171,7 +171,10 @@ impl Page {
     /// Drives the loads in flight until they finish or `deadline`; what
     /// a finished navigation came to, for the reply.
     pub(crate) fn settle(&mut self, deadline: Instant, env: &Env) -> Option<String> {
-        let conn = self.conn.as_mut()?;
+        let Some(conn) = self.conn.as_mut() else {
+            self.follow_script_navigation(env);
+            return None;
+        };
         super::watch::stage("network");
         let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom);
         self.after_scripts();
