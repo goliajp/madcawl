@@ -13,7 +13,7 @@ use crate::version::{Range, num32};
 use crate::{Bad, tag};
 
 /// The display channel versions this build speaks.
-pub const RANGE: Range = Range::new(2, 2);
+pub const RANGE: Range = Range::new(2, 3);
 /// The most buffers a surface has.
 pub const MAX_BUFFERS: usize = 2;
 /// The largest document size a commit may state, CSS px.
@@ -28,12 +28,32 @@ pub mod kind {
     /// order; each surface on a channel has a larger epoch than the last
     pub const SURFACE: u16 = 2;
     /// Content to display end: `EPOCH` of the surface drawn into, `SEQ`,
-    /// `BUFFER` (its index), `DIRTY`, `DOC_WIDTH`, `DOC_HEIGHT`
+    /// `BUFFER` (its index), `DIRTY`, `DOC_WIDTH`, `DOC_HEIGHT`; from
+    /// version 3 `SCROLL_X`, `SCROLL_Y`, which an older one leaves out
     pub const COMMIT: u16 = 3;
     /// Display end to content: `SEQ` of a commit whose buffer it no
     /// longer reads; one sent before the latest surface came frees
     /// nothing and is passed over, one never sent is an error
     pub const RELEASED: u16 = 4;
+    /// From version 3 (`input.rs`). Display end to content: `DX`, `DY`
+    pub const SCROLL: u16 = 5;
+    /// Display end to content: `ACTION`, `X`, `Y`, `BUTTON`, `MODS`
+    pub const POINTER: u16 = 6;
+    /// Display end to content: `KEY`, `TEXT`, `MODS`, `REPEAT`
+    pub const KEY: u16 = 7;
+    /// Display end to content: `SEQ`; the answer is `COPIED`
+    pub const COPY: u16 = 8;
+    /// Content to display end: `SEQ` of the `COPY` answered, `TEXT`, the
+    /// selection
+    pub const COPIED: u16 = 9;
+    /// Display end to content: `TEXT`
+    pub const PASTE: u16 = 10;
+    /// Display end to content: `ON`; a hidden pane is not drawn
+    pub const VISIBLE: u16 = 11;
+    /// Content to display end: `CURSOR`
+    pub const CURSOR: u16 = 12;
+    /// Content to display end: `URL`, a link to open in a pane of its own
+    pub const OPEN: u16 = 13;
 }
 
 /// One buffer of a surface: its size in bytes, header included, and the
@@ -138,6 +158,9 @@ pub struct Commit {
     /// The document's size, CSS px
     pub doc_width: u32,
     pub doc_height: u32,
+    /// Where the viewport is scrolled to, CSS px
+    pub scroll_x: u32,
+    pub scroll_y: u32,
 }
 
 /// Why a commit's pixels are not used.
@@ -158,18 +181,28 @@ pub enum CommitError {
 
 impl Commit {
     pub fn frame(&self) -> Frame {
+        self.frame_for(RANGE.cur)
+    }
+
+    /// The frame for a peer agreed on `version`: a version 2 one is not
+    /// sent the fields it does not know.
+    pub fn frame_for(&self, version: u32) -> Frame {
         let d = self.dirty;
         let mut r = [0u8; 16];
         for (i, v) in [d.x, d.y, d.w, d.h].into_iter().enumerate() {
             r[i * 4..i * 4 + 4].copy_from_slice(&v.to_le_bytes());
         }
-        Frame::new(kind::COMMIT)
+        let f = Frame::new(kind::COMMIT)
             .num(tag::EPOCH, self.epoch)
             .num(tag::SEQ, self.seq)
             .num(tag::BUFFER, self.buffer.into())
             .bytes(tag::DIRTY, &r)
             .num(tag::DOC_WIDTH, self.doc_width.into())
-            .num(tag::DOC_HEIGHT, self.doc_height.into())
+            .num(tag::DOC_HEIGHT, self.doc_height.into());
+        if version < crate::input::SINCE {
+            return f;
+        }
+        f.num(tag::SCROLL_X, self.scroll_x.into()).num(tag::SCROLL_Y, self.scroll_y.into())
     }
 
     pub fn from_frame(f: &Frame) -> Result<Commit, Bad> {
@@ -186,6 +219,8 @@ impl Commit {
             dirty: PxRect { x: u(0), y: u(1), w: u(2), h: u(3) },
             doc_width: num32(f, tag::DOC_WIDTH)?,
             doc_height: num32(f, tag::DOC_HEIGHT)?,
+            scroll_x: opt32(f, tag::SCROLL_X)?,
+            scroll_y: opt32(f, tag::SCROLL_Y)?,
         })
     }
 
@@ -212,10 +247,18 @@ impl Commit {
         if !inside(d.x, d.w, b.width) || !inside(d.y, d.h, b.height) {
             return Err(CommitError::Dirty);
         }
-        if self.doc_width > MAX_DOC || self.doc_height > MAX_DOC {
+        if [self.doc_width, self.doc_height, self.scroll_x, self.scroll_y].into_iter().any(|v| v > MAX_DOC) {
             return Err(CommitError::Doc);
         }
         Ok(())
+    }
+}
+
+/// A field a version 2 peer leaves out, 0 then.
+fn opt32(f: &Frame, t: u8) -> Result<u32, Bad> {
+    match f.field(t) {
+        None => Ok(0),
+        Some(_) => num32(f, t),
     }
 }
 

@@ -74,6 +74,9 @@ pub trait ScriptPage {
     /// it once the window has loaded, and gives it back for each turn of
     /// the script after that, and before the page drops the script.
     fn swap_dom(&mut self, dom: &mut Dom);
+    /// A key the person pressed reached `target`: fire `keydown` and
+    /// `keyup` there. The page's DOM is the script's for the call.
+    fn key(&mut self, _target: madcawl_dom::NodeId) {}
     /// Close the engine's host on `dom`, the document it ran on, which
     /// stays the page's as script left it: the counts its wrappers held
     /// are given back.

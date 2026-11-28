@@ -33,6 +33,7 @@ mod netctl;
 pub mod netproc;
 mod orphan;
 mod page;
+mod pane_input;
 mod proxy;
 mod reqlog;
 pub mod script_fetch;

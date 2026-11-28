@@ -17,7 +17,7 @@ fn surface() -> Surface {
 }
 
 fn commit() -> Commit {
-    Commit { epoch: 3, seq: 5, buffer: 1, dirty: PxRect { x: 0, y: 0, w: 200, h: 100 }, doc_width: 100, doc_height: 900 }
+    Commit { epoch: 3, seq: 5, buffer: 1, dirty: PxRect { x: 0, y: 0, w: 200, h: 100 }, doc_width: 100, doc_height: 900, scroll_x: 0, scroll_y: 40 }
 }
 
 #[test]

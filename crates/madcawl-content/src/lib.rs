@@ -161,6 +161,11 @@ impl ScriptPage for JscPage {
         std::mem::swap(&mut h.dom, dom);
     }
 
+    fn key(&mut self, target: madcawl_dom::NodeId) {
+        let (e, h) = self.host();
+        h.fire_key(e, target);
+    }
+
     fn close(mut self: Box<Self>, dom: &mut Dom) {
         let mut h = self.h.take().expect("a host until the page closes");
         std::mem::swap(&mut h.dom, dom);

@@ -3,9 +3,11 @@
 //! buffer's header against the frame, draws the pane page's viewport
 //! into a buffer the display end is not reading, sets the buffer's
 //! generation and sends `COMMIT`. It draws when a surface comes, after
-//! a request that may have changed the page, and when a buffer comes
-//! back while a drawing is owed; nothing else wakes it, so an idle pane
-//! costs nothing.
+//! a request or the person's input that may have changed the page, and
+//! when a buffer comes back while a drawing is owed; nothing else wakes
+//! it, so an idle pane costs nothing. A hidden pane is not drawn until
+//! it is shown again. The viewport is the surface's size over its scale,
+//! so a pane made larger or smaller sends a new surface and nothing else.
 //!
 //! The display end is checked as any peer is: a frame that breaks the
 //! protocol closes the channel, and the page goes on without it.
@@ -21,6 +23,7 @@ use madcawl_wire::shm::HEADER_LEN;
 use madcawl_wire::{Frame, FrameError, Hello, MAX_FRAME, Outcome};
 
 use super::Conn;
+use super::display_input::{Nav, Press};
 use crate::serve::activation;
 use crate::serve::page::Page;
 use crate::serve::wire::Got;
@@ -29,28 +32,58 @@ pub(crate) struct Channel {
     s: UnixStream,
     buf: Vec<u8>,
     fds: Vec<OwnedFd>,
-    agreed: bool,
+    /// The version agreed in the hello, 0 before it
+    version: u32,
     surface: Option<(Surface, Vec<Mapping>)>,
     /// The commit each buffer holds until the display end releases it
     held: [Option<u64>; MAX_BUFFERS],
     seq: u64,
-    owed: bool,
+    pub(super) owed: bool,
+    hidden: bool,
+    /// The input frames of the last read, for the page: at most what one
+    /// read's chunk holds
+    pub(super) input: Vec<Frame>,
+    pub(super) press: Press,
+    pub(super) nav: Nav,
 }
 
 impl Channel {
     pub fn new(fd: OwnedFd) -> Channel {
         let s = UnixStream::from(fd);
-        Channel { s, buf: Vec::new(), fds: Vec::new(), agreed: false, surface: None, held: [None; MAX_BUFFERS], seq: 0, owed: false }
+        Channel {
+            s,
+            buf: Vec::new(),
+            fds: Vec::new(),
+            version: 0,
+            surface: None,
+            held: [None; MAX_BUFFERS],
+            seq: 0,
+            owed: false,
+            hidden: false,
+            input: Vec::new(),
+            press: Press::default(),
+            nav: Nav::None,
+        }
     }
 
     fn fd(&self) -> RawFd {
         self.s.as_raw_fd()
     }
 
-    fn send(&self, f: &Frame) -> Result<(), String> {
+    pub(super) fn send(&self, f: &Frame) -> Result<(), String> {
         let mut out = Vec::new();
         f.encode(&mut out);
         os::send(&self.s, &out, &[]).map_err(|e| format!("writing: {e}"))
+    }
+
+    /// An answer about input (the pointer's shape, copied text, a link
+    /// to open): a display end agreed on an older version sends no input
+    /// and is sent none of these.
+    pub(super) fn send_input(&self, f: &Frame) -> Result<(), String> {
+        match self.version >= madcawl_wire::input::SINCE {
+            true => self.send(f),
+            false => Ok(()),
+        }
     }
 
     /// Reads what came, answering every whole frame in it.
@@ -78,12 +111,22 @@ impl Channel {
     }
 
     fn frame(&mut self, f: &Frame) -> Result<(), String> {
-        if !self.agreed {
+        if self.version == 0 {
             return self.hello(f);
         }
         match f.kind {
             kind::SURFACE => self.surface(f),
             kind::RELEASED => self.released(display::released_seq(f).map_err(|e| e.to_string())?),
+            kind::VISIBLE => {
+                let shown = madcawl_wire::input::visible_of(f).map_err(|e| e.to_string())?;
+                self.owed |= shown && self.hidden;
+                self.hidden = !shown;
+                Ok(())
+            }
+            kind::SCROLL | kind::POINTER | kind::KEY | kind::COPY | kind::PASTE => {
+                self.input.push(f.clone());
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -96,8 +139,8 @@ impl Channel {
         let (answer, outcome) = Hello::answer(display::RANGE, &theirs);
         self.send(&answer.frame(kind::HELLO))?;
         match outcome {
-            Outcome::Agreed(_) => {
-                self.agreed = true;
+            Outcome::Agreed(v) => {
+                self.version = v;
                 Ok(())
             }
             o => Err(format!("no version both speak: {o:?}")),
@@ -147,27 +190,37 @@ impl Channel {
     fn draw(&mut self, page: &mut Page) -> Result<(), String> {
         let Some((s, maps)) = &mut self.surface else { return Ok(()) };
         let Some(i) = (0..maps.len()).find(|&i| self.held[i].is_none()) else { return Ok(()) };
-        if !self.owed {
+        if !self.owed || self.hidden {
             return Ok(());
         }
         let (b, epoch) = (s.buffers[i], s.epoch);
         let scale = s.scale as f32 / 100.0;
+        page.fit((b.width as f32 / scale, b.height as f32 / scale));
         let m = &mut maps[i];
         let rows = b.stride as usize * b.height as usize;
         let data = &mut m.bytes_mut()[HEADER_LEN..HEADER_LEN + rows];
         data.fill(0);
         let mut canvas = Canvas { data, width: b.width as usize, height: b.height as usize, stride: b.stride as usize };
         let (doc_width, doc_height) = page.paint_viewport(scale, &mut canvas);
+        let (scroll_x, scroll_y) = page.scrolled();
         self.seq += 1;
         m.set_generation(self.seq);
         self.held[i] = Some(self.seq);
         self.owed = false;
         let dirty = PxRect { x: 0, y: 0, w: b.width, h: b.height };
-        self.send(&Commit { epoch, seq: self.seq, buffer: i as u32, dirty, doc_width, doc_height }.frame())
+        self.send(&Commit { epoch, seq: self.seq, buffer: i as u32, dirty, doc_width, doc_height, scroll_x, scroll_y }.frame_for(self.version))
     }
 }
 
 impl Page {
+    /// A viewport of `size` CSS px, when it is not that already.
+    fn fit(&mut self, size: (f32, f32)) {
+        if (self.width, self.height) != size {
+            (self.width, self.height) = size;
+            self.doc.resize(size);
+        }
+    }
+
     /// Lays out, paints and rasters the viewport where it is scrolled to
     /// into `canvas` at `scale`, as a screenshot of the viewport is drawn;
     /// the document's size, CSS px.
@@ -195,7 +248,9 @@ impl Conn<'_> {
     pub(super) fn serve_display(&mut self, host: RawFd) -> Option<Got> {
         let Some(d) = &self.display else { return None };
         let mut d_fd = d.fd();
+        let (mut fds, mut ready) = (Vec::with_capacity(3), Vec::with_capacity(3));
         loop {
+            let nav = self.navigation_wake();
             if let Err(e) = self.draw_owed() {
                 self.close_display(&e);
                 return None;
@@ -204,12 +259,18 @@ impl Conn<'_> {
             if self.shared.link.as_ref().is_some_and(|l| l.has_request()) {
                 return None;
             }
-            let (from_host, from_display) = match activation::readable_pair(host, Some(d_fd), None) {
-                Ok(r) => r,
-                Err(_) => return Some(Got::Closed),
-            };
+            fds.clear();
+            fds.extend([host, d_fd]);
+            fds.extend(nav.and_then(|(fd, _)| fd));
+            if activation::readable_any(&fds, &mut ready, nav.and_then(|(_, wait)| wait)).is_err() {
+                return Some(Got::Closed);
+            }
+            let (from_host, from_display) = (ready[0], ready[1]);
+            if nav.is_some() && (ready.get(2) == Some(&true) || !from_host && !from_display) {
+                self.navigation_step();
+            }
             if from_display {
-                let r = self.display.as_mut().map_or(Ok(()), Channel::read);
+                let r = self.display.as_mut().map_or(Ok(()), Channel::read).and_then(|()| self.apply_input());
                 if let Err(e) = r {
                     self.close_display(&e);
                     return None;

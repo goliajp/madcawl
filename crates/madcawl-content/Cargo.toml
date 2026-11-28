@@ -25,3 +25,4 @@ madcawl-str = { path = "../madcawl-str" }
 
 [dev-dependencies]
 madcawl-mcp = { path = "../madcawl-mcp" }
+madcawl-wire = { path = "../madcawl-wire" }

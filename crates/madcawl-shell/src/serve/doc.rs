@@ -116,6 +116,8 @@ pub struct Doc {
     sheets: HashMap<String, Vec<u8>>,
     /// Script changed what the styles and geometry were made from
     stale: bool,
+    /// Where the dropped geometry's viewport was, for the next one
+    scrolled: (f32, f32),
 }
 
 thread_local! {
@@ -158,7 +160,7 @@ impl Doc {
         let device = Device { width: size.0 as f64, height: size.1 as f64, ..Device::default() };
         let styles = style_document_cached(&dom, device, encoding, links, &SHEETS, scope);
         let (scope, sheets) = ((session, url.to_owned()), HashMap::new());
-        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, stale: false }
+        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, stale: false, scrolled: (0.0, 0.0) }
     }
 
     /// Keep `sheets`, the linked stylesheets, to style the document
@@ -183,7 +185,18 @@ impl Doc {
         let scope = Scope { partition: partition_of(self.scope.0), site: &site };
         let device = Device { width: self.size.0 as f64, height: self.size.1 as f64, ..Device::default() };
         self.styles = style_document_cached(&self.dom, device, self.encoding, &mut HeldSheets(&self.sheets), &SHEETS, scope);
-        self.geometry = None;
+        if let Some(g) = self.geometry.take() {
+            self.scrolled = (g.viewport.x, g.viewport.y);
+        }
+    }
+
+    /// A viewport of `size` from now on: styled and laid out again, where
+    /// it was scrolled to as far as the new layout lets it.
+    pub(crate) fn resize(&mut self, size: (f32, f32)) {
+        if self.size != size {
+            self.size = size;
+            self.stale = true;
+        }
     }
 
     /// The DOM, and the styles and geometry so far for the agent side.
@@ -200,7 +213,11 @@ impl Doc {
             let started = Instant::now();
             let (w, h) = self.size;
             let mut layout = Layout::new(&self.dom, &self.styles, w, h);
-            self.geometry = Some(Geometry::from_layout(&mut layout, &self.styles, w, h));
+            let mut g = Geometry::from_layout(&mut layout, &self.styles, w, h);
+            let (x, y) = std::mem::take(&mut self.scrolled);
+            g.scroll_x_to(x);
+            g.scroll_to(y);
+            self.geometry = Some(g);
             self.layouts += 1;
             LAYOUT_TIME.set(LAYOUT_TIME.get() + started.elapsed());
         }

@@ -9,6 +9,8 @@
 //!   the content process of one pane (`HELLO`, `SURFACE`, `COMMIT`,
 //!   `RELEASED`), with the checks a commit must pass before its pixels
 //!   are used
+//! - `input`: from version 3 of the display channel, what the person
+//!   does to a pane and what the content process says back about it
 //! - `version`: version ranges and what two of them come to
 //! - `shm`: the header of a shared-memory surface and its checks
 //! - `os`: shared memory and passing descriptors over a Unix socket
@@ -20,6 +22,7 @@
 pub mod display;
 pub mod frame;
 pub mod host;
+pub mod input;
 pub mod os;
 pub mod shm;
 pub mod version;
@@ -59,6 +62,23 @@ pub mod tag {
     pub const DOC_HEIGHT: u8 = 73;
     /// A surface's number on its display channel, larger each time
     pub const EPOCH: u8 = 74;
+    /// Hundredths of a CSS px, signed: a scroll's distance
+    pub const DX: u8 = 75;
+    pub const DY: u8 = 76;
+    /// Hundredths of a CSS px, signed: a point of the viewport
+    pub const X: u8 = 77;
+    pub const Y: u8 = 78;
+    pub const ACTION: u8 = 79;
+    pub const BUTTON: u8 = 80;
+    pub const MODS: u8 = 81;
+    /// A key's DOM `key` value
+    pub const KEY: u8 = 82;
+    pub const REPEAT: u8 = 83;
+    pub const ON: u8 = 84;
+    pub const CURSOR: u8 = 85;
+    /// Where the viewport is scrolled to, CSS px
+    pub const SCROLL_X: u8 = 86;
+    pub const SCROLL_Y: u8 = 87;
 }
 
 /// Why a frame was refused.

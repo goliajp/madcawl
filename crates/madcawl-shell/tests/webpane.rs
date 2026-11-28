@@ -13,7 +13,9 @@ use madcawl_agent::{Frame, kind, tag};
 use madcawl_shell::rusage::usage_of;
 use madcawl_wire::display::{Commit, CommitError, released};
 use madcawl_wire::{Hello, host};
-use display_end::{EXE, Host, Link, alive, attach, attach_with, display_end, open_pane, png};
+use display_end::{Host, Link, alive, attach, attach_with, display_end, open_pane, png};
+
+const EXE: &str = env!("CARGO_BIN_EXE_madcawl-shell");
 
 /// What `madcawl-shell shot` paints of `page` at `scale`, decoded.
 fn shot(page: &str, out: &std::path::Path, scale: &str) -> png::Rgba {
