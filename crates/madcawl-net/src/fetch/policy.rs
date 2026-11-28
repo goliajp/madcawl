@@ -6,10 +6,17 @@
 //! no-cors mode that is not a navigation; from that hop on
 //! every response must pass the CORS check here, so a response another
 //! origin did not allow never reaches the requester. In same-origin mode
-//! such a hop is refused. A request that is neither a navigation nor in
-//! CORS mode carries no cookies to another origin than the initiator's:
-//! its response goes to the requester unchecked, so it must not be one
-//! only the user's cookies could get.
+//! such a hop is refused.
+//!
+//! A request that is neither a navigation nor in CORS mode carries no
+//! cookies to another site than the initiator's (scheme and registrable
+//! domain): its response goes to the requester unchecked, so it must not
+//! be one only the user's cookies could get. Like Safari's default
+//! blocking of third-party cookies, the line is the site, not the
+//! origin: a page's subresources from its own site's other hosts keep
+//! their cookies. In same-origin credentials mode cookies go only while
+//! every hop so far stayed on the initiator's origin, so none go on the
+//! hop back to it after a redirect left it.
 
 use super::Request;
 use crate::cookie::{SiteContext, site_of};
@@ -63,13 +70,20 @@ pub(super) fn site_context(req: &Request, url: &Url, method: &str) -> SiteContex
     }
 }
 
-/// Whether the hop to `url` sends and stores cookies.
-pub(super) fn with_cookies(req: &Request, url: &Url) -> bool {
-    let own = same_origin(&origin_of(req), &url.origin());
+/// Whether the hop to `url` goes to another origin than the initiator's.
+pub(super) fn leaves(req: &Request, url: &Url) -> bool {
+    !same_origin(&origin_of(req), &url.origin())
+}
+
+/// Whether the hop to `url` sends and stores cookies; `left` when it or
+/// an earlier hop went to another origin than the initiator's.
+pub(super) fn with_cookies(req: &Request, url: &Url, left: bool) -> bool {
+    let init = req.initiator.as_ref().unwrap_or(&req.url);
+    let same_site = !host_of(init).is_empty() && init.scheme() == url.scheme() && site_of(host_of(init)) == site_of(host_of(url));
     match req.credentials {
         Credentials::Omit => false,
-        _ if !own && !req.navigation && req.mode != Mode::Cors => false,
-        Credentials::SameOrigin => own,
+        _ if !same_site && !req.navigation && req.mode != Mode::Cors => false,
+        Credentials::SameOrigin => !left,
         Credentials::Include => true,
     }
 }
@@ -77,7 +91,7 @@ pub(super) fn with_cookies(req: &Request, url: &Url) -> bool {
 /// Whether the hop to `url` makes the request's responses CORS-checked
 /// from now on: a CORS request's first hop to another origin.
 pub(super) fn starts_cors(req: &Request, url: &Url) -> bool {
-    req.mode == Mode::Cors && !same_origin(&origin_of(req), &url.origin())
+    req.mode == Mode::Cors && leaves(req, url)
 }
 
 /// The request's origin as a CORS check compares it: "null" for an opaque
@@ -180,5 +194,43 @@ pub fn is_safelisted(name: &str, value: &[u8]) -> bool {
             !value.iter().any(unsafe_byte) && matches!(essence.as_str(), "application/x-www-form-urlencoded" | "multipart/form-data" | "text/plain")
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(url: &str, credentials: Credentials, mode: Mode) -> Request {
+        let mut r = Request::get(Url::parse(url).unwrap());
+        (r.navigation, r.initiator, r.credentials, r.mode) = (false, Some(Url::parse("https://www.example.com/page").unwrap()), credentials, mode);
+        r
+    }
+
+    #[test]
+    fn a_subresource_carries_cookies_within_its_site_only() {
+        let cookies = |url: &str, mode| {
+            let r = req(url, Credentials::Include, mode);
+            with_cookies(&r, &r.url, leaves(&r, &r.url))
+        };
+        assert!(cookies("https://cdn.example.com/a.js", Mode::NoCors), "another host of the same site");
+        assert!(!cookies("https://cdn.example.net/a.js", Mode::NoCors), "another site");
+        assert!(!cookies("http://cdn.example.com/a.js", Mode::NoCors), "the site is schemeful");
+        assert!(cookies("https://cdn.example.net/a.js", Mode::Cors), "a CORS response is checked");
+        let mut nav = req("https://cdn.example.net/", Credentials::Include, Mode::NoCors);
+        nav.navigation = true;
+        assert!(with_cookies(&nav, &nav.url, true));
+        let mut opaque = req("https://www.example.com/", Credentials::Include, Mode::NoCors);
+        opaque.initiator = Some(Url::parse("about:blank").unwrap());
+        assert!(!with_cookies(&opaque, &opaque.url, true), "an opaque initiator has no site");
+    }
+
+    #[test]
+    fn same_origin_credentials_end_once_a_hop_left_the_origin() {
+        let r = req("https://www.example.com/a", Credentials::SameOrigin, Mode::Cors);
+        assert!(with_cookies(&r, &r.url, false));
+        assert!(!with_cookies(&r, &r.url, true), "back on its origin after a redirect left it");
+        let away = Url::parse("https://cdn.example.com/").unwrap();
+        assert!(leaves(&r, &away) && !leaves(&r, &r.url));
     }
 }

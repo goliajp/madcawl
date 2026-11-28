@@ -2,10 +2,13 @@
 //! and mode: cookies only to the initiator's origin in same-origin
 //! credentials mode, `Origin` and no request needing a preflight to
 //! another origin in CORS mode, nothing to another origin in same-origin
-//! mode, no cookies to another origin in no-cors mode, and an opaque
-//! initiator's requests cross-site with `Origin: null`; a CORS response
-//! comes back only when it passes the CORS check. Two fixture servers on
-//! 127.0.0.1 are two origins of one site.
+//! mode, cookies in no-cors mode to the initiator's site but nothing
+//! needing a preflight to another origin, and an opaque initiator's
+//! requests cross-site with `Origin: null`; a CORS response comes back
+//! only when it passes the CORS check. Two fixture servers on 127.0.0.1
+//! are two origins of one site; the cookies a request to another site
+//! would carry are only `SameSite=None` ones, which need HTTPS, so the
+//! site line itself is checked in `policy`'s unit tests.
 
 // the fixture's test CA is not needed here: plain HTTP only
 #[allow(unused_imports)]
@@ -76,6 +79,9 @@ fn same_origin_credentials_stop_at_another_origin() {
     assert_eq!(body(&c, &req(&a.url("/echo"), &page, Credentials::Include, Mode::NoCors)).unwrap(), "cookie=s=1; l=1;origin=", "nor stored from it");
     let include = req(&b.url("/echo"), &page, Credentials::Include, Mode::Cors);
     assert_eq!(body(&c, &include).unwrap(), format!("cookie=s=1; l=1;origin={origin}"), "cookies are per host, so include sends them");
+    let back = format!("{}?{}", b.url("/go"), a.url("/echo"));
+    assert_eq!(body(&c, &req(&back, &page, Credentials::SameOrigin, Mode::Cors)).unwrap(), "cookie=;origin=null", "nor back home after leaving");
+    assert_eq!(body(&c, &req(&back, &page, Credentials::SameOrigin, Mode::NoCors)).unwrap(), "cookie=;origin=");
 }
 
 #[test]
@@ -165,14 +171,14 @@ fn a_tainted_request_is_checked_as_origin_null() {
 }
 
 #[test]
-fn a_no_cors_request_carries_no_cookies_and_nothing_needing_a_preflight_to_another_origin() {
+fn a_no_cors_request_carries_cookies_within_its_site_and_nothing_needing_a_preflight_to_another_origin() {
     let c = client();
     let (a, b) = two_sites(&c);
     let page = a.url("/page");
     let sub = req(&b.url("/echo"), &page, Credentials::Include, Mode::NoCors);
-    assert_eq!(body(&c, &sub).unwrap(), "cookie=;origin=", "its response is not checked, so it is not one cookies got");
+    assert_eq!(body(&c, &sub).unwrap(), "cookie=s=1; l=1;origin=", "another origin of its own site");
     let home = req(&format!("{}?{}", b.url("/go"), a.url("/echo")), &page, Credentials::Include, Mode::NoCors);
-    assert_eq!(body(&c, &home).unwrap(), "cookie=s=1; l=1;origin=", "they go again on the hop back to its own origin");
+    assert_eq!(body(&c, &home).unwrap(), "cookie=s=1; l=1;origin=", "and on the hop back to its own origin");
     let mut put = req(&b.url("/put"), &page, Credentials::Omit, Mode::NoCors);
     put.method = "PUT".into();
     let mut custom = req(&b.url("/custom"), &page, Credentials::Omit, Mode::NoCors);

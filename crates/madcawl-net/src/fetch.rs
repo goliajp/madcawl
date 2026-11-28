@@ -239,12 +239,14 @@ impl Client {
         let mut url_list = vec![url.clone()];
         let mut tainted = false;
         let mut cors = false;
+        let mut left = false;
         loop {
             policy::may_go(req, &url, deadline)?;
             policy::check_hop(req, &url, &method, &headers)?;
             cors |= policy::starts_cors(req, &url);
+            left |= policy::leaves(req, &url);
             let checked = cors.then(|| policy::checked_origin(req, tainted));
-            let credentials = policy::with_cookies(req, &url);
+            let credentials = policy::with_cookies(req, &url, left);
             let cookie = credentials.then(|| partition::lock(&jar).header(&url, policy::site_context(req, &url, &method), now_secs())).flatten();
             let origin = policy::origin_header(req, &method, tainted, cors);
             let extra = exchange::Extra { cookie: cookie.as_deref(), origin: origin.as_deref(), body, deadline, cancel: req.cancel.as_ref() };
