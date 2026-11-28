@@ -16,14 +16,13 @@ use super::cookies::{Cookies, NetCookies};
 use super::doc::{self, Parsed};
 use super::net::{Net, NetConn};
 use super::reqlog::{Entry, RequestLog};
+use super::live::TURN;
 use super::scripts::initiator;
 use crate::fetch::charset_of;
 use crate::load::MAX_FILE;
 
 /// The most stylesheets one document has fetched.
 pub const MAX_SHEETS: usize = 32;
-/// The shortest read between two turns of a page's scripts.
-const MIN_READ: Duration = Duration::from_millis(1);
 
 pub(crate) struct Pending {
     pub what: &'static str,
@@ -101,7 +100,7 @@ impl Pending {
         }
     }
 
-    fn entry(&self) -> Entry {
+    pub(super) fn entry(&self) -> Entry {
         let ms = |t: Instant| t.duration_since(self.started).as_secs_f64() * 1e3;
         Entry {
             what: self.what,
@@ -166,6 +165,15 @@ pub(crate) struct Loader {
     pub(crate) script_notes: Vec<String>,
     /// The network and agent session a document's `document.cookie` uses
     pub(crate) cookies: Option<(Arc<Net>, u32)>,
+    /// The script of the loaded document, still running (`live.rs`)
+    pub(crate) live: Option<Box<super::scripts::Scripting>>,
+    /// A turn of that script ran tasks since the page last looked
+    pub(crate) live_ran: bool,
+    /// No wait drives the page: a turn of its script runs its whole
+    /// `TURN`, whatever the read's deadline (`live.rs`)
+    pub(crate) background: bool,
+    /// When the turn of a script that `pump` runs stops taking tasks
+    pub(super) turn_end: Option<Instant>,
 }
 
 impl Loader {
@@ -192,17 +200,24 @@ impl Loader {
         self.stage = Stage::Document(id, script_limit);
     }
 
-    /// Reads what arrives until the load moves on or `deadline` passes.
-    pub fn pump(&mut self, conn: &mut NetConn, deadline: Instant, log: &mut RequestLog) -> std::io::Result<Loaded> {
+    /// Reads what arrives until the load moves on or `deadline` passes;
+    /// with the loaded document's script running on `dom`, until a turn
+    /// of it ran tasks, or nothing is in flight and its next timer is
+    /// past `deadline`.
+    pub fn pump(&mut self, conn: &mut NetConn, deadline: Instant, log: &mut RequestLog, dom: &mut madcawl_dom::Dom) -> std::io::Result<Loaded> {
         loop {
+            let now = Instant::now();
+            let left = if self.background { TURN } else { TURN.min(deadline.saturating_duration_since(now)) };
+            self.turn_end = Some(now + left);
             let out = self.advance(conn)?;
+            let ran = out.is_none() && self.live_turn(conn, dom)?;
             for n in self.script_notes.drain(..) {
                 log.script(n);
             }
             if let Some(out) = out {
                 return Ok(out);
             }
-            if self.is_idle() {
+            if ran || self.is_idle() && !self.live_due(deadline) {
                 return Ok(Loaded::Pending);
             }
             let Some(f) = conn.next(self.read_until(deadline))? else {
@@ -217,13 +232,6 @@ impl Loader {
                 }
             }
         }
-    }
-
-    /// Until `deadline`, or until the page's scripts have work but at
-    /// least `MIN_READ`: a busy page still has its fetches read.
-    fn read_until(&self, deadline: Instant) -> Instant {
-        let Stage::Scripts(s) = &self.stage else { return deadline };
-        s.due().map_or(deadline, |d| deadline.min(Instant::now() + d.max(MIN_READ)))
     }
 
     fn done(&self, id: u64) -> bool {

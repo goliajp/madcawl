@@ -153,8 +153,8 @@ impl ControlLock {
 /// One page's connection to the network service: frames out, and frames
 /// in as they arrive, kept whole across reads that time out.
 pub struct NetConn {
-    s: UnixStream,
-    buf: Vec<u8>,
+    pub(super) s: UnixStream,
+    pub(super) buf: Vec<u8>,
     pub(super) token: Vec<u8>,
     next_id: u64,
 }

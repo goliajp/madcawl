@@ -1,6 +1,9 @@
 //! One document of a page: its DOM, its styles, and where its nodes are
 //! in the page's viewport, laid out only once something asks where they
-//! are. A new navigation makes a new one.
+//! are. A new navigation makes a new one. A document whose script still
+//! runs keeps its linked stylesheets' bytes, and once a turn of the
+//! script ran tasks it is styled again in full, and laid out again,
+//! when next read.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -106,6 +109,13 @@ pub struct Doc {
     /// The semantic tree's sequences just before the layout and once it
     /// took in the geometry (`Page::diff_floor`)
     pub laid_out_at: Option<(u64, u64)>,
+    encoding: Encoding,
+    /// The agent session and the URL its stylesheets are cached for
+    scope: (u32, String),
+    /// The linked stylesheets by `href`, kept while its script runs
+    sheets: HashMap<String, Vec<u8>>,
+    /// Script changed what the styles and geometry were made from
+    stale: bool,
 }
 
 thread_local! {
@@ -147,16 +157,44 @@ impl Doc {
         let scope = Scope { partition: partition_of(session), site: &site };
         let device = Device { width: size.0 as f64, height: size.1 as f64, ..Device::default() };
         let styles = style_document_cached(&dom, device, encoding, links, &SHEETS, scope);
-        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None }
+        let (scope, sheets) = ((session, url.to_owned()), HashMap::new());
+        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, stale: false }
+    }
+
+    /// Keep `sheets`, the linked stylesheets, to style the document
+    /// again as its script changes it.
+    pub(crate) fn keep_sheets(&mut self, sheets: HashMap<String, Vec<u8>>) {
+        self.sheets = sheets;
+    }
+
+    /// Script ran on the DOM: style and lay out again when next read.
+    pub(crate) fn mark_stale(&mut self) {
+        self.stale = true;
+    }
+
+    /// Style the document again, and drop its geometry, if script
+    /// changed it since.
+    pub(crate) fn refresh(&mut self) {
+        if !std::mem::take(&mut self.stale) {
+            return;
+        }
+        super::watch::stage("style");
+        let site = site(&self.scope.1);
+        let scope = Scope { partition: partition_of(self.scope.0), site: &site };
+        let device = Device { width: self.size.0 as f64, height: self.size.1 as f64, ..Device::default() };
+        self.styles = style_document_cached(&self.dom, device, self.encoding, &mut HeldSheets(&self.sheets), &SHEETS, scope);
+        self.geometry = None;
     }
 
     /// The DOM, and the styles and geometry so far for the agent side.
     pub fn parts(&mut self) -> (&mut Dom, Inputs<'_>) {
+        self.refresh();
         (&mut self.dom, Inputs { styles: Some(&self.styles), geometry: self.geometry.as_ref() })
     }
 
     /// The geometry, laid out now if it is not yet; true when it was.
     pub fn lay_out(&mut self) -> (&mut Geometry, bool) {
+        self.refresh();
         let fresh = self.geometry.is_none();
         if fresh {
             let started = Instant::now();

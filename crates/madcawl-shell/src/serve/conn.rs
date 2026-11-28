@@ -14,8 +14,7 @@ use super::log::Line;
 use super::page::Page;
 use super::memory::{self, Cap};
 use super::watch::Watch;
-use super::wire::kind_name;
-use super::wire::{Got, read_frame};
+use super::wire::{Got, kind_name};
 use super::{Shared, code, error_frame};
 
 mod act;
@@ -26,6 +25,7 @@ mod restore;
 
 pub(crate) use display::Channel;
 pub(crate) use restore::PageState;
+mod scripts;
 mod shot;
 
 const VIEWS: [&str; 5] = ["outline", "snapshot", "markdown", "find", "extract"];
@@ -77,7 +77,7 @@ impl<'a> Conn<'a> {
             // after a frame too long or malformed the stream cannot be
             // read on: the error goes back and the session ends
             let shown = self.serve_display(std::os::fd::AsRawFd::as_raw_fd(&s));
-            let (reply, last) = match shown.unwrap_or_else(|| read_frame(&mut s, max, self.next_expiry())) {
+            let (reply, last) = match shown.unwrap_or_else(|| self.next_request(&mut s, max)) {
                 Got::Idle if self.pages.is_empty() => {
                     self.log("-", "idle", ("", ""), &Frame::new(kind::RESULT));
                     break;

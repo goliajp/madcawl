@@ -85,7 +85,8 @@ pub(crate) fn readable(fd: i32, wait: Duration) -> std::io::Result<bool> {
 /// Waits until `a` or `b` (when given) has something to read or is
 /// closed, or `wait` passes (no limit when `None`); which of them.
 pub(crate) fn readable_pair(a: i32, b: Option<i32>, wait: Option<Duration>) -> std::io::Result<(bool, bool)> {
-    let ms = wait.map_or(-1, |w| w.as_millis().clamp(1, i32::MAX as u128) as i32);
+    // rounded up: a wait cut short would wake before what it waits for
+    let ms = wait.map_or(-1, |w| w.as_nanos().div_ceil(1_000_000).clamp(1, i32::MAX as u128) as i32);
     const POLLERR: i16 = 0x8;
     const POLLHUP: i16 = 0x10;
     let mut p = [PollFd { fd: a, events: POLLIN, revents: 0 }, PollFd { fd: b.unwrap_or(-1), events: POLLIN, revents: 0 }];
@@ -104,15 +105,17 @@ pub(crate) fn readable_pair(a: i32, b: Option<i32>, wait: Option<Duration>) -> s
     }
 }
 
-/// Waits, with no limit, until one of `fds` has something to read or is
-/// closed; which of them, into `ready`.
-pub(crate) fn readable_any(fds: &[i32], ready: &mut Vec<bool>) -> std::io::Result<()> {
+/// Waits until one of `fds` has something to read or is closed, or
+/// `wait` passes (no limit when `None`); which of them, into `ready`.
+pub(crate) fn readable_any(fds: &[i32], ready: &mut Vec<bool>, wait: Option<Duration>) -> std::io::Result<()> {
     const POLLERR: i16 = 0x8;
     const POLLHUP: i16 = 0x10;
+    // rounded up: a wait cut short would wake before what it waits for
+    let ms = wait.map_or(-1, |w| w.as_nanos().div_ceil(1_000_000).clamp(1, i32::MAX as u128) as i32);
     let mut p: Vec<PollFd> = fds.iter().map(|&fd| PollFd { fd, events: POLLIN, revents: 0 }).collect();
     loop {
         // SAFETY: `p.len()` valid pollfds for the length of the call
-        let r = unsafe { poll(p.as_mut_ptr(), p.len() as NFds, -1) };
+        let r = unsafe { poll(p.as_mut_ptr(), p.len() as NFds, ms) };
         if r >= 0 {
             ready.clear();
             ready.extend(p.iter().map(|q| q.revents & (POLLIN | POLLERR | POLLHUP) != 0));

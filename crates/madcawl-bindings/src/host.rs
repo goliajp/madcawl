@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use madcawl_dom::{Dom, NodeId, NodeKind};
 use madcawl_js::{
-    ClassDef, Deadline, Engine, ErrorKind, Host, HostRef, Member, ModuleRequest, Owned, Step,
+    ClassDef, Engine, ErrorKind, Host, HostRef, Member, ModuleRequest, Owned,
 };
 use madcawl_str::{DomString, HeldAtoms};
 
@@ -89,6 +89,8 @@ pub struct DomHost<E: Engine> {
     pub(crate) fetches: crate::fetches::Fetches<E>,
     /// The dedicated workers (`workers.rs`).
     pub(crate) workers: crate::workers::Workers<E>,
+    /// What the objects of the Streams Standard hold (`streams.rs`).
+    pub(crate) streams: crate::streams::Streams<E>,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -139,6 +141,7 @@ impl<E: Engine> DomHost<E> {
             blob_urls: Default::default(),
             fetches: crate::fetches::Fetches::new(),
             workers: crate::workers::Workers { live: HashMap::new(), current: None },
+            streams: crate::streams::Streams::new(),
             time_origin_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_secs_f64() * 1e3,
         };
         if E::PLACES_WRAPPERS {
@@ -217,15 +220,6 @@ impl<E: Engine> DomHost<E> {
         self.settle_fixed(e);
     }
 
-    /// Run the cycle collector until `deadline`.
-    pub fn collect(&mut self, e: &mut E, deadline: Deadline) -> Step {
-        self.settle(e);
-        let step = e.collect_cycles(self, deadline);
-        self.collect_due = step == Step::More;
-        self.settle(e);
-        step
-    }
-
     /// Give back everything this host holds in the engine: listeners,
     /// preserved wrappers (of nodes in the document and out of it), the
     /// realm. What script still holds is the engine's to free; the
@@ -238,6 +232,7 @@ impl<E: Engine> DomHost<E> {
         self.close_workers(e);
         self.close_frames(e);
         self.close_fetches(e);
+        self.close_streams(e);
         self.blob_urls.clear();
         self.close_loop(e);
         self.close_scripts(e);

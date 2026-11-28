@@ -257,6 +257,7 @@ impl<E: Engine> DomHost<E> {
         if let Some(s) = f.stub {
             s.release(e);
         }
+        self.drop_realm_streams(e, f.realm);
         e.detach_realm(f.realm);
         self.dom.empty_document(f.doc.id());
         self.dom.let_go(f.doc);

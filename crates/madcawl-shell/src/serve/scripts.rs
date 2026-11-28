@@ -7,11 +7,13 @@
 //! in the agent session's cookie partition, in the page's request log
 //! and in what a wait counts as in flight, each read under the request
 //! loop's watchdog. Once the window's `load` has fired the DOM is the
-//! page's document, and no script of it runs again.
+//! page's document, styled and read by the agent, and the script keeps
+//! running on it (`live.rs`): the DOM goes back to the script for each
+//! turn of its event loop and returns to the page after it.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use madcawl_dom::Dom;
 use madcawl_html::encoding::prescan;
@@ -51,9 +53,11 @@ pub trait ScriptPage {
     fn fetches(&mut self) -> Vec<ScriptFetch>;
     /// Request `id` ended with `response`, or `None` for a network error.
     fn fetch_done(&mut self, id: u64, response: Option<ScriptResponse>);
-    /// Run the tasks that are ready, at most `max`; whether the window's
-    /// `load` has fired.
-    fn run(&mut self, max: usize) -> bool;
+    /// Run the tasks that are ready, at most `max`, and none after
+    /// `until` once one ran (a task script runs past it is stopped only
+    /// by the time limit); whether the window's `load` has fired, and
+    /// how many ran.
+    fn run(&mut self, max: usize, until: Instant) -> (bool, usize);
     /// How long until there is something to run: zero with a task ready
     /// or a source to ask for, the next timer otherwise; `None` with
     /// neither.
@@ -62,8 +66,14 @@ pub trait ScriptPage {
     /// shows: exceptions nothing caught, navigations script asked for
     /// that were not followed; a line each.
     fn take_notes(&mut self) -> Vec<String>;
-    /// The document as script left it; the engine is done with it.
-    fn into_dom(self: Box<Self>) -> Dom;
+    /// Exchange the document script runs on with `dom`: the page takes
+    /// it once the window has loaded, and gives it back for each turn of
+    /// the script after that, and before the page drops the script.
+    fn swap_dom(&mut self, dom: &mut Dom);
+    /// Close the engine's host on `dom`, the document it ran on, which
+    /// stays the page's as script left it: the counts its wrappers held
+    /// are given back.
+    fn close(self: Box<Self>, dom: &mut Dom);
 }
 
 /// Starts a document of WTF-8 `html` at `url` with its scripts run,
@@ -116,7 +126,7 @@ pub(crate) fn open(
     super::watch::stage("script");
     let page = open(&html, &url, cookies, limit);
     super::watch::stage("network");
-    Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), url, masked, status })
+    Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, status })
 }
 
 /// A document waiting for its scripts, and what its commit will say.
@@ -131,7 +141,14 @@ pub(crate) struct Scripting {
     frames_asked: usize,
     /// The requests script made (`script_fetch.rs`).
     pub(crate) requests: ScriptFetches,
-    url: String,
+    /// How many tasks the last turn ran.
+    pub(crate) ran: usize,
+    /// Between requests, no turn for its tasks and timers before this:
+    /// a page no wait drives is woken by them at most once a `QUIET`
+    /// (`live.rs`), as a background tab's timers are; a response that
+    /// arrives still wakes it at once.
+    pub(crate) quiet_until: Option<Instant>,
+    pub(crate) url: String,
     masked: bool,
     status: u16,
 }
@@ -142,16 +159,16 @@ impl Loader {
     pub(crate) fn scripts_step(&mut self, conn: &mut NetConn) -> std::io::Result<Option<Loaded>> {
         let Stage::Scripts(mut s) = std::mem::take(&mut self.stage) else { unreachable!("the scripts stage") };
         let base = s.url.clone();
-        let loaded = s.advance(conn, &base, &mut self.inflight)?;
+        let until = self.turn_end();
+        let loaded = s.advance(conn, &base, &mut self.inflight, until)?;
         self.script_notes.extend(s.page.take_notes());
         if !loaded {
             self.stage = Stage::Scripts(s);
             return Ok(None);
         }
-        self.drop_script_responses();
-        let s = *s;
         let (url, masked, status, encoding) = (s.url.clone(), s.masked, s.status, s.encoding);
-        let parsed = Parsed { dom: s.into_dom(), encoding, url, masked, status };
+        let parsed = Parsed { dom: s.take_dom(), encoding, url, masked, status };
+        self.live = Some(s);
         self.request_sheets(conn, &parsed)?;
         self.stage = Stage::Sheets(Box::new(parsed));
         self.advance(conn)
@@ -160,13 +177,13 @@ impl Loader {
 
 impl Scripting {
     /// Asks for the sources the page wants, hands it those that have
-    /// arrived, and runs it once, for at most `TASKS_PER_TURN` tasks;
-    /// whether its `load` has fired. A fetch that fails at once queues a
+    /// arrived, and runs it once, for at most `TASKS_PER_TURN` tasks
+    /// and until `until`; whether its `load` has fired. A fetch that fails at once queues a
     /// task the next call runs, so a page whose `error` handler adds
     /// another such script goes round once a call, and the request
     /// loop's deadline is checked between calls. `inflight` is the
     /// loader's, which the finished fetches leave.
-    pub fn advance(&mut self, conn: &mut NetConn, base: &str, inflight: &mut Vec<(u64, Pending)>) -> std::io::Result<bool> {
+    pub fn advance(&mut self, conn: &mut NetConn, base: &str, inflight: &mut Vec<(u64, Pending)>, until: Instant) -> std::io::Result<bool> {
         for (id, src) in self.page.requests() {
             match self.url_of(base, &src) {
                 Some(u) if self.asked < MAX_SCRIPTS => {
@@ -192,7 +209,8 @@ impl Scripting {
         self.frame_documents(conn, base, inflight)?;
         self.script_fetches(conn, inflight)?;
         super::watch::stage("script");
-        let loaded = self.page.run(TASKS_PER_TURN);
+        let (loaded, ran) = self.page.run(TASKS_PER_TURN, until);
+        self.ran = ran;
         super::watch::stage("network");
         Ok(loaded)
     }
@@ -234,8 +252,22 @@ impl Scripting {
         matches!(u.scheme(), "http" | "https").then_some(u)
     }
 
-    pub fn into_dom(self) -> Dom {
-        let mut dom = self.page.into_dom();
+    /// Whether network request `id` is one the document or its script
+    /// made: a script source, an iframe's document or a fetch.
+    pub(crate) fn owns(&self, id: u64) -> bool {
+        self.fetches.contains_key(&id) || self.frames.contains_key(&id) || self.requests.by_net.contains_key(&id)
+    }
+
+    /// The script ends, and `dom`, its document, stays the page's.
+    pub(crate) fn close(self, dom: &mut Dom) {
+        self.page.close(dom);
+    }
+
+    /// The loaded document, for the page; the script keeps a blank one
+    /// until a turn gives it back.
+    pub fn take_dom(&mut self) -> Dom {
+        let mut dom = Dom::new();
+        self.page.swap_dom(&mut dom);
         dom.trim();
         dom
     }

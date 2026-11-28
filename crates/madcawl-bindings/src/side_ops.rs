@@ -39,6 +39,7 @@ fn traverse<E: Engine>(h: &DomHost<E>, obj: HostRef, t: &mut E::Tracer) {
     for l in h.side_listeners.get(&r).into_iter().flatten() {
         l.callback.trace(t);
     }
+    h.streams.trace(r, t);
     if s.wrapper & 1 != 0 {
         t.value(E::wrapper_value(s.wrapper & !1));
     }
@@ -51,6 +52,7 @@ fn unlink<E: Engine>(h: &mut DomHost<E>, obj: HostRef, u: &mut E::Unlinker) {
     }
     h.forget_fixed(r);
     h.forget_owned(r, true);
+    h.streams.unlink(r, u);
     for mut l in h.side_listeners.remove(&r).unwrap_or_default() {
         l.callback.unlink(u);
     }

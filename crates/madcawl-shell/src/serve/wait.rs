@@ -4,7 +4,10 @@
 //! date; and, when asked, a reference that names a node or
 //! a text that is on the page. A wait that runs out says what is still
 //! missing. Without script nothing changes a stable page, so a condition
-//! not met once the page is stable is reported at once, not waited for.
+//! not met once the page is stable is reported at once, not waited for;
+//! while the loaded document's script runs (`live.rs`), the wait drives
+//! it until the condition is met, the wait runs out, or the script has
+//! nothing in flight and no timer due before then.
 
 use std::time::Instant;
 
@@ -25,20 +28,29 @@ impl Page {
     pub(crate) fn wait(&mut self, until: &Until, started: Instant, env: &Env) -> Waited {
         let deadline = started + std::time::Duration::from_millis(until.timeout_ms);
         let mut notes = Vec::new();
-        while !self.loader.is_idle() {
+        self.peek_scripts(env);
+        loop {
+            while !self.loader.is_idle() {
+                if let Some(n) = self.settle(deadline, env) {
+                    notes.push(n);
+                }
+                if Instant::now() >= deadline {
+                    break;
+                }
+            }
+            let mut missing = self.unsettled();
+            let stable = missing.is_empty();
+            if stable {
+                missing.extend(self.unmet(until));
+            }
+            let more = !missing.is_empty() && Instant::now() < deadline && self.loader.live_due(deadline);
+            if !more {
+                return Waited { stable, notes, missing };
+            }
             if let Some(n) = self.settle(deadline, env) {
                 notes.push(n);
             }
-            if Instant::now() >= deadline {
-                break;
-            }
         }
-        let mut missing = self.unsettled();
-        let stable = missing.is_empty();
-        if stable {
-            missing.extend(self.unmet(until));
-        }
-        Waited { stable, notes, missing }
     }
 
     /// The conditions of stability not met, a line each.
@@ -62,15 +74,19 @@ impl Page {
     /// The conditions the caller added, not met.
     fn unmet(&mut self, until: &Until) -> Vec<String> {
         let mut out = Vec::new();
+        let why = match self.loader.live {
+            Some(_) => "the page's script has not changed that so far",
+            None => "the page is stable and will not change without script",
+        };
         if let Some(r) = &until.reference
             && let Err(e) = self.resolve(r)
         {
-            out.push(format!("[{r}] names no node ({}); the page is stable and will not change without script", e.message()));
+            out.push(format!("[{r}] names no node ({}); {why}", e.message()));
         }
         if let Some(t) = &until.text
             && !self.has_text(t)
         {
-            out.push(format!("the text {t:?} is not on the page; the page is stable and will not change without script"));
+            out.push(format!("the text {t:?} is not on the page; {why}"));
         }
         out
     }

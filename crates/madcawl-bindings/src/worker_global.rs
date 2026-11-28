@@ -35,6 +35,12 @@ impl<E: Engine> DomHost<E> {
         &g::URLClass::<E>::DEF,
         &g::URLSearchParamsClass::<E>::DEF,
         &g::BlobClass::<E>::DEF,
+        &g::ReadableStreamClass::<E>::DEF,
+        &g::ReadableStreamDefaultReaderClass::<E>::DEF,
+        &g::ReadableStreamDefaultControllerClass::<E>::DEF,
+        &g::WritableStreamClass::<E>::DEF,
+        &g::WritableStreamDefaultWriterClass::<E>::DEF,
+        &g::WritableStreamDefaultControllerClass::<E>::DEF,
     ];
 
     /// Put worker `w`'s members on its global, named `name`.
