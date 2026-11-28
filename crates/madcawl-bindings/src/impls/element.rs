@@ -15,7 +15,7 @@ pub(crate) use super::attributes::{
     set_class_name, set_id, toggle_attribute,
 };
 pub(crate) use super::markup::{inner_html, outer_html, set_inner_html, set_outer_html};
-pub(crate) use super::parent::{query_selector, query_selector_all};
+pub(crate) use super::parent::{closest, matches, matches as webkit_matches_selector, query_selector, query_selector_all};
 
 /// The element's `classList`: the same object while the element lives.
 pub(crate) fn class_list<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<crate::side::SideRef, Thrown> {
@@ -26,6 +26,11 @@ pub(crate) fn class_list<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId)
 pub(crate) fn set_class_list<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, v: DomString) -> Result<(), Thrown> {
     let r = h.token_list(this);
     super::dom_token_list::set_value(e, h, r, v)
+}
+
+/// The element's `dataset`: the same object while the element lives.
+pub(crate) fn dataset<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<crate::side::SideRef, Thrown> {
+    Ok(h.string_map(this))
 }
 
 /// The element's `style`: the same object while the element lives.

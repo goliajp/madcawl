@@ -51,6 +51,7 @@ pub(crate) enum PerElement {
     Map,
     TokenList,
     Style,
+    StringMap,
 }
 
 /// An attribute's key: element index, namespace, local name.
@@ -177,6 +178,11 @@ impl<E: Engine> DomHost<E> {
         self.element_object(el, PerElement::TokenList)
     }
 
+    /// The `dataset` of `el`: the same object while it lives.
+    pub(crate) fn string_map(&mut self, el: NodeId) -> SideRef {
+        self.element_object(el, PerElement::StringMap)
+    }
+
     /// The `style` of `el`: the same object while it lives.
     pub(crate) fn style_declaration(&mut self, el: NodeId) -> SideRef {
         self.element_object(el, PerElement::Style)
@@ -190,6 +196,7 @@ impl<E: Engine> DomHost<E> {
         let r = self.sides.add(match kind {
             PerElement::Map => SideData::AttrMap(held),
             PerElement::TokenList => SideData::TokenList(held),
+            PerElement::StringMap => SideData::StringMap(held),
             PerElement::Style => SideData::Style(Box::new(crate::style_attr::StyleState::new(held))),
         });
         self.attrs.maps.insert((el.index(), kind), r);
@@ -202,7 +209,7 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn owning_element(&self, r: SideRef) -> Option<NodeId> {
         match &self.sides.get(r).data {
             SideData::Attr(a) => a.element(),
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) => Some(n.id()),
+            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => Some(n.id()),
             SideData::Style(s) => s.element(),
             _ => None,
         }
@@ -239,7 +246,7 @@ impl<E: Engine> DomHost<E> {
                 Some(el) => (el, Some(key(el, a.ns, a.local))),
                 None => return,
             },
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) => (n.id(), None),
+            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => (n.id(), None),
             SideData::Style(s) => match s.element() {
                 Some(el) => (el, None),
                 None => return,
@@ -250,7 +257,7 @@ impl<E: Engine> DomHost<E> {
             Some(k) if self.attrs.by_attr.get(&k) == Some(&r) => drop(self.attrs.by_attr.remove(&k)),
             Some(_) => {}
             None => {
-                for k in [PerElement::Map, PerElement::TokenList, PerElement::Style].map(|o| (el.index(), o)) {
+                for k in [PerElement::Map, PerElement::TokenList, PerElement::Style, PerElement::StringMap].map(|o| (el.index(), o)) {
                     if self.attrs.maps.get(&k) == Some(&r) {
                         self.attrs.maps.remove(&k);
                     }

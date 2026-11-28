@@ -65,6 +65,7 @@ impl BodySink for Hop<'_, '_> {
             url_list: self.url_list.to_vec(),
             headers: head.headers.clone(),
             body: Vec::new(),
+            cors: self.cors.is_some(),
         };
         self.sink.head(&r)?;
         self.delivered = true;

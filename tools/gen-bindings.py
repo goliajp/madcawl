@@ -39,7 +39,9 @@ implementation and gives no property for `None` (which the operation
 gives as the empty string when its result is not nullable), and its length calls
 the implementation of its `length` attribute. A `getter` of one
 `DOMString` argument beside it is its named getter, which calls the
-operation's implementation the same way.
+operation's implementation the same way. A named `getter`, `setter` and
+`deleter` without an indexed getter make a named property map (anonymous
+ones call `named_get`, `named_set`, `named_delete`; `supported_names`).
 A `[Atom] DOMString` argument is a name, such as an event type: the
 implementation gets an atom made from the value, with no string block
 for a short string.
@@ -59,7 +61,7 @@ import sys
 
 # the glue module is imported from tools/, which leaves no cache there
 sys.dont_write_bytecode = True
-from bindings_glue import glue, ident, idl_type, interceptor_glue, op_sig, setter_effects, snake  # noqa: E402
+from bindings_glue import forward, glue, ident, idl_type, interceptor_glue, interceptors, op_sig, setter_effects, snake  # noqa: E402
 
 # the conversion of an argument of each IDL type; interface types are
 # converted by `convert`
@@ -96,7 +98,8 @@ def parse(text):
                  'side': bool(ext and re.search(r'\bSide\b', ext)),
                  'targets': bool(ext and re.search(r'\bTargets\b', ext)),
                  'error_proto': bool(ext and re.search(r'\bErrorPrototype\b', ext)), 'consts': [], 'attrs': [], 'ops': [],
-                 'statics': [], 'ctor': None, 'getter': None, 'named': None, 'iterable': False}
+                 'statics': [], 'ctor': None, 'getter': None, 'named': None, 'named_setter': None,
+                 'named_deleter': None, 'iterable': False}
         for member in body.split(';'):
             ext = re.match(r'^\s*\[([^\]]*)\]', member)
             flags = set(re.findall(r'\w+', ext.group(1))) if ext else set()
@@ -106,8 +109,14 @@ def parse(text):
             if re.fullmatch(r'iterable\s*<\s*\w+\s*>', member):
                 iface['iterable'] = True
                 continue
-            getter, static = member.startswith('getter '), member.startswith('static ')
-            member = member.split(' ', 1)[1] if getter or static else member
+            special = next((k for k in ('getter', 'setter', 'deleter') if member.startswith(k + ' ')), None)
+            getter, static = special == 'getter', member.startswith('static ')
+            member = member.split(' ', 1)[1] if special or static else member
+            anonymous = bool(special) and not re.fullmatch(r'.+?\s+\w+\s*\(.*\)', member, re.S)
+            if anonymous:
+                # a special operation without a name is no regular operation;
+                # its implementation is named_get, named_set or named_delete
+                member = member.replace('(', ' named_' + {'getter': 'get', 'setter': 'set', 'deleter': 'delete'}[special] + '(', 1)
             if member.startswith('const '):
                 c = re.fullmatch(r'const\s+(.+?)\s+(\w+)\s*=\s*(\S+)', member)
                 iface['consts'].append((c.group(2), c.group(3)))
@@ -131,6 +140,10 @@ def parse(text):
                     if kind is None:
                         sys.exit(f"{name}.{op['name']}: a getter takes an unsigned long or a DOMString")
                     iface[kind] = op
+                elif special:
+                    iface['named_' + special] = op
+                if anonymous:
+                    continue
                 if ctor:
                     iface['ctor'] = op
                 elif static:
@@ -174,17 +187,6 @@ def convert(t, v, names, sides=()):
     sys.exit(f'unsupported IDL type: {t}')
 
 
-def forward(ifaces):
-    """Give each `[PutForwards=x]` attribute the type its setter converts
-    to: that of attribute `x` of the interface it returns."""
-    by_name = {i['name']: i for i in ifaces}
-    for i in ifaces:
-        for a in i['attrs']:
-            if a['forwards']:
-                target = next(t for t in by_name[a['type'].rstrip('?')]['attrs'] if t['name'] == a['forwards'])
-                a['set_type'] = target['type']
-
-
 def emit(ifaces, sources):
     names = number(ifaces)
     forward(ifaces)
@@ -194,7 +196,7 @@ def emit(ifaces, sources):
            '//! script values and the implementations in `impls`.', '',
            'use std::marker::PhantomData;', '',
            'use madcawl_js::{', '    Attribute, AttributeSig, Bound, ClassDef, ClassId, Constant, Ctx, Effects, Engine, IdlType, Interceptors,',
-           '    Operation, Owned, Signature,', '};', '',
+           '    NamedMap, Operation, Owned, Signature,', '};', '',
            'use crate::convert as cv;', 'use crate::gc::NodeOps;', 'use crate::host::DomHost;', 'use crate::impls;', 'use crate::lists;',
            'use crate::shell;', 'use crate::side_ops::SideOps;', '']
     for i in sorted(ifaces, key=lambda i: i['id']):
@@ -224,18 +226,11 @@ def emit(ifaces, sources):
         ops_of = 'Some(&SideOps::<E>::OPS)' if i['side'] or i['targets'] else 'Some(&NodeOps::<E>::OPS)' if i['host_ops'] else 'None'
         ctor = f"Some(unsafe {{ Bound::host_fn({m}_constructor_abi::<E>) }})" if i['ctor'] else 'None'
         length = sum(1 for a in i['ctor']['args'] if not a['optional']) if i['ctor'] else 0
-        icpt = 'Some(&Self::INTERCEPTORS)' if i['getter'] else 'None'
+        icpt = 'Some(&Self::INTERCEPTORS)' if i['getter'] or i['named'] else 'None'
         out += [f'        interceptors: {icpt},', f"        ops: {ops_of},", f'        constructor: {ctor},', f'        length: {length},',
                 f"        error_prototype: {'true' if i['error_proto'] else 'false'},", '    };']
-        if i['getter']:
-            out += ['', '    // SAFETY: as for DEF',
-                    '    const INTERCEPTORS: Interceptors<E, DomHost<E>> = Interceptors {',
-                    f'        index: Some(unsafe {{ Bound::index({m}_index_abi::<E>) }}),',
-                    f'        length: Some(unsafe {{ Bound::length({m}_count_abi::<E>) }}),',
-                    f"        named: {f'Some(unsafe {{ Bound::named({m}_named_abi::<E>) }})' if i['named'] else 'None'},",
-                    f"        iterable: {'true' if i['iterable'] else 'false'},", '    };']
-        out += ['}', '']
-        if i['getter']:
+        out += interceptors(i, m) + ['}', '']
+        if i['getter'] or i['named']:
             out += interceptor_glue(i, m)
         for a in i['attrs']:
             out += glue(f"{m}_get_{snake(a['name'])}", i,

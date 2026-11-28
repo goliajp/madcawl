@@ -51,7 +51,8 @@ impl Matcher<'_, '_> {
     pub(crate) fn pseudo(&self, p: PseudoClass, el: NodeId) -> bool {
         use PseudoClass as P;
         match p {
-            P::Root | P::Scope => self.is_root(el),
+            P::Root => self.is_root(el),
+            P::Scope => self.scope.map_or_else(|| self.is_root(el), |s| s == el),
             P::Empty => self.dom.children(el).all(|c| match self.dom.kind(c) {
                 NodeKind::Element => false,
                 NodeKind::Text => self.dom.text(c).is_none_or(|t| t.is_empty()),

@@ -3,7 +3,7 @@
 //! types, the checks on methods and headers, CORS mode, timeouts and
 //! blob URLs.
 
-use madcawl_bindings::{Credentials, DomHost, FetchRequest, FetchResponse, Mode};
+use madcawl_bindings::{Credentials, DomHost, FetchRequest, FetchResponse, Mode, Redirect};
 use madcawl_dom::Dom;
 use madcawl_js::{Engine, ScriptOrigin};
 use madcawl_js_jsc::Jsc;
@@ -43,6 +43,7 @@ fn response(status: u16, url: &str, headers: &[(&str, &str)], body: &[u8]) -> Fe
         url: url.into(),
         headers: headers.iter().map(|(n, v)| ((*n).to_owned(), v.as_bytes().to_vec())).collect(),
         body: body.to_vec(),
+        cors: !url.starts_with("https://a.test/"),
     }
 }
 
@@ -74,6 +75,7 @@ x.setRequestHeader('x-a', '2'); x.setRequestHeader('Cookie', 'c=1'); x.send(); l
         initiator: Some("https://a.test/dir/page".into()),
         credentials: Credentials::SameOrigin,
         mode: Mode::Cors,
+        redirect: Redirect::Follow,
     };
     assert_eq!(reqs, [want]);
     assert_eq!(h.fetches_in_flight(), 1);

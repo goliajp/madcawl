@@ -1,11 +1,11 @@
 //! The window's own members, put on the realm's global object: `window`,
 //! `self` and `frames`, `parent` and `top` (a top-level window's own),
-//! `opener`, `frameElement`, `length` (`frame_window.rs`), `document`, `location`, `history`, `crypto` and `performance`
-//! (`objects.rs`), the interface objects, the timers, `queueMicrotask`,
-//! `atob` and `btoa`, and the window's listeners. The global is not yet
-//! a host object of a bound `Window` interface: these are plain
-//! properties, but for the accessors of `objects.rs`, and the functions
-//! host functions made at run time.
+//! `opener`, `frameElement`, `length` (`frame_window.rs`), `document`,
+//! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
+//! interface objects, the timers, `queueMicrotask`, the animation frame
+//! functions (`event_loop/frames.rs`), `atob` and `btoa`, and the
+//! window's listeners: plain properties, but for the accessors of
+//! `objects.rs`, and the functions host functions made at run time.
 
 use madcawl_js::{Bound, ClassDef, Ctx, Engine, ErrorKind, Halt, HostFn, Key, Owned, Root};
 use madcawl_str::{Atom, DomString};
@@ -21,6 +21,8 @@ use crate::generated::{
     PerformanceObserverClass, TextClass, BlobClass, TextDecoderClass, TextEncoderClass, URLClass, URLSearchParamsClass,
 };
 use crate::event::Target;
+use crate::generated as g;
+use crate::event_loop::frames::{cancel_frame_abi, request_frame_abi};
 use crate::host::DomHost;
 use crate::shell;
 
@@ -40,6 +42,7 @@ impl<E: Engine> DomHost<E> {
         &AttrClass::<E>::DEF,
         &NamedNodeMapClass::<E>::DEF,
         &DOMTokenListClass::<E>::DEF,
+        &g::DOMStringMapClass::<E>::DEF,
         &CSSStyleDeclarationClass::<E>::DEF,
         &CharacterDataClass::<E>::DEF,
         &TextClass::<E>::DEF,
@@ -75,6 +78,7 @@ impl<E: Engine> DomHost<E> {
         &CryptoClass::<E>::DEF,
         &PerformanceClass::<E>::DEF,
         &PerformanceObserverClass::<E>::DEF,
+        &g::PerformanceEntryClass::<E>::DEF, &g::PerformanceMarkClass::<E>::DEF, &g::PerformanceMeasureClass::<E>::DEF,
         &TextDecoderClass::<E>::DEF,
         &TextEncoderClass::<E>::DEF,
         &URLClass::<E>::DEF,
@@ -93,6 +97,7 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::WritableStreamDefaultWriterClass::<E>::DEF,
         &crate::generated::WritableStreamDefaultControllerClass::<E>::DEF,
         &crate::generated::NavigatorClass::<E>::DEF,
+        &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's
@@ -120,7 +125,7 @@ impl<E: Engine> DomHost<E> {
     /// The functions of window `w` (`frames.rs`), whose global of
     /// `realm` is `global`: each gets `w` as its data word.
     pub(crate) fn install_functions(&mut self, e: &mut E, realm: E::Realm, global: Value<E>, w: u64) {
-        let functions: [(&'static str, u8, HostFn); 9] = [
+        let functions: [(&'static str, u8, HostFn); 12] = [
             ("addEventListener", 2, add_listener_abi::<E>),
             ("removeEventListener", 2, remove_listener_abi::<E>),
             ("setTimeout", 1, set_timeout_abi::<E>),
@@ -128,6 +133,9 @@ impl<E: Engine> DomHost<E> {
             ("clearTimeout", 0, clear_timer_abi::<E>),
             ("clearInterval", 0, clear_timer_abi::<E>),
             ("queueMicrotask", 1, queue_microtask_abi::<E>),
+            ("requestAnimationFrame", 1, request_frame_abi::<E>),
+            ("cancelAnimationFrame", 1, cancel_frame_abi::<E>),
+            ("fetch", 1, crate::fetch_call::fetch_abi::<E>),
             ("atob", 1, crate::base64::atob_abi::<E>),
             ("btoa", 1, crate::base64::btoa_abi::<E>),
         ];
@@ -172,6 +180,7 @@ impl<E: Engine> DomHost<E> {
 
     pub(crate) fn close_window(&mut self, e: &mut E) {
         self.close_nav(e);
+        self.close_timeline(e);
         for mut l in std::mem::take(&mut self.window_listeners) {
             l.callback.clear(e);
         }

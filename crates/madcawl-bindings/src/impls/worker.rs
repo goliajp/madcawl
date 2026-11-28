@@ -6,7 +6,7 @@ use madcawl_str::{DomString, atom};
 use crate::convert::{Any, Thrown, throw_dom};
 use crate::dict::{convert, dictionary};
 use crate::event::Target;
-use crate::fetches::{Credentials, FetchRequest, Mode, Owner};
+use crate::fetches::{Credentials, FetchRequest, Mode, Owner, Redirect};
 use crate::frames::same_origin;
 use crate::host::DomHost;
 use crate::side::{SideData, SideRef};
@@ -68,7 +68,7 @@ pub(crate) fn constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, url: String,
         Source::Fetch(u) => {
             let (url, initiator) = (u.as_str().to_owned(), h.initiator_of(owner));
             let (credentials, mode) = (Credentials::SameOrigin, Mode::SameOrigin);
-            let req = FetchRequest { id: 0, destination: "worker", method: "GET".to_owned(), url, headers: Vec::new(), body: None, initiator, credentials, mode };
+            let req = FetchRequest { id: 0, destination: "worker", method: "GET".to_owned(), url, headers: Vec::new(), body: None, initiator, credentials, mode, redirect: Redirect::Follow };
             let id = h.start_fetch(req, Owner::Worker(w), None);
             h.workers.live.get_mut(&w).expect("just made").request = Some(id);
         }

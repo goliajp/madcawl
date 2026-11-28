@@ -125,7 +125,7 @@ pub use kw::*;
 pub use length::{Form, Lp, to_fixed};
 pub use media::matches_media;
 pub use props::Prop;
-pub use query::query;
+pub use query::{closest, matches, query};
 pub use restyle::{Change, Restyled};
 pub use rules::Origin;
 pub use linked::{Fetched, LinkedSheets, style_document_cached, style_document_shared};

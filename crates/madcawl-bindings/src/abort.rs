@@ -68,6 +68,7 @@ impl<E: Engine> DomHost<E> {
         for (t, id) in std::mem::take(&mut self.signal_mut(r).algorithms) {
             self.remove_listener_id(e, t, id);
         }
+        self.abort_fetches(e, r);
         let mut ev = EventState::new(atom!("abort"), self.now_ms());
         ev.trusted = true;
         let ev = self.sides.add(SideData::Event(ev));

@@ -13,6 +13,7 @@ use madcawl_js::{Engine, Halt, Owned, Root};
 
 use crate::host::DomHost;
 
+pub(crate) mod frames;
 mod run;
 
 /// Nested timers past this depth wait at least `MIN_NESTED_MS`.
@@ -47,6 +48,9 @@ pub(crate) enum TimerKind {
     Abort,
     /// The timeout of an XMLHttpRequest's request: the handler is its wrapper
     XhrTimeout(u64),
+    /// The frame clock (`frames.rs`); one taken off with its window holds
+    /// an animation frame callback as its handler
+    Frame,
 }
 
 /// A queued task: a callback script queued, or one of the host's own.
@@ -80,6 +84,7 @@ pub struct EventLoop<E: Engine> {
     clock: Clock,
     /// The nesting level of the timer running, 0 outside one.
     nesting: u32,
+    pub(crate) frames: frames::AnimationFrames<E>,
 }
 
 impl<E: Engine> EventLoop<E> {
@@ -93,6 +98,7 @@ impl<E: Engine> EventLoop<E> {
             tasks: VecDeque::new(),
             clock: Clock::Real(Instant::now()),
             nesting: 0,
+            frames: frames::AnimationFrames::new(),
         }
     }
 
@@ -160,17 +166,18 @@ impl<E: Engine> EventLoop<E> {
         self.remove_timer(id)
     }
 
-    /// Take off every timer window `w` set: the window is gone. One
-    /// running now is not run again either (`run_timer`).
+    /// Take off every timer window `w` set, and its animation frame
+    /// callbacks: the window is gone. One running now is not run again
+    /// either (`run_timer`).
     pub(crate) fn remove_window_timers(&mut self, w: u64) -> Vec<Timer<E>> {
         let keys: Vec<(u64, u64)> = self.timers.iter().filter(|(_, t)| t.window == w).map(|(&k, _)| k).collect();
-        keys.into_iter()
-            .map(|k| {
-                let t = self.timers.remove(&k).expect("a listed timer");
-                self.by_id.remove(&t.id);
-                t
-            })
-            .collect()
+        let mut out = self.frames.take_window(w);
+        out.extend(keys.into_iter().map(|k| {
+            let t = self.timers.remove(&k).expect("a listed timer");
+            self.by_id.remove(&t.id);
+            t
+        }));
+        out
     }
 
     /// The next timer that is due, or that virtual time can jump to

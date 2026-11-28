@@ -15,7 +15,7 @@ use crate::host::DomHost;
 use crate::side::SideRef;
 
 /// Strings, as an array.
-pub(crate) struct Names(Vec<DomString>);
+pub(crate) struct Names(pub(crate) Vec<DomString>);
 
 impl<E: Engine> IntoJs<E> for Names {
     fn into_js(self, e: &mut E, h: &mut DomHost<E>) -> Owned<E::Value> {

@@ -88,3 +88,14 @@ pub(crate) unsafe fn named<E: Engine>(ctx: *mut Ctx, this: u64, name: u64, f: Na
     let (e, h) = unsafe { Ctx::parts::<E, DomHost<E>>(ctx) };
     E::to_bits(f(e, h, E::from_bits(this), E::from_bits(name)).into_raw())
 }
+
+pub(crate) type NamedSet<E> = fn(&mut E, &mut DomHost<E>, Value<E>, Value<E>, Value<E>) -> Owned<Value<E>>;
+
+/// # Safety
+/// As for [`named`]; `value` is a value's word.
+#[inline(always)]
+pub(crate) unsafe fn named_set<E: Engine>(ctx: *mut Ctx, this: u64, name: u64, value: u64, f: NamedSet<E>) -> u64 {
+    // SAFETY: the caller's
+    let (e, h) = unsafe { Ctx::parts::<E, DomHost<E>>(ctx) };
+    E::to_bits(f(e, h, E::from_bits(this), E::from_bits(name), E::from_bits(value)).into_raw())
+}

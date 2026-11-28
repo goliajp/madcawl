@@ -133,7 +133,7 @@ return r.join();";
     for r in &reqs {
         assert_eq!((r.initiator.as_deref(), r.credentials, r.mode), (Some("https://a.test/dir/page"), Credentials::SameOrigin, Mode::SameOrigin));
     }
-    let ok = FetchResponse { status: 200, status_text: "OK".into(), url: reqs[0].url.clone(), headers: Vec::new(), body: b"onmessage = e => postMessage(e.data)".to_vec() };
+    let ok = FetchResponse { status: 200, status_text: "OK".into(), url: reqs[0].url.clone(), headers: Vec::new(), body: b"onmessage = e => postMessage(e.data)".to_vec(), cors: false };
     h.fetch_done(reqs[0].id, Some(ok.clone()));
     h.fetch_done(reqs[1].id, Some(FetchResponse { status: 404, ..ok.clone() }));
     h.fetch_done(reqs[2].id, Some(FetchResponse { url: "https://b.test/away.js".into(), ..ok }));

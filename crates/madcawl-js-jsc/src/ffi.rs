@@ -67,6 +67,7 @@ pub type SetPropertyCallback =
     Option<unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef, JSValueRef, *mut JSValueRef) -> bool>;
 pub type GetPropertyCallback =
     Option<unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef, *mut JSValueRef) -> JSValueRef>;
+pub type DeletePropertyCallback = Option<unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef, *mut JSValueRef) -> bool>;
 pub type HasPropertyCallback = Option<unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef) -> bool>;
 pub type GetPropertyNamesCallback = Option<unsafe extern "C" fn(JSContextRef, JSObjectRef, JSPropertyNameAccumulatorRef)>;
 pub type CallAsFunctionCallback = Option<
@@ -89,7 +90,7 @@ pub struct JSClassDefinition {
     pub has_property: HasPropertyCallback,
     pub get_property: GetPropertyCallback,
     pub set_property: SetPropertyCallback,
-    pub delete_property: *const c_void,
+    pub delete_property: DeletePropertyCallback,
     pub get_property_names: GetPropertyNamesCallback,
     pub call_as_function: CallAsFunctionCallback,
     pub call_as_constructor: CallAsConstructorCallback,
@@ -110,7 +111,7 @@ impl JSClassDefinition {
         has_property: None,
         get_property: None,
         set_property: None,
-        delete_property: std::ptr::null(),
+        delete_property: None,
         get_property_names: None,
         call_as_function: None,
         call_as_constructor: None,

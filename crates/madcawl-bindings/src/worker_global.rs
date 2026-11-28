@@ -94,8 +94,8 @@ fn post_message<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: E::Value, a
     })
 }
 
-/// The worker closes: nothing more reaches it, its timers go now, and
-/// the rest of it once this task is over.
+/// The worker closes: nothing more reaches it, its timers and requests
+/// go now, and the rest of it once this task is over.
 fn close<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: E::Value, _: &[E::Value]) -> Owned<E::Value> {
     run(e, h, |e, h| {
         let Some(k) = h.workers.live.get_mut(&w).filter(|k| !k.closing) else { return Ok(()) };
@@ -104,6 +104,7 @@ fn close<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: E::Value, _: &[E::
             t.handler.release(e);
             t.args.into_iter().for_each(|a| a.release(e));
         }
+        h.drop_window_fetches(e, w);
         h.queue_worker(WorkerTask::Close(w));
         Ok(())
     })

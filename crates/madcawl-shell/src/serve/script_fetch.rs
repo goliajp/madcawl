@@ -1,19 +1,20 @@
 //! The requests a document's script makes while it loads, an
-//! XMLHttpRequest's and a worker's script, fetched on the page's
-//! connection as its script sources are: in the agent session's cookie
-//! partition, in the page's request log and in what a wait counts as in
-//! flight. Each carries its method, headers and body, the document that
+//! XMLHttpRequest's, a fetch()'s and a worker's script, fetched on the
+//! page's connection as its script sources are: in the agent session's
+//! cookie partition, in the page's request log and in what a wait counts
+//! as in flight. Each carries its method, headers and body, the document that
 //! made it, its credentials mode and its mode, which the network service
-//! applies at every hop (cookies, `Origin`, where it may go); the network
+//! applies at every hop (cookies, `Origin`, where it may go), and its
+//! redirect mode, which may fail it at the first redirect; the network
 //! service drops the headers a requester may not set. Its response goes
-//! back whole, whatever its status. A
+//! back whole, whatever its status, marked when it passed a CORS check. A
 //! document makes at most `MAX_SCRIPT_FETCHES`, each with a body of at
 //! most `MAX_BODY` bytes; past that, one fails at once.
 
 use std::collections::HashMap;
 
 use madcawl_net::Url;
-pub use madcawl_net::fetch::{Credentials, Mode};
+pub use madcawl_net::fetch::{Credentials, Mode, Redirect};
 use madcawl_net::wire::{Frame, kind, tag};
 
 use super::loader::{Loader, Pending, Stage};
@@ -43,6 +44,7 @@ pub struct ScriptFetch {
     pub initiator: Option<String>,
     pub credentials: Credentials,
     pub mode: Mode,
+    pub redirect: Redirect,
 }
 
 /// The response to a request a document's script made.
@@ -53,6 +55,9 @@ pub struct ScriptResponse {
     pub url: String,
     pub headers: Vec<(String, Vec<u8>)>,
     pub body: Vec<u8>,
+    /// It passed a CORS check: a hop went to another origin than the
+    /// initiator's
+    pub cors: bool,
 }
 
 /// The requests of a document's script in flight: network request id
@@ -67,9 +72,10 @@ impl Pending {
     /// What a request script made keeps of its response's head: the
     /// reason phrase and the headers.
     pub(super) fn keep_head(&mut self, head: &Frame) {
-        if matches!(self.what, "xhr" | "worker") {
+        if matches!(self.what, "xhr" | "worker" | "fetch") {
             self.reason = head.get_str(tag::REASON).unwrap_or("").to_owned();
             self.headers = head.headers();
+            self.cors = head.get_num(tag::CORS) == Some(1);
         }
     }
 
@@ -77,7 +83,7 @@ impl Pending {
     pub fn into_response(self) -> Option<ScriptResponse> {
         let status = self.status.filter(|_| self.failed.is_none())?;
         let url = self.final_url.unwrap_or(self.url);
-        Some(ScriptResponse { status, status_text: self.reason, url, headers: self.headers, body: self.body })
+        Some(ScriptResponse { status, status_text: self.reason, url, headers: self.headers, body: self.body, cors: self.cors })
     }
 }
 
@@ -89,7 +95,7 @@ impl Loader {
             (Stage::Scripts(s), _) | (_, Some(s)) => Some(&s.requests.by_net),
             _ => None,
         };
-        self.inflight.retain(|(id, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker")) || owner.is_some_and(|o| o.contains_key(id)));
+        self.inflight.retain(|(id, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker" | "fetch")) || owner.is_some_and(|o| o.contains_key(id)));
     }
 
     /// Drops every request the document of `s` and its script made,
@@ -127,12 +133,18 @@ impl Scripting {
                 Mode::Cors => 1,
                 Mode::SameOrigin => 2,
             };
+            let redirect = match f.redirect {
+                Redirect::Follow => 0,
+                Redirect::Manual => 1,
+                Redirect::Error => 2,
+            };
             let mut frame = Frame::new(kind::FETCH)
                 .str(tag::METHOD, &f.method)
                 .str(tag::URL, &f.url)
                 .str(tag::INITIATOR, &f.initiator.as_deref().map_or_else(|| OPAQUE.to_owned(), initiator))
                 .num(tag::CREDENTIALS, credentials)
-                .num(tag::MODE, mode);
+                .num(tag::MODE, mode)
+                .num(tag::REDIRECT, redirect);
             for (n, v) in &f.headers {
                 frame = frame.header(n, v);
             }

@@ -4,10 +4,10 @@
 //! is written in: the bindings generate a thin shell per member that
 //! takes the words and calls the Rust glue.
 
-use std::ffi::c_void;
-use std::marker::PhantomData;
+use std::{ffi::c_void, marker::PhantomData};
 
 use crate::engine::Engine;
+use crate::named::{NamedDeleter, NamedMap, NamedNames, NamedSetter};
 use crate::sig::{AttributeSig, Signature};
 use crate::value::HostRef;
 
@@ -182,7 +182,7 @@ macro_rules! bind {
     )*};
 }
 
-bind!(IndexGetter => index, Length => length, NamedGetter => named);
+bind!(IndexGetter => index, Length => length, NamedGetter => named, NamedSetter => named_set, NamedDeleter => named_delete, NamedNames => names);
 
 pub struct Attribute<E: 'static, H: 'static> {
     pub name: &'static str,
@@ -216,9 +216,10 @@ pub struct Interceptors<E: 'static, H: 'static> {
     pub index: Option<Bound<IndexGetter, E, H>>,
     pub length: Option<Bound<Length, E, H>>,
     pub named: Option<Bound<NamedGetter, E, H>>,
-    /// A value iterator (`iterable<T>`): `entries`, `keys`, `values`
-    /// and `forEach` are `Array.prototype`'s too.
+    /// A value iterator (`iterable<T>`): `entries`, `keys`, `values` and `forEach` are `Array.prototype`'s too.
     pub iterable: bool,
+    /// A named property map without indices ([`NamedMap`]).
+    pub map: Option<NamedMap<E, H>>,
 }
 
 /// What the collector and the wrapper protocol ask of a host object.

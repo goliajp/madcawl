@@ -13,7 +13,7 @@ use crate::xhr::{DONE, HEADERS_RECEIVED, Kind, LOADING, OPENED, UNSENT, XhrState
 use crate::xhr_http::{all_headers, header, is_forbidden_header, is_forbidden_method, is_token, is_value, mime, normalize, normalize_method};
 
 /// A ByteString: each code unit a byte, or a TypeError.
-fn byte_string<E: Engine>(e: &mut E, s: &DomString) -> Result<Vec<u8>, Thrown> {
+pub(crate) fn byte_string<E: Engine>(e: &mut E, s: &DomString) -> Result<Vec<u8>, Thrown> {
     s.units().map(|u| u8::try_from(u).ok()).collect::<Option<Vec<u8>>>().ok_or_else(|| throw(e, ErrorKind::Type, "a code unit above U+00FF in a byte string"))
 }
 

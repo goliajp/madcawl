@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note};
+use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
 use madcawl_dom::Dom;
 use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
@@ -116,15 +116,20 @@ impl ScriptPage for JscPage {
                     Mode::Cors => script_fetch::Mode::Cors,
                     Mode::SameOrigin => script_fetch::Mode::SameOrigin,
                 };
+                let redirect = match r.redirect {
+                    Redirect::Follow => script_fetch::Redirect::Follow,
+                    Redirect::Error => script_fetch::Redirect::Error,
+                    Redirect::Manual => script_fetch::Redirect::Manual,
+                };
                 let (id, what, method, url, headers, body, initiator) = (r.id, r.destination, r.method, r.url, r.headers, r.body, r.initiator);
-                ScriptFetch { id, what, method, url, headers, body, initiator, credentials, mode }
+                ScriptFetch { id, what, method, url, headers, body, initiator, credentials, mode, redirect }
             })
             .collect()
     }
 
     fn fetch_done(&mut self, id: u64, response: Option<ScriptResponse>) {
         let (_, h) = self.host();
-        let r = response.map(|r| FetchResponse { status: r.status, status_text: r.status_text, url: r.url, headers: r.headers, body: r.body });
+        let r = response.map(|r| FetchResponse { status: r.status, status_text: r.status_text, url: r.url, headers: r.headers, body: r.body, cors: r.cors });
         h.fetch_done(id, r);
     }
 
