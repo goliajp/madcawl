@@ -82,6 +82,7 @@ fn log_in(s: &mut UnixStream, origin: &str) -> (u64, String) {
         .str(tag::URL, &format!("{origin}/session"))
         .str(tag::METHOD, "POST")
         .num(tag::NAVIGATION, 1)
+        .num(tag::CREDENTIALS, 1)
         .header("Content-Type", b"application/x-www-form-urlencoded")
         .bytes(tag::BODY, LOGIN_BODY.as_bytes());
     status_body(&exchange(s, f))
@@ -90,7 +91,7 @@ fn log_in(s: &mut UnixStream, origin: &str) -> (u64, String) {
 /// The status of `/home`, which only a request carrying the login's
 /// `sid` cookie gets 200 for.
 fn home(s: &mut UnixStream, origin: &str) -> u64 {
-    let f = Frame::new(kind::FETCH).num(tag::ID, 2).str(tag::URL, &format!("{origin}/home")).num(tag::NAVIGATION, 1);
+    let f = Frame::new(kind::FETCH).num(tag::ID, 2).str(tag::URL, &format!("{origin}/home")).num(tag::NAVIGATION, 1).num(tag::CREDENTIALS, 1);
     status_body(&exchange(s, f)).0
 }
 

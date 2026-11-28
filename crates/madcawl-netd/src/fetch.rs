@@ -1,9 +1,14 @@
 //! One fetch for a content process: the request out of its frame, the
-//! response back as frames.
+//! response back as frames. Where a navigation went is recorded with its
+//! registration before its HEAD goes out, so the requests its document
+//! makes next find that origin known; a navigation saved as a download
+//! loaded no document, so it is not recorded.
 
 use crate::download::{Downloads, Tee};
+use crate::guard::Navigated;
 use crate::{Writer, error, is_hidden_response_header, parse_url, send};
-use madcawl_net::fetch::{Credentials, Mode, Redirect, Request, Sink, is_forbidden_method};
+use crate::modes::{credentials_of, mode_of};
+use madcawl_net::fetch::{Redirect, Request, Sink, is_forbidden_method};
 use madcawl_net::partition::PROFILE;
 use madcawl_net::sock::Cancel;
 use madcawl_net::wire::{BODY_CHUNK, Frame, kind, tag};
@@ -24,18 +29,8 @@ fn request_of(mut frame: Frame) -> Result<Request, String> {
     req.body = frame.take(tag::BODY);
     req.navigation = frame.get_num(tag::NAVIGATION).unwrap_or(0) != 0;
     req.initiator = parse_url(&frame, tag::INITIATOR);
-    req.credentials = match frame.get_num(tag::CREDENTIALS).unwrap_or(1) {
-        0 => Credentials::Omit,
-        1 => Credentials::Include,
-        2 => Credentials::SameOrigin,
-        v => return Err(format!("credentials value {v}")),
-    };
-    req.mode = match frame.get_num(tag::MODE).unwrap_or(0) {
-        0 => Mode::NoCors,
-        1 => Mode::Cors,
-        2 => Mode::SameOrigin,
-        v => return Err(format!("mode value {v}")),
-    };
+    req.credentials = credentials_of(&frame)?;
+    req.mode = mode_of(&frame, req.navigation)?;
     req.partition = frame.get_num(tag::PARTITION).unwrap_or(PROFILE);
     req.body_origins = frame.all(tag::BODY_ORIGIN).map(|o| String::from_utf8_lossy(o).into_owned()).collect();
     req.redirect = match frame.get_num(tag::REDIRECT).unwrap_or(0) {
@@ -108,6 +103,7 @@ pub(crate) fn run_fetch(
     frame: Frame,
     cancel: Arc<Cancel>,
     downloads: Option<&Downloads>,
+    navigated: Option<Navigated>,
 ) -> io::Result<()> {
     let forced = frame.get_num(tag::DOWNLOAD).unwrap_or(0) != 0;
     let mut req = match request_of(frame) {
@@ -115,9 +111,10 @@ pub(crate) fn run_fetch(
         Err(e) => return send(w, &error(id, &e)),
     };
     req.cancel = Some(cancel.clone());
+    let navigated = navigated.filter(|_| req.navigation);
     let mut out = Frames { w, id, pending: Vec::new(), cancel: &cancel };
     let mut tee = Tee::new(&mut out, w, id, &cancel, downloads);
-    (tee.navigation, tee.forced) = (req.navigation, forced);
+    (tee.navigation, tee.forced, tee.navigated) = (req.navigation, forced, navigated.as_ref());
     let r = client.fetch_into(&req, &mut tee);
     let downloaded = match tee.finish(r) {
         Ok(d) => d,
@@ -137,9 +134,10 @@ pub(crate) fn run_fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use madcawl_net::fetch::{Credentials, Mode};
 
     #[test]
-    fn credentials_and_mode_come_from_their_values() {
+    fn credentials_and_mode_come_from_their_values_and_default_to_the_strictest() {
         let fetch = |creds: u64, mode: u64| request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::CREDENTIALS, creds).num(tag::MODE, mode));
         let got = |c, m| fetch(c, m).map(|r| (r.credentials, r.mode));
         assert_eq!(got(0, 0), Ok((Credentials::Omit, Mode::NoCors)));
@@ -147,6 +145,8 @@ mod tests {
         assert_eq!(got(2, 2), Ok((Credentials::SameOrigin, Mode::SameOrigin)));
         assert!(fetch(3, 0).is_err() && fetch(0, 3).is_err());
         let plain = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/")).unwrap();
-        assert_eq!((plain.credentials, plain.mode), (Credentials::Include, Mode::NoCors));
+        assert_eq!((plain.credentials, plain.mode), (Credentials::Omit, Mode::Cors));
+        let nav = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::NAVIGATION, 1).num(tag::MODE, 1)).unwrap();
+        assert_eq!((nav.credentials, nav.mode), (Credentials::Omit, Mode::NoCors));
     }
 }

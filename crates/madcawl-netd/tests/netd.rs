@@ -69,9 +69,9 @@ fn read(s: &mut UnixStream) -> Frame {
     Frame::read_from(s).unwrap().expect("a frame")
 }
 
-/// Fetches `url`; the head frame and the joined body.
+/// Fetches `url` with credentials; the head frame and the joined body.
 fn fetch(s: &mut UnixStream, id: u64, url: &str) -> (Frame, Vec<u8>) {
-    Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).write_to(s).unwrap();
+    Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::CREDENTIALS, 1).write_to(s).unwrap();
     let head = read(s);
     assert_eq!(head.kind, kind::HEAD, "{head:?}");
     let mut body = Vec::new();

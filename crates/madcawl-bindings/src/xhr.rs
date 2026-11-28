@@ -6,7 +6,10 @@
 //! window's document's: one to another origin, the first hop or after a
 //! redirect, goes only as a simple request (a preflight is not done yet,
 //! so one that would need it fails as a network error; the network
-//! service refuses it too) and is read only past the CORS check. Cookies
+//! service refuses it too). The CORS check is the network service's,
+//! which knows every hop and whether a redirect made the request's origin
+//! null; a response that failed it never arrives, so here a response of
+//! another origin is only cut down to the headers it exposes. Cookies
 //! go to another origin only when `withCredentials` is set; otherwise
 //! the credentials mode is same-origin, so no hop to another origin
 //! carries or stores any. A blob URL of the window's origin is read from
@@ -24,7 +27,7 @@ use crate::fetches::{Credentials, FetchRequest, FetchResponse, Mode, Owner};
 use crate::frames::same_origin;
 use crate::host::DomHost;
 use crate::side::{SideData, SideRef};
-use crate::xhr_http::{cors_allows, is_safelisted_request_header, visible};
+use crate::xhr_http::{is_safelisted_request_header, visible};
 
 pub(crate) const UNSENT: u16 = 0;
 pub(crate) const OPENED: u16 = 1;
@@ -219,18 +222,17 @@ impl<E: Engine> DomHost<E> {
         }
         let x = self.xhr(r);
         let origin = self.origin_of(x.window);
-        let checked = response.and_then(|resp| {
+        let delivered = response.map(|resp| {
             let cors = Url::parse(&resp.url).map_or(true, |u| !same_origin(&u.origin(), &origin));
-            let credentials = x.credentials;
-            (!cors || cors_allows(&resp.headers, &origin.ascii_serialization(), credentials)).then(|| Response {
+            Response {
                 status: resp.status,
                 status_text: resp.status_text.into_bytes(),
                 url: resp.url,
-                headers: visible(resp.headers, cors, credentials),
+                headers: visible(resp.headers, cors, x.credentials),
                 body: resp.body.into(),
-            })
+            }
         });
-        let Some(resp) = checked else { return self.xhr_error(e, r, atom!("error")) };
+        let Some(resp) = delivered else { return self.xhr_error(e, r, atom!("error")) };
         self.xhr_clear_timer(e, r);
         self.xhr_mut(r).request = None;
         self.xhr_deliver(e, r, resp);

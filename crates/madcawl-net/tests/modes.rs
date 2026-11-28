@@ -2,8 +2,13 @@
 //! and mode: cookies only to the initiator's origin in same-origin
 //! credentials mode, `Origin` and no request needing a preflight to
 //! another origin in CORS mode, nothing to another origin in same-origin
-//! mode, and an opaque initiator's requests cross-site with `Origin: null`.
-//! Two fixture servers on 127.0.0.1 are two origins of one site.
+//! mode, cookies in no-cors mode to the initiator's site but nothing
+//! needing a preflight to another origin, and an opaque initiator's
+//! requests cross-site with `Origin: null`; a CORS response comes back
+//! only when it passes the CORS check. Two fixture servers on 127.0.0.1
+//! are two origins of one site; the cookies a request to another site
+//! would carry are only `SameSite=None` ones, which need HTTPS, so the
+//! site line itself is checked in `policy`'s unit tests.
 
 // the fixture's test CA is not needed here: plain HTTP only
 #[allow(unused_imports)]
@@ -21,14 +26,25 @@ fn client() -> Client {
 
 /// A site whose `/go?<url>` redirects to `<url>`, whose `/login` sets
 /// cookies, and whose other paths echo the cookies and `Origin` they got.
+/// Its responses allow the `Origin` they were sent with, credentials
+/// included, but `/allow?<value>` allows only `<value>` (without
+/// credentials, as many fields as values separated by `|`) and
+/// `/private` nothing.
 fn site() -> Fixture {
     serve(Arc::new(|r: &Req| {
-        let echo = format!("cookie={};origin={}", r.header("cookie").unwrap_or_default(), r.header("origin").unwrap_or_default());
+        let origin = r.header("origin").unwrap_or_default();
+        let echo = format!("cookie={};origin={origin}", r.header("cookie").unwrap_or_default());
+        let mut allow = vec![("Access-Control-Allow-Origin", origin.as_str()), ("Access-Control-Allow-Credentials", "true")];
         Some(match r.target.split_once('?') {
-            Some(("/go", to)) => reply(302, &[("Location", to)], b""),
+            Some(("/go", to)) => reply(302, &[&allow[..], &[("Location", to)]].concat(), b""),
+            Some(("/allow", values)) => reply(200, &values.split('|').map(|v| ("Access-Control-Allow-Origin", v)).collect::<Vec<_>>(), echo.as_bytes()),
+            _ if r.target == "/private" => reply(200, &[], echo.as_bytes()),
             _ if r.target == "/login" => reply(200, &[("Set-Cookie", "s=1; SameSite=Strict"), ("Set-Cookie", "l=1; SameSite=Lax")], b""),
-            _ if r.target == "/set" => reply(200, &[("Set-Cookie", "late=1")], echo.as_bytes()),
-            _ => reply(200, &[], echo.as_bytes()),
+            _ if r.target == "/set" => {
+                allow.push(("Set-Cookie", "late=1"));
+                reply(200, &allow, echo.as_bytes())
+            }
+            _ => reply(200, &allow, echo.as_bytes()),
         })
     }))
 }
@@ -63,6 +79,9 @@ fn same_origin_credentials_stop_at_another_origin() {
     assert_eq!(body(&c, &req(&a.url("/echo"), &page, Credentials::Include, Mode::NoCors)).unwrap(), "cookie=s=1; l=1;origin=", "nor stored from it");
     let include = req(&b.url("/echo"), &page, Credentials::Include, Mode::Cors);
     assert_eq!(body(&c, &include).unwrap(), format!("cookie=s=1; l=1;origin={origin}"), "cookies are per host, so include sends them");
+    let back = format!("{}?{}", b.url("/go"), a.url("/echo"));
+    assert_eq!(body(&c, &req(&back, &page, Credentials::SameOrigin, Mode::Cors)).unwrap(), "cookie=;origin=null", "nor back home after leaving");
+    assert_eq!(body(&c, &req(&back, &page, Credentials::SameOrigin, Mode::NoCors)).unwrap(), "cookie=;origin=");
 }
 
 #[test]
@@ -113,4 +132,60 @@ fn an_opaque_initiator_is_cross_site_with_a_null_origin() {
     assert_eq!(body(c, &post).unwrap(), "cookie=;origin=null", "no SameSite cookie, and Origin: null");
     post.initiator = Some(Url::parse(&a.url("/page")).unwrap());
     assert_eq!(body(c, &post).unwrap(), format!("cookie=s=1; l=1;origin=http://{}", a.addr));
+}
+
+#[test]
+fn a_cors_response_comes_back_only_when_its_origin_allows_it() {
+    let c = client();
+    let (a, b) = two_sites(&c);
+    let page = a.url("/page");
+    let origin = format!("http://{}", a.addr);
+    let refused = |url: String, credentials| matches!(c.fetch(&req(&url, &page, credentials, Mode::Cors)), Err(NetError::Refused(_)));
+    assert!(refused(b.url("/private"), Credentials::Omit), "no Access-Control-Allow-Origin");
+    assert!(b.requests().iter().any(|r| r.target == "/private"), "the request went; its response is what is withheld");
+    assert!(body(&c, &req(&a.url("/private"), &page, Credentials::Include, Mode::Cors)).is_ok(), "its own origin needs no check");
+    assert!(!refused(b.url("/allow?*"), Credentials::Omit) && !refused(b.url("/allow?*"), Credentials::SameOrigin));
+    assert!(refused(b.url("/allow?*"), Credentials::Include), "a wildcard does not allow credentials");
+    assert!(!refused(b.url(&format!("/allow?{origin}")), Credentials::Omit));
+    assert!(refused(b.url(&format!("/allow?{origin}")), Credentials::Include), "credentials need Access-Control-Allow-Credentials");
+    assert!(refused(b.url(&format!("/allow?{origin}/")), Credentials::Omit), "the origin is compared as bytes");
+    assert!(refused(b.url(&format!("/allow?{origin}|{origin}")), Credentials::Omit), "two fields are one combined value");
+    assert!(refused(b.url("/allow?null"), Credentials::Omit), "an untainted request is not of origin null");
+    // the redirect leaving a for b is checked too
+    let via = |to: String| format!("{}?{}", b.url("/go"), to);
+    assert!(refused(format!("{}?{}", a.url("/go"), b.url("/private")), Credentials::Omit));
+    assert!(!refused(via(a.url("/echo")), Credentials::Include), "back home, still checked, and allowed");
+    assert!(refused(via(a.url("/private")), Credentials::Omit), "once checked, a response of its own origin is checked too");
+}
+
+#[test]
+fn a_tainted_request_is_checked_as_origin_null() {
+    let c = client();
+    let (a, b) = two_sites(&c);
+    let third = site();
+    let page = a.url("/page");
+    let origin = format!("http://{}", a.addr);
+    let tainted = |path: String| req(&format!("{}?{}", b.url("/go"), third.url(&path)), &page, Credentials::Omit, Mode::Cors);
+    assert_eq!(body(&c, &tainted("/allow?null".into())).unwrap(), "cookie=;origin=null");
+    assert!(matches!(c.fetch(&tainted(format!("/allow?{origin}"))), Err(NetError::Refused(_))), "the initiator's origin no longer matches");
+}
+
+#[test]
+fn a_no_cors_request_carries_cookies_within_its_site_and_nothing_needing_a_preflight_to_another_origin() {
+    let c = client();
+    let (a, b) = two_sites(&c);
+    let page = a.url("/page");
+    let sub = req(&b.url("/echo"), &page, Credentials::Include, Mode::NoCors);
+    assert_eq!(body(&c, &sub).unwrap(), "cookie=s=1; l=1;origin=", "another origin of its own site");
+    let home = req(&format!("{}?{}", b.url("/go"), a.url("/echo")), &page, Credentials::Include, Mode::NoCors);
+    assert_eq!(body(&c, &home).unwrap(), "cookie=s=1; l=1;origin=", "and on the hop back to its own origin");
+    let mut put = req(&b.url("/put"), &page, Credentials::Omit, Mode::NoCors);
+    put.method = "PUT".into();
+    let mut custom = req(&b.url("/custom"), &page, Credentials::Omit, Mode::NoCors);
+    custom.headers.push(("X-Custom".into(), b"1".to_vec()));
+    assert!(matches!(c.fetch(&put), Err(NetError::Refused(_))) && matches!(c.fetch(&custom), Err(NetError::Refused(_))));
+    assert!(b.requests().iter().all(|r| !matches!(r.target.as_str(), "/put" | "/custom")), "nor what would need a preflight");
+    let mut nav = req(&b.url("/echo"), &page, Credentials::Include, Mode::NoCors);
+    nav.navigation = true;
+    assert_eq!(body(&c, &nav).unwrap(), "cookie=s=1; l=1;origin=", "a navigation of the same site carries them");
 }

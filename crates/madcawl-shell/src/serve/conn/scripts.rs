@@ -2,11 +2,13 @@
 //! running scripts wait on (`live.rs`): their network connections while
 //! their requests are in flight, and their next timers. When one of
 //! those comes first, the pages' scripts get a turn, under the
-//! watchdog, and the thread waits again.
+//! watchdog, and the thread waits again. A content process reads its
+//! requests through its link to the host, whose questions' waits may
+//! have read them first.
 
 use std::os::fd::AsRawFd as _;
 use std::os::unix::net::UnixStream;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::super::activation::readable_any;
 use super::super::wire::{Got, read_frame};
@@ -31,8 +33,9 @@ impl Conn<'_> {
                 };
                 fds.extend(fd);
             }
-            if fds.len() == 1 && due.is_none() {
-                return read_frame(s, max, expiry);
+            let held = self.shared.link.as_ref().is_some_and(|l| l.has_request());
+            if held || fds.len() == 1 && due.is_none() {
+                return self.read_request(s, max, expiry);
             }
             let wait = match (expiry, due) {
                 (Some(a), Some(b)) => Some(a.min(b)),
@@ -42,12 +45,19 @@ impl Conn<'_> {
                 return Got::Closed;
             }
             if ready[0] {
-                return read_frame(s, max, expiry);
+                return self.read_request(s, max, expiry);
             }
             self.run_scripts();
             if expires.is_some_and(|t| Instant::now() >= t) {
                 return Got::Idle;
             }
+        }
+    }
+
+    fn read_request(&self, s: &mut UnixStream, max: usize, wait: Option<Duration>) -> Got {
+        match &self.shared.link {
+            Some(link) => link.next_request(max, wait),
+            None => read_frame(s, max, wait),
         }
     }
 

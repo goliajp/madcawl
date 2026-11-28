@@ -34,6 +34,7 @@ mod download;
 mod fetch;
 mod guard;
 mod hello;
+mod modes;
 pub mod profile;
 
 pub use admit::ServerLimits;
@@ -223,9 +224,10 @@ fn serve_client(stream: UnixStream, slot: Slot, service: &Service, shared: &Shar
                     }
                 };
                 let (client, w, c, d) = (client.clone(), writer.clone(), cancel.0.clone(), service.downloads.clone());
+                let navigated = service.guard.as_ref().and_then(|g| binding.navigations(g));
                 let spawned = std::thread::Builder::new().name("netd-fetch".into()).spawn(move || {
                     let _held = held;
-                    let _ = run_fetch(&client, &w, id, frame, c, d.as_deref());
+                    let _ = run_fetch(&client, &w, id, frame, c, d.as_deref(), navigated);
                 });
                 if let Err(e) = spawned {
                     send(&writer, &error(id, &format!("cannot start the request: {e}")))?;

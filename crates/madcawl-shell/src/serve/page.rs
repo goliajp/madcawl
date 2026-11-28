@@ -15,6 +15,7 @@ use madcawl_net::Url;
 use madcawl_net::submit::{Navigation, fetch_frame};
 
 use super::doc::{Doc, HeldSheets};
+pub(crate) use super::act::Request;
 use super::loader::{Loaded, Loader, Pending};
 use super::net::{Net, NetConn};
 use super::reqlog::{Entry, RequestLog};
@@ -37,22 +38,6 @@ pub(crate) struct Env<'a> {
     pub run: &'a str,
     /// How long a page's script may run at a stretch; `None`, no limit
     pub script_limit: Option<Duration>,
-}
-
-/// A navigation to start.
-pub(crate) struct Request {
-    pub method: &'static str,
-    pub url: Url,
-    pub content_type: Option<String>,
-    pub body: Option<Vec<u8>>,
-    /// The URL as logs show it, with secrets masked
-    pub shown: String,
-    /// The history entry it goes to, for back and forward
-    pub entry: Option<usize>,
-    /// Query fields masked in the URL the load ends at
-    pub mask: Vec<String>,
-    /// When not empty, the only origins a redirect may carry the body to
-    pub body_origins: Vec<String>,
 }
 
 /// A history entry. One a GET form with a password led to keeps only
@@ -80,7 +65,9 @@ pub struct Page {
     pub(crate) history: Vec<Visit>,
     pub(crate) at: usize,
     /// The history entry the load in flight goes to
-    going_to: Option<usize>,
+    pub(crate) going_to: Option<usize>,
+    /// Navigations script led the page through since the agent's last
+    pub(crate) script_navs: u32,
     pub(crate) focus: Option<NodeId>,
 }
 
@@ -108,6 +95,7 @@ impl Page {
             history: Vec::new(),
             at: 0,
             going_to: None,
+            script_navs: 0,
             focus: None,
         }
     }
@@ -150,6 +138,7 @@ impl Page {
     /// in flight for a wait to finish.
     pub(crate) fn goto(&mut self, r: Request, env: &Env) -> Result<(), String> {
         self.going_to = r.entry;
+        self.script_navs = 0;
         if r.url.scheme() == "file" {
             let (path, url) = target::resolve(r.url.as_str(), env.allow).map_err(|e| e.message())?;
             self.retire_scripts();
@@ -182,7 +171,10 @@ impl Page {
     /// Drives the loads in flight until they finish or `deadline`; what
     /// a finished navigation came to, for the reply.
     pub(crate) fn settle(&mut self, deadline: Instant, env: &Env) -> Option<String> {
-        let conn = self.conn.as_mut()?;
+        let Some(conn) = self.conn.as_mut() else {
+            self.follow_script_navigation(env);
+            return None;
+        };
         super::watch::stage("network");
         let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom);
         self.after_scripts();
@@ -195,7 +187,7 @@ impl Page {
                 return Some(format!("the load failed: the network service: {e}"));
             }
         };
-        match loaded {
+        let out = match loaded {
             Loaded::Pending => None,
             Loaded::Failed(why) => Some(format!("the load failed: {why}")),
             Loaded::Downloaded { file, bytes } => Some(super::download::place(&file, bytes, env)),
@@ -210,7 +202,9 @@ impl Page {
                 self.commit(doc, p.url, p.masked);
                 Some(format!("navigated to {} (status {status})", self.url))
             }
-        }
+        };
+        self.follow_script_navigation(env);
+        out
     }
 
     /// Makes `doc` the page's document: references to the old one go

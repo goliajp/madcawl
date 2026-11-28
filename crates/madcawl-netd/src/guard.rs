@@ -18,20 +18,24 @@
 //! rather than by the host so that its randomness is not the host's to
 //! get wrong.
 //!
-//! The check is by schemeful site (scheme and registrable domain): a
-//! request's claimed initiator and a cookie call's URL must be same-site
-//! with the document. A missing initiator, which would mean the user, is
-//! replaced by the document. A content process never navigates: a FETCH
-//! from it that claims to be a navigation is refused, and its credentials
-//! field may only lower credentials (the lowest of its values holds).
-//! Navigations are fetched by the host itself, on a connection whose
-//! token it registered with `NAVIGATION` set instead of a URL; frames on
-//! such a connection go through as sent, held only to the registration's
-//! cookie partition. A host may hand such a token to a process of its own
-//! that loads whole pages, navigations included, in one partition; that
-//! process's frames are then not checked against any document. Same-site
-//! frames of another origin share the document's registration until
-//! frames are registered on their own.
+//! A request's claimed initiator must be of the document's origin, and a
+//! cookie call's URL same-site with it (scheme and registrable domain). A
+//! missing initiator, which would mean the user, is replaced by the
+//! document. A content process never navigates: a FETCH from it that
+//! claims to be a navigation is refused, and its credentials and mode are
+//! the strictest it asked for (`fetch`). Navigations are fetched by the
+//! host itself, on a connection whose token it registered with
+//! `NAVIGATION` set instead of a URL, held to the registration's cookie
+//! partition. A host may hand such a token to a process of its own that
+//! loads whole pages, navigations included, in one partition; the network
+//! process then remembers where each navigation on it went that was not
+//! saved as a download, and any other request on it must name one of
+//! those origins as its initiator. Navigation frames on such a
+//! registration still pass unchecked: to any URL, with credentials, their
+//! responses read whole, and where they went is then an origin the
+//! process may name. So a compromised page loader can still read any
+//! site in its partition with the session's cookies, and speak for it
+//! after; that stays so until navigations are fetched by the host.
 //!
 //! Each registration is in a cookie partition the host names, the
 //! profile's own jar when it names none (`partition`). Dropping a
@@ -52,6 +56,8 @@ mod control;
 mod fetch;
 mod partition;
 
+pub(crate) use fetch::Navigated;
+
 use crate::error;
 use madcawl_net::cookie::site_of;
 use madcawl_net::partition::PartitionId;
@@ -70,6 +76,8 @@ const LOG_INTERVAL: Duration = Duration::from_secs(1);
 struct Doc {
     /// `None` for the host's own connection
     url: Option<Url>,
+    /// on the host's own, the origins navigations went to
+    origins: Vec<String>,
     partition: PartitionId,
     refused: u64,
     /// when a refusal for it was last logged, as `Guard::now` gives it
@@ -150,19 +158,6 @@ fn same_site(a: &Url, b: &Url) -> bool {
     match (a.host_str(), b.host_str()) {
         (Some(x), Some(y)) => a.scheme() == b.scheme() && site_of(x) == site_of(y),
         _ => false,
-    }
-}
-
-/// A FETCH or cookie frame checked against the registered document; the
-/// host's own connection, which has none, sends what it means.
-fn for_document(doc: Option<&Url>, frame: Frame) -> Result<Frame, &'static str> {
-    let Some(url) = doc else { return Ok(frame) };
-    if frame.kind == kind::FETCH {
-        return fetch::screen(url, frame);
-    }
-    match frame.get_str(tag::URL).and_then(|s| Url::parse(s).ok()) {
-        Some(u) if same_site(&u, url) => Ok(frame),
-        _ => Err("cookies of another site than the document"),
     }
 }
 
@@ -249,7 +244,7 @@ impl Guard {
             kind::HELLO => return Screened::Close(self.refuse(binding, Some(doc), id, "a second HELLO")),
             kind::REGISTER | kind::UNREGISTER | kind::STATS | kind::PARTITION_DROP => "a control frame from a content process",
             kind::FETCH | kind::COOKIE_GET | kind::COOKIE_SET => {
-                match partition::screen(doc.partition, frame).and_then(|f| for_document(doc.url.as_ref(), f)) {
+                match partition::screen(doc.partition, frame).and_then(|f| fetch::screen(doc, f)) {
                     Ok(f) => return Screened::Pass(f),
                     Err(why) => why,
                 }

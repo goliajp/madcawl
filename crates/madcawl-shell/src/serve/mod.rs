@@ -36,6 +36,7 @@ mod page;
 mod proxy;
 mod reqlog;
 pub mod script_fetch;
+mod script_nav;
 pub mod scripts;
 mod shot;
 mod socket;

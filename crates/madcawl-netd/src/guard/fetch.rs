@@ -1,18 +1,28 @@
-//! What a content process's FETCH may ask for. Besides its initiator and
-//! credentials, a download: like a link with a `download` attribute, it
-//! may ask for a response of its document's origin to be saved; another
-//! origin's would be a navigation, which only the host fetches. A
-//! response saved because it is an attachment or of a type not shown as a
-//! page is always a navigation's, so the host's too. A download it asks
-//! for is fetched with redirects refused, since a redirect could take the
-//! saved response, and the cookies sent for it, to another origin.
+//! What a content process's FETCH may ask for. Its initiator must be of
+//! an origin the registration speaks for: a document's own, or, on a
+//! registration the host made for a process that loads whole pages, one
+//! the network process itself fetched a navigation to on it; an opaque
+//! one is always allowed, being the least a request can claim. Its
+//! credentials and mode are written back as one value each, the
+//! strictest it asked for (`modes`). Besides those, a download: like a
+//! link with a `download` attribute, it may ask for a response of its
+//! document's origin to be saved; another origin's would be a navigation,
+//! which only the host fetches. A response saved because it is an
+//! attachment or of a type not shown as a page is always a navigation's,
+//! so the host's too. A download it asks for is fetched with redirects
+//! refused, since a redirect could take the saved response, and the
+//! cookies sent for it, to another origin.
 
-use super::{flag_of, same_site};
+use super::{Binding, Doc, Guard, Token, flag_of, same_site};
+use crate::modes::{credentials_of, credentials_value, mode_of, mode_value};
 use madcawl_net::Url;
-use madcawl_net::wire::{Frame, tag};
+use madcawl_net::wire::{Frame, kind, tag};
+use std::sync::Arc;
 
 /// the FETCH `REDIRECT` value that fails the fetch on a redirect
 const REDIRECT_ERROR: u64 = 2;
+/// origins remembered per registration, the most recently navigated kept
+const MAX_ORIGINS: usize = 16;
 
 fn same_origin(a: &Url, b: &Url) -> bool {
     a.scheme() == b.scheme() && a.host_str().is_some() && a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()
@@ -34,39 +44,99 @@ fn screen_download(doc: &Url, mut frame: Frame) -> Result<Frame, &'static str> {
     Ok(frame.num(tag::DOWNLOAD, asked))
 }
 
-/// The lowest of a FETCH's credentials values, ranked omit (0), then
-/// same-origin (2), then include (1); include when it carried none.
-fn credentials_of(frame: &Frame) -> Result<u64, &'static str> {
-    let rank = |v: &[u8]| match v {
-        [0] => Ok(0),
-        [2] => Ok(1),
-        [1] => Ok(2),
-        _ => Err("a credentials value other than 0, 1 and 2"),
-    };
-    let low = frame.all(tag::CREDENTIALS).try_fold(2, |low: u8, v| rank(v).map(|r| low.min(r)))?;
-    Ok([0, 2, 1][usize::from(low)])
-}
-
-/// A FETCH with its initiator checked and, when it claimed none, set to
-/// the document, never a navigation, with one credentials value and a
-/// download only of the document's origin; the reason when it is refused.
-pub(super) fn screen(doc: &Url, mut frame: Frame) -> Result<Frame, &'static str> {
-    if frame.all(tag::NAVIGATION).any(|v| v != [0]) {
-        return Err("a navigation from a content process");
-    }
-    frame = screen_download(doc, frame)?;
-    let credentials = credentials_of(&frame)?;
+/// The one initiator the frame stands for: each it claims must be
+/// `allowed` or of an opaque origin, the first of them holds, and
+/// `default` when it claims none.
+fn initiator_of(frame: &Frame, allowed: impl Fn(&Url) -> bool, default: Option<&Url>) -> Result<Url, &'static str> {
     let mut claimed = None;
     for raw in frame.all(tag::INITIATOR) {
         let url = std::str::from_utf8(raw).ok().and_then(|s| Url::parse(s).ok()).ok_or("an initiator that is not a url")?;
-        if !same_site(&url, doc) {
-            return Err("an initiator of another site than the document");
+        if url.origin().is_tuple() && !allowed(&url) {
+            return Err("an initiator of another origin than the registration speaks for");
         }
         claimed.get_or_insert(url);
     }
-    let initiator = claimed.unwrap_or_else(|| doc.clone());
-    frame.fields.retain(|(t, _)| !matches!(*t, tag::INITIATOR | tag::NAVIGATION | tag::CREDENTIALS));
-    Ok(frame.str(tag::INITIATOR, initiator.as_str()).num(tag::NAVIGATION, 0).num(tag::CREDENTIALS, credentials))
+    claimed.or_else(|| default.cloned()).ok_or("a request without an initiator")
+}
+
+/// The frame with its initiator, navigation flag, credentials and mode
+/// replaced by one value each.
+fn rewrite(mut frame: Frame, initiator: &Url, navigation: bool) -> Result<Frame, &'static str> {
+    let (credentials, mode) = (credentials_of(&frame)?, mode_of(&frame, navigation)?);
+    frame.fields.retain(|(t, _)| !matches!(*t, tag::INITIATOR | tag::NAVIGATION | tag::CREDENTIALS | tag::MODE));
+    Ok(frame
+        .str(tag::INITIATOR, initiator.as_str())
+        .num(tag::NAVIGATION, u64::from(navigation))
+        .num(tag::CREDENTIALS, credentials_value(credentials))
+        .num(tag::MODE, mode_value(mode)))
+}
+
+/// A FETCH on a document's registration: never a navigation, its
+/// initiator of the document's origin (the document when it claims none),
+/// and a download only of the document's origin.
+fn for_document(doc: &Url, frame: Frame) -> Result<Frame, &'static str> {
+    if frame.all(tag::NAVIGATION).any(|v| v != [0]) {
+        return Err("a navigation from a content process");
+    }
+    let frame = screen_download(doc, frame)?;
+    let initiator = initiator_of(&frame, |u| same_origin(u, doc), Some(doc))?;
+    rewrite(frame, &initiator, false)
+}
+
+/// A FETCH on a registration the host made for a page loader: a
+/// navigation goes as sent, unchecked, to any origin and with
+/// credentials; any other request names an initiator of an origin a
+/// navigation on the registration went to.
+fn for_pages(origins: &[String], mut frame: Frame) -> Result<Frame, &'static str> {
+    if frame.all(tag::NAVIGATION).any(|v| v != [0]) {
+        frame.fields.retain(|(t, _)| *t != tag::NAVIGATION);
+        return Ok(frame.num(tag::NAVIGATION, 1));
+    }
+    let initiator = initiator_of(&frame, |u| origins.contains(&u.origin().ascii_serialization()), None)?;
+    rewrite(frame, &initiator, false)
+}
+
+/// A FETCH or cookie frame checked against what the registration speaks
+/// for; the reason when it is refused.
+pub(super) fn screen(doc: &Doc, frame: Frame) -> Result<Frame, &'static str> {
+    match (&doc.url, frame.kind) {
+        (Some(url), kind::FETCH) => for_document(url, frame),
+        (None, kind::FETCH) => for_pages(&doc.origins, frame),
+        (None, _) => Ok(frame),
+        (Some(url), _) => match frame.get_str(tag::URL).and_then(|s| Url::parse(s).ok()) {
+            Some(u) if same_site(&u, url) => Ok(frame),
+            _ => Err("cookies of another site than the document"),
+        },
+    }
+}
+
+/// Where the response of a navigation on a registration went, so that the
+/// registration may name that origin as an initiator.
+pub(crate) struct Navigated(Arc<Guard>, Token);
+
+impl Navigated {
+    pub(crate) fn record(&self, url: &Url) {
+        let origin = url.origin();
+        if !origin.is_tuple() {
+            return;
+        }
+        let origin = origin.ascii_serialization();
+        let mut docs = self.0.lock();
+        let Some(doc) = docs.get_mut(&self.1) else { return };
+        doc.origins.retain(|o| *o != origin);
+        if doc.origins.len() == MAX_ORIGINS {
+            doc.origins.remove(0);
+        }
+        doc.origins.push(origin);
+    }
+}
+
+impl Binding {
+    /// What records the navigations of a connection bound to a
+    /// registration of `guard`.
+    pub(crate) fn navigations(&self, guard: &Arc<Guard>) -> Option<Navigated> {
+        self.token.map(|t| Navigated(guard.clone(), t))
+    }
 }
 
 #[cfg(test)]
@@ -79,10 +149,23 @@ mod tests {
     }
 
     #[test]
-    fn the_lowest_credentials_value_holds() {
-        let creds = |values: &[u64]| credentials_of(&values.iter().fold(Frame::new(kind::FETCH), |f, &v| f.num(tag::CREDENTIALS, v)));
-        assert_eq!([creds(&[]), creds(&[1]), creds(&[1, 2]), creds(&[2, 1]), creds(&[2, 0]), creds(&[1, 0])], [Ok(1), Ok(1), Ok(2), Ok(2), Ok(0), Ok(0)]);
-        assert!(creds(&[3]).is_err() && creds(&[1, 3]).is_err());
+    fn an_initiator_is_of_the_registrations_origins_or_opaque() {
+        let doc = Url::parse("https://www.example.com/page").unwrap();
+        let claim = |i: &str| for_document(&doc, Frame::new(kind::FETCH).str(tag::URL, "https://x.test/").str(tag::INITIATOR, i));
+        assert!(claim("https://www.example.com/other?q").is_ok() && claim("about:blank").is_ok());
+        for other in ["https://cdn.example.com/", "http://www.example.com/", "https://www.example.com:8443/", "bad"] {
+            assert!(claim(other).is_err(), "{other}");
+        }
+        let pages = |origins: &[String], i: Option<&str>| {
+            let f = Frame::new(kind::FETCH).str(tag::URL, "https://x.test/");
+            for_pages(origins, i.map_or(f.clone(), |i| f.str(tag::INITIATOR, i)))
+        };
+        let known = ["https://www.example.com".to_owned()];
+        assert!(pages(&known, Some("https://www.example.com/a")).is_ok() && pages(&[], Some("about:blank")).is_ok());
+        assert!(pages(&[], Some("https://www.example.com/a")).is_err(), "no navigation went there");
+        assert!(pages(&known, None).is_err(), "a request without an initiator would be the user's");
+        let f = pages(&known, Some("https://www.example.com/a")).unwrap();
+        assert_eq!((f.get_num(tag::CREDENTIALS), f.get_num(tag::MODE), f.get_num(tag::NAVIGATION)), (Some(0), Some(1), Some(0)));
     }
 
     #[test]

@@ -7,8 +7,8 @@
 //! responses arrives or its own work is due, but no sooner than `QUIET`
 //! after the last: the session's thread sleeps on the agent's socket,
 //! the page's network connection and that deadline, and nothing runs
-//! otherwise. The
-//! script ends with its document: on a new navigation or the page
+//! otherwise. A document a script's navigation is loading is woken the
+//! same way. The script ends with its document: on a new navigation or the page
 //! closing its host is closed on the DOM, which stays the page's.
 
 use std::os::fd::RawFd;
@@ -20,6 +20,7 @@ use madcawl_net::wire::Frame;
 use super::loader::{Loader, Stage};
 use super::net::NetConn;
 use super::page::{Env, Page};
+use super::scripts::Scripting;
 
 /// How long a turn between requests reads what has arrived.
 const PEEK: Duration = Duration::from_millis(1);
@@ -47,6 +48,7 @@ impl Loader {
         let r = s.advance(conn, &base, &mut self.inflight, until);
         s.page.swap_dom(dom);
         self.script_notes.extend(s.page.take_notes());
+        s.navigation = s.page.take_navigation().or(s.navigation.take());
         r?;
         let ran = s.ran > 0;
         self.live_ran |= ran;
@@ -73,6 +75,13 @@ impl Loader {
     pub(crate) fn live_due(&self, deadline: Instant) -> bool {
         self.live.as_ref().and_then(|s| s.due()).is_some_and(|d| Instant::now() + d < deadline)
     }
+}
+
+/// When `s`'s own work is due between requests: not before its quiet
+/// time ends.
+fn quiet_due(s: &Scripting) -> Option<Duration> {
+    let quiet = s.quiet_until.map_or(Duration::ZERO, |t| t.saturating_duration_since(Instant::now()));
+    s.due().map(|d| d.max(quiet))
 }
 
 impl NetConn {
@@ -106,18 +115,35 @@ impl Page {
     /// When the running script next has work, and the network connection
     /// whose responses it waits on; `None` without one.
     pub(crate) fn script_wake(&self) -> Option<(Option<Duration>, Option<RawFd>)> {
+        if self.script_navs > 0 && !matches!(self.loader.stage, Stage::Idle) {
+            return Some(self.script_load_wake());
+        }
         let s = self.loader.live.as_ref().filter(|_| matches!(self.loader.stage, Stage::Idle))?;
         let waiting = !self.loader.is_idle();
         let conn = self.conn.as_ref().filter(|_| waiting);
-        let quiet = s.quiet_until.map_or(Duration::ZERO, |t| t.saturating_duration_since(Instant::now()));
-        let due = if conn.is_some_and(NetConn::has_frame) { Some(Duration::ZERO) } else { s.due().map(|d| d.max(quiet)) };
+        let due = if conn.is_some_and(NetConn::has_frame) { Some(Duration::ZERO) } else { quiet_due(s) };
         Some((due, conn.map(NetConn::fd)))
     }
 
-    /// A turn of the running script: what is due and what has arrived,
-    /// without waiting for more.
+    /// The wake of a load script started, which goes on between
+    /// requests as the document it left would have: when its responses
+    /// arrive, and, once its scripts run, when their timers are due, no
+    /// sooner than `QUIET` after the last turn.
+    fn script_load_wake(&self) -> (Option<Duration>, Option<RawFd>) {
+        let conn = self.conn.as_ref();
+        let due = match &self.loader.stage {
+            _ if conn.is_some_and(NetConn::has_frame) => Some(Duration::ZERO),
+            Stage::Scripts(s) => quiet_due(s),
+            _ => None,
+        };
+        (due, conn.map(NetConn::fd))
+    }
+
+    /// A turn of the running script, or of the load a script started:
+    /// what is due and what has arrived, without waiting for more.
     pub(crate) fn peek_scripts(&mut self, env: &Env) {
-        if self.loader.live.is_some() {
+        let script_load = self.script_navs > 0 && !matches!(self.loader.stage, Stage::Idle);
+        if self.loader.live.is_some() || script_load {
             let _ = self.settle(Instant::now() + PEEK, env);
         }
     }
@@ -128,8 +154,12 @@ impl Page {
         self.loader.background = true;
         self.peek_scripts(env);
         self.loader.background = false;
+        let quiet = Some(Instant::now() + QUIET);
+        if let Stage::Scripts(s) = &mut self.loader.stage {
+            s.quiet_until = quiet;
+        }
         if let Some(s) = self.loader.live.as_mut() {
-            s.quiet_until = Some(Instant::now() + QUIET);
+            s.quiet_until = quiet;
         }
     }
 

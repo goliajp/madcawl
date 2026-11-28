@@ -6,19 +6,23 @@
 
 use std::time::{Duration, Instant};
 
-use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, Mode};
+use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note};
 use madcawl_dom::Dom;
 use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
 use madcawl_shell::serve::cookies::Cookies;
 use madcawl_shell::serve::script_fetch::{self, ScriptFetch, ScriptResponse};
-use madcawl_shell::serve::scripts::ScriptPage;
+use madcawl_shell::serve::scripts::{ScriptNavigation, ScriptPage};
 use madcawl_str::DomString;
 
 pub struct JscPage {
     e: Jsc,
     /// `None` once closed.
     h: Option<DomHost<Jsc>>,
+    /// Note lines not taken yet.
+    notes: Vec<String>,
+    /// The last navigation script asked for, not taken yet.
+    navigation: Option<ScriptNavigation>,
 }
 
 /// The page's cookie jar as `document.cookie` reaches it.
@@ -54,10 +58,24 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     h.install_window(&mut e);
     h.parse_document(&mut e, html);
     h.cookies_idle();
-    Box::new(JscPage { e, h: Some(h) })
+    Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None })
 }
 
 impl JscPage {
+    /// The host's notes since the last call, navigations apart from the
+    /// lines, the last navigation winning.
+    fn sort_notes(&mut self) {
+        let notes = self.host().1.take_notes();
+        for n in notes {
+            match n {
+                Note::Navigation(n) => self.navigation = Some(navigation(n)),
+                n => self.notes.push(n.to_string()),
+            }
+        }
+        let over = self.notes.len().saturating_sub(MAX_NOTES);
+        self.notes.drain(..over);
+    }
+
     fn host(&mut self) -> (&mut Jsc, &mut DomHost<Jsc>) {
         (&mut self.e, self.h.as_mut().expect("a host until the page closes"))
     }
@@ -129,8 +147,13 @@ impl ScriptPage for JscPage {
     }
 
     fn take_notes(&mut self) -> Vec<String> {
-        let (_, h) = self.host();
-        h.take_notes().iter().map(ToString::to_string).collect()
+        self.sort_notes();
+        std::mem::take(&mut self.notes)
+    }
+
+    fn take_navigation(&mut self) -> Option<ScriptNavigation> {
+        self.sort_notes();
+        self.navigation.take()
     }
 
     fn swap_dom(&mut self, dom: &mut Dom) {
@@ -150,6 +173,15 @@ impl Drop for JscPage {
         if let Some(h) = self.h.take() {
             h.close(&mut self.e);
         }
+    }
+}
+
+fn navigation(n: Navigation) -> ScriptNavigation {
+    match n {
+        Navigation::Assign(url) => ScriptNavigation::Go { url, replace: false },
+        Navigation::Replace(url) => ScriptNavigation::Go { url, replace: true },
+        Navigation::Reload => ScriptNavigation::Reload,
+        Navigation::Traverse(d) => ScriptNavigation::Traverse(d),
     }
 }
 

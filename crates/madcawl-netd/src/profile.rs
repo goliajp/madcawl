@@ -2,12 +2,16 @@
 //! time, holding the cookies that outlive the process and the downloads.
 //!
 //! `lock` is held with `flock` for as long as the profile is open, so a
-//! second process on the same directory is refused. `cookies.bin` is read
-//! once at open; a change to a cookie that outlives the jar marks the
-//! store dirty, and a writer thread saves it at most once per `COALESCE`,
-//! by writing a temporary file and renaming it over the old one. With
-//! nothing changed the thread sleeps on a condition variable, so an idle
-//! profile never wakes. Closing the profile writes what is pending.
+//! second process on the same directory is refused. Closing unlocks it
+//! explicitly: a child being spawned at that moment holds a copy of the
+//! descriptor until its exec closes it, and the lock belongs to the open
+//! file, so closing ours alone would leave the profile held meanwhile.
+//! `cookies.bin` is read once at open; a change to a cookie that
+//! outlives the jar marks the store dirty, and a writer thread saves it
+//! at most once per `COALESCE`, by writing a temporary file and renaming
+//! it over the old one. With nothing changed the thread sleeps on a
+//! condition variable, so an idle profile never wakes. Closing the
+//! profile writes what is pending.
 
 use crate::download::Downloads;
 use madcawl_net::Client;
@@ -29,6 +33,7 @@ const COOKIES_CORRUPT: &str = "cookies.bin.corrupt";
 const COALESCE: Duration = Duration::from_secs(1);
 const LOCK_EX: i32 = 2;
 const LOCK_NB: i32 = 4;
+const LOCK_UN: i32 = 8;
 
 unsafe extern "C" {
     fn flock(fd: i32, op: i32) -> i32;
@@ -80,7 +85,7 @@ pub struct Profile {
     downloads: Arc<Downloads>,
     loaded: Loaded,
     writer: Option<JoinHandle<()>>,
-    _lock: File,
+    lock: File,
 }
 
 fn private_dir(dir: &Path) -> io::Result<()> {
@@ -181,7 +186,7 @@ impl Profile {
         });
         let (s, c) = (shared.clone(), client.clone());
         let writer = std::thread::Builder::new().name("netd-profile".into()).spawn(move || s.run(&c)).map_err(err)?;
-        Ok(Profile { shared, client, downloads: Arc::new(downloads), loaded, writer: Some(writer), _lock: lock })
+        Ok(Profile { shared, client, downloads: Arc::new(downloads), loaded, writer: Some(writer), lock })
     }
 
     pub fn loaded(&self) -> Loaded {
@@ -209,5 +214,7 @@ impl Drop for Profile {
         if let Err(e) = self.flush() {
             eprintln!("madcawl-netd: {}: saving cookies: {e}", self.shared.dir.display());
         }
+        // SAFETY: the descriptor is ours and open until the field drops
+        unsafe { flock(self.lock.as_raw_fd(), LOCK_UN) };
     }
 }

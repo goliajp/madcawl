@@ -112,9 +112,9 @@ fn assert_refused(f: &Frame, id: u64) {
     assert_eq!((f.kind, f.get_num(tag::ID), f.get_num(tag::REFUSED)), (kind::ERROR, Some(id), Some(1)), "{f:?}");
 }
 
-/// Fetches `url` claiming `initiator`; the joined body, or the error frame.
+/// Fetches `url` with credentials claiming `initiator`; the body, or the error.
 fn fetch(s: &mut UnixStream, id: u64, url: &str, initiator: Option<&str>) -> Result<String, Frame> {
-    let mut f = Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::NAVIGATION, 0);
+    let mut f = Frame::new(kind::FETCH).num(tag::ID, id).str(tag::URL, url).num(tag::NAVIGATION, 0).num(tag::CREDENTIALS, 1);
     if let Some(i) = initiator {
         f = f.str(tag::INITIATOR, i);
     }
@@ -169,10 +169,10 @@ fn a_missing_initiator_stands_for_the_document_not_the_user() {
     assert!(fetch(&mut a, 1, &format!("http://127.0.0.1:{port}/login"), None).is_ok());
     let echo = format!("http://127.0.0.1:{port}/echo");
     assert_eq!(fetch(&mut a, 2, &echo, None), Ok("theme=dark".into()));
-    // a document of another site gets the request as a cross-site one: the Lax cookie stays home
+    // a document of another origin gets no response the site did not allow it to read
     let other = netd.token(&format!("http://localhost:{port}/"));
     let mut b = netd.content(&other);
-    assert_eq!(fetch(&mut b, 3, &echo, None), Ok(String::new()));
+    assert!(fetch(&mut b, 3, &echo, None).unwrap_err().get_str(tag::MESSAGE).is_some_and(|m| m.contains("does not allow")));
 }
 
 #[test]
@@ -323,13 +323,13 @@ fn the_host_fetches_navigations_on_its_own_connection() {
     let mut host = netd.content(&host_token);
     // a link from another site's document: a cross-site top-level navigation, which carries Lax cookies
     let echo = format!("http://127.0.0.1:{port}/echo");
-    let nav = Frame::new(kind::FETCH).num(tag::ID, 3).str(tag::URL, &echo).num(tag::NAVIGATION, 1).str(tag::INITIATOR, "http://localhost/");
+    let nav = Frame::new(kind::FETCH).num(tag::ID, 3).str(tag::URL, &echo).num(tag::NAVIGATION, 1).num(tag::CREDENTIALS, 1).str(tag::INITIATOR, "http://localhost/");
     assert_eq!(exchange(&mut host, nav), Ok("theme=dark".into()));
-    let sub = Frame::new(kind::FETCH).num(tag::ID, 4).str(tag::URL, &echo).num(tag::NAVIGATION, 0).str(tag::INITIATOR, "http://localhost/");
-    assert_eq!(exchange(&mut host, sub), Ok(String::new()));
+    assert_refused(&fetch(&mut host, 4, &echo, Some("http://localhost/")).unwrap_err(), 4);
+    assert_eq!(fetch(&mut host, 5, &echo, Some(&echo)), Ok("theme=dark".into()), "the origin its navigation went to");
     let moved = netd.register(&echo, Some(&host_token));
     assert_eq!(moved.kind, kind::ERROR, "the host's registration is no document: {moved:?}");
-    assert_eq!(netd.refused(None), 0);
+    assert_eq!(netd.refused(None), 1);
 }
 
 #[test]

@@ -25,6 +25,14 @@ const STUCK: &str = r#"<!doctype html><title>Stuck</title><script>
 document.cookie = 'p' + location.search.slice(1) + '=1; path=/'; document.cookie;
 </script><script src=/hang.js></script>"#;
 
+/// A page whose script first touches its cookies in a timer after load.
+const LATER: &str = r#"<!doctype html><title>Later</title><p id=out>start</p><script>
+addEventListener('load', function () { setTimeout(function () {
+  document.cookie = 'late=l1; path=/';
+  document.getElementById('out').textContent = 'later:' + document.cookie;
+}, 200); });
+</script>"#;
+
 const SHOW: &str = r#"<!doctype html><title>Show</title><p id=out></p><script>
 document.getElementById('out').textContent = 'c:' + document.cookie;
 </script>"#;
@@ -34,6 +42,7 @@ fn route(s: &mut TcpStream, path: &str, cookie: &str) -> bool {
         "/" => respond(s, "200 OK", "Content-Type: text/html\r\n", b"<p>blank</p>"),
         "/jar" => respond(s, "200 OK", "Content-Type: text/html\r\nSet-Cookie: hid=h1; HttpOnly; Path=/\r\nSet-Cookie: vis=v1; Path=/\r\n", JAR.as_bytes()),
         "/sent.js" => respond(s, "200 OK", JS, format!("log('sent:{}')", cookie.trim()).as_bytes()),
+        "/later" => respond(s, "200 OK", "Content-Type: text/html\r\n", LATER.as_bytes()),
         "/show" => respond(s, "200 OK", "Content-Type: text/html\r\n", SHOW.as_bytes()),
         p if p.starts_with("/stuck?") => respond(s, "200 OK", "Content-Type: text/html\r\n", STUCK.as_bytes()),
         "/hang.js" => std::thread::sleep(Duration::from_secs(30)),
@@ -85,4 +94,22 @@ fn pages_waiting_after_their_script_used_cookies_hold_no_cookie_connection() {
     let page = opened.split_whitespace().nth(1).unwrap().to_owned();
     let text = h.call("read", &format!(r#"{{"page":"{page}"}}"#));
     assert!(text.contains("p0=1; p1=1; p2=1; p3=1; p4=1"), "every waiting page wrote its cookie: {text}");
+}
+
+/// A content process's script that first uses `document.cookie` between
+/// requests gets the session's jar: the host answers its registration
+/// while no request is open.
+#[test]
+fn document_cookie_works_in_a_turn_of_script_between_requests() {
+    let origin = site(route);
+    let dir = std::env::temp_dir().canonicalize().unwrap().join(format!("mcc-later-{}", std::process::id()));
+    let (_child, mut h) = executable(&dir, &[]);
+    let (opened, error) = open_at(&mut h, &format!("{origin}/later"));
+    assert!(!error, "{opened}");
+    let page = opened.split_whitespace().nth(1).unwrap().to_owned();
+    let t0 = std::time::Instant::now();
+    std::thread::sleep(Duration::from_millis(1500));
+    let text = h.call("read", &format!(r#"{{"page":"{page}"}}"#));
+    assert!(text.contains("later:late=l1"), "{text}");
+    assert!(t0.elapsed() < Duration::from_secs(5), "the turn did not wait on its host: {:?}", t0.elapsed());
 }

@@ -12,7 +12,7 @@ use madcawl_net::Url;
 
 use super::code;
 use super::doc::asks_geometry;
-use super::page::{Env, Page, Request};
+use super::page::{Env, Page};
 
 pub(crate) enum ActError {
     /// A pre-action check failed, or the target cannot take the action
@@ -251,6 +251,22 @@ impl Page {
         }
         Ok(format!("the {ty} is now {}", if on { "checked" } else { "not checked" }))
     }
+}
+
+/// A navigation to start.
+pub(crate) struct Request {
+    pub method: &'static str,
+    pub url: Url,
+    pub content_type: Option<String>,
+    pub body: Option<Vec<u8>>,
+    /// The URL as logs show it, with secrets masked
+    pub shown: String,
+    /// The history entry it goes to, for back and forward
+    pub entry: Option<usize>,
+    /// Query fields masked in the URL the load ends at
+    pub mask: Vec<String>,
+    /// When not empty, the only origins a redirect may carry the body to
+    pub body_origins: Vec<String>,
 }
 
 impl Request {

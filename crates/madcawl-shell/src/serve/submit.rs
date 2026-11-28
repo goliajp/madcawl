@@ -92,6 +92,12 @@ pub(crate) fn is_masked(url: &str) -> bool {
     url.contains(MASK)
 }
 
+/// Whether `url` holds a mask, as it is or percent-encoded as a URL a
+/// page's script made from a masked one has it.
+pub(crate) fn holds_mask(url: &str) -> bool {
+    is_masked(url) || url.to_ascii_uppercase().contains(&MASK.bytes().map(|b| format!("%{b:02X}")).collect::<String>())
+}
+
 /// `url` with the values of the query's fields named in `names` masked.
 pub(crate) fn masked(url: &str, names: &[String]) -> String {
     let Some((head, query)) = url.split_once('?').filter(|_| !names.is_empty()) else { return url.to_owned() };
@@ -129,5 +135,13 @@ mod tests {
         assert_eq!(masked(u, &both), format!("http://127.0.0.1:8/login?user={MASK}&pass={MASK}&passx=1#top"));
         assert_eq!(origin(&Url::parse(u).unwrap()), "http://127.0.0.1:8");
         assert_eq!(origin(&Url::parse("https://example.com/a").unwrap()), "https://example.com");
+    }
+
+    #[test]
+    fn a_mask_is_found_raw_or_percent_encoded() {
+        let url = masked("https://a.test/g?user=al&pin=1234", &["pin".into()]);
+        assert!(holds_mask(&url) && holds_mask(Url::parse(&url).unwrap().as_str()));
+        assert!(holds_mask(&Url::parse(&url).unwrap().as_str().to_ascii_lowercase()));
+        assert!(!holds_mask("https://a.test/g?user=al&pin=1234"));
     }
 }

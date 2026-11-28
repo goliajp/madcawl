@@ -21,6 +21,7 @@ use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 unsafe extern "C" {
@@ -120,9 +121,10 @@ fn a_login_survives_a_restart_and_a_profile_has_one_owner() {
     assert_eq!((status, body.as_str()), (200, "Welcome alice; cookies: sid=abc123"), "the session cookie is gone, the login is not");
     let script = script_cookies(&mut page, &format!("{origin}/home"));
     assert_eq!((script.kind, script.get_str(tag::TEXT)), (kind::COOKIES, Some("")), "the login cookie is HttpOnly");
-    // another site's document gets the page without them (Lax), and may not claim the site's initiator
+    // another site's document gets the page without them, and may not claim the site's initiator
     let mut other = hello(&sock, &register(&mut control, Some(&format!("http://localhost:{port}/"))));
-    assert_eq!(status_body(&get(&mut other, 4, &format!("{origin}/home"))).0, 403);
+    let no_cors = Frame::new(kind::FETCH).num(tag::ID, 4).str(tag::URL, &format!("{origin}/home")).num(tag::CREDENTIALS, 1).num(tag::MODE, 0);
+    assert_eq!(status_body(&exchange(&mut other, no_cors)).0, 403);
     let forged = Frame::new(kind::FETCH).num(tag::ID, 5).str(tag::URL, &format!("{origin}/home")).str(tag::INITIATOR, &origin);
     assert_eq!(exchange(&mut other, forged).last().unwrap().get_num(tag::REFUSED), Some(1));
 
@@ -189,6 +191,29 @@ fn a_second_open_of_a_held_profile_is_refused() {
     assert!(matches!(Profile::open(&dir, client()), Err(ProfileError::InUse(_))));
     drop(p);
     assert!(Profile::open(&dir, client()).is_ok(), "closing lets go of the lock");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A child spawned while the profile closes holds a copy of the lock's
+/// descriptor until its exec closes it; closing must let go regardless.
+#[test]
+fn a_closed_profile_is_free_while_children_are_being_spawned() {
+    let dir = temp_path("profile");
+    let stop = Arc::new(AtomicBool::new(false));
+    let s = stop.clone();
+    let spawner = std::thread::spawn(move || {
+        while !s.load(Ordering::SeqCst) {
+            assert!(Command::new("/bin/sh").args(["-c", "exit 0"]).status().unwrap().success());
+        }
+    });
+    let held = (0..400).filter(|_| {
+        drop(Profile::open(&dir, client()).unwrap());
+        matches!(Profile::open(&dir, client()), Err(ProfileError::InUse(_)))
+    });
+    let held = held.count();
+    stop.store(true, Ordering::SeqCst);
+    spawner.join().unwrap();
+    assert_eq!(held, 0, "a closed profile stayed held");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

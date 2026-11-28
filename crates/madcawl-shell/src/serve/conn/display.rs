@@ -200,6 +200,10 @@ impl Conn<'_> {
                 self.close_display(&e);
                 return None;
             }
+            // a request a question's wait read already is not seen on the socket
+            if self.shared.link.as_ref().is_some_and(|l| l.has_request()) {
+                return None;
+            }
             let (from_host, from_display) = match activation::readable_pair(host, Some(d_fd), None) {
                 Ok(r) => r,
                 Err(_) => return Some(Got::Closed),

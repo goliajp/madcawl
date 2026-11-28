@@ -144,7 +144,8 @@ impl<'a> Proxy<'a> {
     }
 
     fn forward(&mut self, f: &Frame) -> Frame {
-        if internal::is_internal(f.kind) {
+        // a reply's kind would read as the host's answer to a question the content process waits on
+        if internal::is_internal(f.kind) || matches!(f.kind, kind::RESULT | kind::ERROR) {
             let r = error_frame(code::UNKNOWN, "unknown request kind");
             self.log(&format!("kind-{}", f.kind), "error 6");
             return r;
