@@ -218,3 +218,35 @@ fn a_registration_asked_between_requests_is_answered_and_a_page_number_refused()
     assert_eq!(s.pages.load(Ordering::SeqCst), 0, "no page number given out");
     p.child.take().unwrap().kill();
 }
+
+#[test]
+fn between_two_requests_a_content_process_gets_a_bounded_number_of_registrations() {
+    let (host, mut fake) = UnixStream::pair().unwrap();
+    let sleeper = std::process::Command::new("/bin/sleep").arg("30").spawn().unwrap();
+    let mut c = Content::fake(sleeper, host);
+    let mut answered = 0;
+    let mut answer = |_: &Frame| {
+        answered += 1;
+        Some(Frame::new(kind::RESULT))
+    };
+    for _ in 0..20 {
+        write(&mut fake, &Frame::new(internal::NET_RELEASE)).unwrap();
+    }
+    assert_eq!(c.idle_read(&mut answer), None);
+    let mut buf = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut next = |fake: &mut UnixStream| read_until(fake, &mut buf, deadline).unwrap().unwrap();
+    let got: Vec<Option<u64>> = (0..20).map(|_| code_of(&next(&mut fake))).collect();
+    assert_eq!(got.iter().filter(|c| c.is_none()).count(), 16, "{got:?}");
+    assert!(got[16..].iter().all(|&c| c == Some(code::REFUSED)), "{got:?}");
+    // a request starts the count again
+    write(&mut fake, &Frame::new(kind::RESULT)).unwrap();
+    assert!(c.ask(&Frame::new(kind::PAGES), Duration::from_secs(5), &mut answer).is_ok());
+    assert_eq!(next(&mut fake).kind, kind::PAGES);
+    write(&mut fake, &Frame::new(internal::NET_REGISTER)).unwrap();
+    assert_eq!(c.idle_read(&mut answer), None);
+    assert_eq!(next(&mut fake).kind, kind::RESULT);
+    drop(answer);
+    assert_eq!(answered, 17);
+    c.kill();
+}

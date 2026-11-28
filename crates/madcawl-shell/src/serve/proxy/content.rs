@@ -37,11 +37,19 @@ const IDLE_FRAMES: usize = 64;
 /// The answer to a question other than a network registration asked
 /// while no request is open.
 pub(super) const IDLE_REFUSED: &str = "the host takes that question only while it answers a request";
+/// Registrations and releases the host makes for a content process
+/// between two requests: one a page's script needs for its cookies, and
+/// again after the network process was restarted, but not a stream of
+/// them, each a round trip on the host's control channel.
+const IDLE_NET_QUESTIONS: u32 = 16;
+pub(super) const IDLE_NET_SPENT: &str = "the host makes no more network registrations before the next request";
 
 pub(super) struct Content {
     child: Child,
     s: UnixStream,
     buf: Vec<u8>,
+    /// registrations and releases asked since the last request
+    idle_net: u32,
 }
 
 /// Answers a content process's question; nothing for a notice.
@@ -89,14 +97,14 @@ impl Content {
         }
         let child = cmd.spawn()?;
         drop(display);
-        Ok(Content { child, s: host, buf: Vec::new() })
+        Ok(Content { child, s: host, buf: Vec::new(), idle_net: 0 })
     }
 
     /// A handle on `child`, which speaks on `s`, for tests that play the
     /// content process.
     #[cfg(test)]
     pub fn fake(child: Child, s: UnixStream) -> Content {
-        Content { child, s, buf: Vec::new() }
+        Content { child, s, buf: Vec::new(), idle_net: 0 }
     }
 
     pub fn pid(&self) -> i32 {
@@ -111,6 +119,7 @@ impl Content {
     /// answered with `answer`, which answers notices with nothing.
     pub fn ask(&mut self, f: &Frame, wait: Duration, answer: Answer) -> Result<Frame, Fault> {
         let deadline = Instant::now() + wait;
+        self.idle_net = 0;
         if write(&mut self.s, f).is_err() {
             return Err(Fault::Ended(self.reap()));
         }
@@ -132,16 +141,23 @@ impl Content {
 
     /// Reads what the process said while no request was open: audit
     /// lines, and the network registrations a page's script running
-    /// between requests asks for, to `answer`; any other question is
-    /// refused, a page number waiting for a request. How it ended, when
-    /// it has.
+    /// between requests asks for, at most `IDLE_NET_QUESTIONS` of them and
+    /// their releases, to `answer`; any other question is refused, a page
+    /// number waiting for a request. How it ended, when it has.
     pub fn idle_read(&mut self, answer: Answer) -> Option<String> {
         let mut deadline = Instant::now() + Duration::from_millis(50);
         for _ in 0..IDLE_FRAMES {
             match read_until(&mut self.s, &mut self.buf, deadline) {
                 Ok(Some(q)) => {
                     let a = match q.kind {
-                        internal::AUDIT | internal::NET_REGISTER | internal::NET_RELEASE => answer(&q),
+                        internal::NET_REGISTER | internal::NET_RELEASE if self.idle_net == IDLE_NET_QUESTIONS => {
+                            Some(error_frame(code::REFUSED, IDLE_NET_SPENT))
+                        }
+                        internal::NET_REGISTER | internal::NET_RELEASE => {
+                            self.idle_net += 1;
+                            answer(&q)
+                        }
+                        internal::AUDIT => answer(&q),
                         k if internal::is_internal(k) => Some(error_frame(code::REFUSED, IDLE_REFUSED)),
                         _ => None,
                     };
