@@ -1,7 +1,7 @@
 //! The helpers for buffer sources, records and host-made iterators each
 //! realm makes once, after those of `window_helpers.rs`:
 //! `Helper::ViewRange`, `Helper::OwnEntries`, `Helper::ArrayValues`,
-//! `Helper::Clone` and `Helper::Json`, in that order.
+//! `Helper::Clone`, `Helper::Json` and `Helper::React`, in that order.
 
 // Taken before any page script, as in `HELPERS`.
 pub(crate) const DATA_HELPERS: &str = r#"(function () {
@@ -152,6 +152,16 @@ pub(crate) const DATA_HELPERS: &str = r#"(function () {
       } catch (_) {
         return undefined;
       }
+    },
+    // `ok` or `err` called once a promise resolved with `v` settles:
+    // `await` resolves `v` with the realm's own Promise and reacts to it
+    // without reading `then` of a native promise or its species
+    (v, ok, err) => {
+      (async () => {
+        let r;
+        try { r = await v; } catch (x) { err(x); return; }
+        ok(r);
+      })();
     },
   ];
 })()"#;

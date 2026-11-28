@@ -151,6 +151,29 @@ pub trait Builtins {
         None
     }
 
+    /// React to `value` as to a promise of `realm` resolved with it: once
+    /// that settles, `on_ok` is called with its value or `on_err` with
+    /// its reason, in a microtask, as `await` reacts (PromiseResolve with
+    /// the realm's own Promise, then PerformPromiseThen), so no `then` or
+    /// species page script replaced takes part, a native promise's
+    /// `constructor` is read once, and a thenable `value` has its `then`
+    /// read, as resolving does. Thrown, with the exception registered, when that threw, or
+    /// with none when script is halted or the engine has no promises.
+    fn promise_react<H: crate::Host<Self>>(
+        &mut self,
+        host: &mut H,
+        realm: <Self as Engine>::Realm,
+        value: <Self as Engine>::Value,
+        on_ok: <Self as Engine>::Value,
+        on_err: <Self as Engine>::Value,
+    ) -> Owned<<Self as Engine>::Value>
+    where
+        Self: Engine,
+    {
+        let _ = (host, realm, value, on_ok, on_err);
+        Self::thrown()
+    }
+
     /// The own enumerable string-keyed properties of object `v`, as a
     /// record converts it: an array of their keys and values, each
     /// converted by ToString as it is read, alternating, in the order of

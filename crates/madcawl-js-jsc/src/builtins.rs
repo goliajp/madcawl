@@ -76,6 +76,11 @@ impl Builtins for Jsc {
         self.make_promise(realm)
     }
 
+    fn promise_react<H: Host<Jsc>>(&mut self, host: &mut H, realm: Realm, value: Value, on_ok: Value, on_err: Value) -> Owned<Value> {
+        let f = self.helper(self.index(realm), Helper::React);
+        self.call_value(host, f, UNDEFINED, &[value, on_ok, on_err])
+    }
+
     fn own_entries<H: Host<Jsc>>(&mut self, host: &mut H, realm: Realm, v: Value) -> Owned<Value> {
         let f = self.helper(self.index(realm), Helper::OwnEntries);
         self.call_value(host, f, UNDEFINED, &[v])

@@ -1,4 +1,4 @@
-//! The window's Location, History and Crypto, `atob` and `btoa`, and
+//! The window's Location, History, Crypto and Navigator, `atob` and `btoa`, and
 //! the exceptions the host keeps, on JavaScriptCore as a page's script
 //! uses them.
 
@@ -252,5 +252,29 @@ fn notes_keep_the_order_of_exceptions_and_navigations() {
     assert_eq!(notes[0], "navigation not followed: assign https://a.test/one");
     assert!(notes[1].starts_with("uncaught exception: Error: between @inline:1:"), "{}", notes[1]);
     assert_eq!(notes[2], "navigation not followed: reload");
+    p.close();
+}
+
+struct NoCookies;
+
+impl madcawl_bindings::CookieStore for NoCookies {
+    fn cookies(&mut self, _: &str) -> String {
+        String::new()
+    }
+
+    fn set_cookie(&mut self, _: &str, _: &str) {}
+}
+
+#[test]
+fn navigator_says_cookies_are_enabled_only_for_a_document_that_can_have_them() {
+    let mut p = Page::at("https://a.test/");
+    assert_eq!(p.eval("[typeof navigator, navigator instanceof Navigator, navigator === navigator, navigator.cookieEnabled].join()"), "object,true,true,false");
+    p.h.set_cookie_store(Box::new(NoCookies));
+    assert_eq!(p.eval("String(navigator.cookieEnabled)"), "true");
+    assert_eq!(p.throws("Object.getOwnPropertyDescriptor(Navigator.prototype, 'cookieEnabled').get.call({})"), "TypeError");
+    p.close();
+    let mut p = Page::at("about:blank");
+    p.h.set_cookie_store(Box::new(NoCookies));
+    assert_eq!(p.eval("String(navigator.cookieEnabled)"), "false");
     p.close();
 }
