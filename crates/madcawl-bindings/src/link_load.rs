@@ -4,6 +4,10 @@
 //! written, then gets `load`, or `error` when the fetch failed, as a
 //! loader waiting on its links expects. A link in the document's own
 //! markup, whose sheet was fetched before its script ran on, gets none.
+//! The embedder also says which sheets' responses were opaque, fetched
+//! no-cors from another origin: their rules are not script's to read.
+
+use std::collections::HashSet;
 
 use madcawl_dom::NodeKind;
 use madcawl_html::Namespace;
@@ -14,6 +18,21 @@ use crate::event::Target;
 use crate::host::DomHost;
 
 impl<E: Engine> DomHost<E> {
+    /// The linked stylesheets, by `href` as written, whose response was
+    /// opaque, from now on; one that turns opaque or stops being so gets
+    /// a new sheet when script next reads it.
+    pub fn set_opaque_sheets(&mut self, opaque: HashSet<String>) {
+        let state = &mut self.css.cssom;
+        let (versions, last) = &mut state.links;
+        for href in opaque.symmetric_difference(&state.opaque) {
+            if let Some(v) = versions.get_mut(href) {
+                *last += 1;
+                *v = *last;
+            }
+        }
+        state.opaque = opaque;
+    }
+
     /// The stylesheet linked as `href` came (`ok`) or failed: fire `load`
     /// or `error` at the links that name it; how many there were.
     pub fn sheet_loaded(&mut self, e: &mut E, href: &str, ok: bool) -> usize {

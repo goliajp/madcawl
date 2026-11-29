@@ -6,7 +6,7 @@
 //! when next read.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -116,6 +116,8 @@ pub struct Doc {
     /// The linked stylesheets by `href`, kept while its script runs,
     /// and those its script linked that were asked for (`late_sheets.rs`)
     pub(crate) sheets: HashMap<String, Vec<u8>>,
+    /// Those of them whose response was opaque (`sheet_fetch.rs`)
+    pub(crate) opaque: HashSet<String>,
     pub(crate) late: super::late_sheets::LateSheets,
     /// Script changed what the styles and geometry were made from
     stale: bool,
@@ -179,13 +181,14 @@ impl Doc {
         let styles = style_document_cached(&dom, device, encoding, links, &SHEETS, scope);
         let (scope, sheets) = ((session, url.to_owned()), HashMap::new());
         let late = Default::default();
-        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, late, stale: false, scrolled: (0.0, 0.0) }
+        let opaque = HashSet::new();
+        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, opaque, late, stale: false, scrolled: (0.0, 0.0) }
     }
 
-    /// Keep `sheets`, the linked stylesheets, to style the document
-    /// again as its script changes it.
-    pub(crate) fn keep_sheets(&mut self, sheets: HashMap<String, Vec<u8>>) {
-        self.sheets = sheets;
+    /// Keep `sheets`, the linked stylesheets, and which were `opaque`, to
+    /// style the document again as its script changes it.
+    pub(crate) fn keep_sheets(&mut self, sheets: HashMap<String, Vec<u8>>, opaque: HashSet<String>) {
+        (self.sheets, self.opaque) = (sheets, opaque);
     }
 
     /// Script ran on the DOM: style and lay out again when next read.

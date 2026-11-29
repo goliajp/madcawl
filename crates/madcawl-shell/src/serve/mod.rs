@@ -42,6 +42,7 @@ mod reqlog;
 pub mod script_fetch;
 mod script_nav;
 pub mod scripts;
+mod sheet_fetch;
 mod shot;
 mod socket;
 mod submit;

@@ -88,10 +88,10 @@ pub(crate) mod css_style_sheet {
         Ok(Any(plain::<E>(E::null())))
     }
 
-    /// A SecurityError for a sheet from another origin, as no CORS check
-    /// let script read it.
+    /// A SecurityError for a sheet whose response was opaque: fetched
+    /// no-cors from another origin, no CORS check let script read it.
     pub(crate) fn css_rules<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<SideRef, Thrown> {
-        if h.snap(this).cross_origin {
+        if h.snap(this).opaque {
             return Err(throw_dom(e, h, "SecurityError", "the style sheet is from another origin"));
         }
         Ok(h.sheet_part(this, RULES))

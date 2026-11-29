@@ -8,7 +8,7 @@ mod startup;
 
 pub use startup::entry_points;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
@@ -205,8 +205,10 @@ impl ScriptPage for JscPage {
         self.host().1.set_viewport(device(size));
     }
 
-    fn linked_sheets(&mut self, sheets: &HashMap<String, Vec<u8>>) {
-        self.host().1.set_linked_sheets(sheets.clone());
+    fn linked_sheets(&mut self, sheets: &HashMap<String, Vec<u8>>, opaque: &HashSet<String>) {
+        let h = self.host().1;
+        h.set_opaque_sheets(opaque.clone());
+        h.set_linked_sheets(sheets.clone());
     }
 
     fn set_frames_stopped(&mut self, stopped: bool) {

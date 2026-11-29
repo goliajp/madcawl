@@ -1,11 +1,11 @@
 //! CSSOM's style sheets on JavaScriptCore: `document.styleSheets` in
 //! tree order, `sheet` of `<style>` and of a `<link>` once its sheet is
 //! handed over, a new sheet each time the element names another or
-//! leaves the document, a sheet's members, media and rules, a
-//! cross-origin sheet's rules kept from script, and `disabled` taking a
-//! sheet out of the cascade computed styles read.
+//! leaves the document, a sheet's members, media and rules, the rules
+//! of a sheet whose response was opaque kept from script, and
+//! `disabled` taking a sheet out of the cascade computed styles read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use madcawl_bindings::DomHost;
 use madcawl_dom::Dom;
@@ -168,13 +168,30 @@ return [s.tag, s.cssRules[1].tag, s.media.tag, document.styleSheets.tag, s.disab
 }
 
 #[test]
-fn a_sheet_from_another_origin_keeps_its_rules_from_script() {
+fn an_opaque_sheet_keeps_its_rules_from_script() {
     let (mut e, mut h) = page("<link rel=stylesheet href=https://cdn.test/x.css media='(min-width: 1px) and (max-width: 9px), print'>");
+    h.set_opaque_sheets(HashSet::from(["https://cdn.test/x.css".to_owned()]));
     h.set_linked_sheets(HashMap::from([("https://cdn.test/x.css".to_owned(), b"p { color: red }".to_vec())]));
     let src = "var l = document.querySelector('link').sheet, out = [l.href, l.media.length, l.media[0]];
 try { l.cssRules; out.push('read') } catch (x) { out.push(x.name, x instanceof DOMException) }
 return out.join('|');";
     assert_eq!(eval(&mut e, &mut h, src), "https://cdn.test/x.css|2|(min-width: 1px) and (max-width: 9px)|SecurityError|true");
+    h.close(&mut e);
+}
+
+#[test]
+fn a_sheet_whose_cors_check_passed_is_readable_and_a_change_of_opacity_makes_a_new_sheet() {
+    let (mut e, mut h) = page("<link rel=stylesheet crossorigin href=https://cdn.test/x.css><link rel=stylesheet href='data:text/css,d{}'>");
+    let sheets = [("https://cdn.test/x.css", "p { } q { }"), ("data:text/css,d{}", "d { }")];
+    h.set_linked_sheets(sheets.iter().map(|(k, v)| (k.to_string(), v.as_bytes().to_vec())).collect::<HashMap<_, _>>());
+    let src = "var l = document.querySelector('link'); globalThis.a = l.sheet;
+return [a.cssRules.length, document.querySelectorAll('link')[1].sheet.cssRules[0].cssText].join('|');";
+    assert_eq!(eval(&mut e, &mut h, src), "2|d { }");
+    h.set_opaque_sheets(HashSet::from(["https://cdn.test/x.css".to_owned()]));
+    let src = "var b = document.querySelector('link').sheet, out = [b === a, a.cssRules.length];
+try { b.cssRules; out.push('read') } catch (x) { out.push(x.name) }
+return out.join('|');";
+    assert_eq!(eval(&mut e, &mut h, src), "false|2|SecurityError");
     h.close(&mut e);
 }
 
