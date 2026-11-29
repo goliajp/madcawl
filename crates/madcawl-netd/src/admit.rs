@@ -89,8 +89,9 @@ pub(crate) struct Held {
     _body: Slot,
 }
 
+pub(crate) const BUSY: &str = "too many requests in flight";
+
 pub(crate) fn admit(mine: &Arc<AtomicUsize>, shared: &Shared, limits: &ServerLimits, body: usize) -> Result<Held, &'static str> {
-    const BUSY: &str = "too many requests in flight";
     // only this client's reader adds to `mine`, so it cannot grow meanwhile
     let within_reserve = mine.load(Ordering::SeqCst) < limits.reserve();
     let _mine = Slot::take(mine, 1, limits.in_flight).ok_or(BUSY)?;

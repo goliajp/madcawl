@@ -3,9 +3,9 @@
 //! as the standard does, an observer keeping the kind its first call
 //! gave it. No entry type is supported yet, so an observer is never
 //! registered for any, its buffer stays empty and its callback is never
-//! called.
+//! called, and the static `supportedEntryTypes` is a frozen empty array.
 
-use madcawl_js::{Engine, ErrorKind, ValueKind};
+use madcawl_js::{Bound, Ctx, Engine, ErrorKind, HostFn, Key, Owned, ValueKind};
 use madcawl_str::DomString;
 
 use crate::convert::{Any, Thrown, array_of, throw, throw_dom};
@@ -102,4 +102,30 @@ pub(crate) fn disconnect<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: SideRef) -
 
 pub(crate) fn take_records<E: Engine>(e: &mut E, h: &mut DomHost<E>, _: SideRef) -> Result<Any<E>, Thrown> {
     Ok(Any(array_of(e, h, Vec::new())))
+}
+
+impl<E: Engine> DomHost<E> {
+    /// Puts the static `supportedEntryTypes` getter on the global's
+    /// `PerformanceObserver`, which the generated interface leaves out.
+    pub(crate) fn install_observer_statics(&mut self, e: &mut E, global: E::Value) {
+        let ctor = e.get(self, global, Key::Str(&DomString::from_wtf8(b"PerformanceObserver")));
+        // SAFETY: the getter reads its context as E and DomHost<E>
+        let bound = unsafe { Bound::<HostFn, E, DomHost<E>>::host_fn(supported_abi::<E>) };
+        let get = e.new_function(self.realm, "get supportedEntryTypes", 0, bound, 0);
+        let ok = e.define_accessor(self.realm, ctor.get(), "supportedEntryTypes", get.get(), E::undefined(), false);
+        assert!(ok, "defining PerformanceObserver.supportedEntryTypes");
+        e.release(get);
+        e.release(ctor);
+    }
+}
+
+fn supported<E: Engine>(e: &mut E, h: &mut DomHost<E>, _: u64, _: E::Value, _: &[E::Value]) -> Owned<E::Value> {
+    let types = array_of(e, h, Vec::new());
+    e.freeze(h.realm, types.get());
+    types
+}
+
+// SAFETY: called as a host function made for E and DomHost<E>
+unsafe extern "C" fn supported_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 {
+    unsafe { crate::shell::op_data(ctx, this, argv, argc, supported::<E>) }
 }

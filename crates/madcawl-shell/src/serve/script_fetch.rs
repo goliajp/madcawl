@@ -117,6 +117,11 @@ impl Scripting {
     /// Asks for the requests the page's script made since the last call,
     /// and hands it the responses that have arrived.
     pub(crate) fn script_fetches(&mut self, conn: &mut NetConn, inflight: &mut Vec<(u64, Pending)>) -> std::io::Result<()> {
+        for id in self.page.aborted() {
+            if let Some((&net, _)) = self.requests.by_net.iter().find(|(_, p)| **p == id) {
+                conn.abort_waiting(net);
+            }
+        }
         for f in self.page.fetches() {
             let http = Url::parse(&f.url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"));
             if !http || self.requests.asked >= MAX_SCRIPT_FETCHES || f.body.as_ref().is_some_and(|b| b.len() > MAX_BODY) {

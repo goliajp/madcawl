@@ -120,7 +120,7 @@ pub use computed::{
 pub use device::Device;
 pub use features::Tier;
 pub use generated::{AspectRatio, Content, ContentItem};
-pub use self::{block::Declarations, known_names::{canonical, property_names}};
+pub use self::{block::Declarations, known_names::{canonical, property_names, shorthand_longhands}};
 pub use kw::*;
 pub use length::{Form, Lp, to_fixed};
 pub use media::{matches_media, serialize_media};
@@ -128,7 +128,7 @@ pub use props::Prop;
 pub use query::{closest, matches, query};
 pub use restyle::{Change, Restyled};
 pub use rules::Origin;
-pub use linked::{Fetched, LinkedSheets, style_document_cached, style_document_shared};
+pub use linked::{Fetched, KeptCascade, LinkedSheets, document_sheets_cached, style_document_cached, style_document_shared};
 pub use shared::{Scope, SheetCache, SheetCacheStats};
 pub use sources::{SheetSource, sheet_sources};
 pub use states::ElementStates;

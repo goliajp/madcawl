@@ -15,7 +15,9 @@ mod args;
 mod attr;
 mod base64;
 mod blob_urls;
+mod console;
 mod convert;
+mod computed_style;
 mod cookie;
 mod elements;
 mod css_props;
@@ -39,6 +41,7 @@ mod host;
 mod illegal;
 mod impls;
 mod listeners;
+mod link_load;
 mod lists;
 mod media;
 mod module_lex;
@@ -88,6 +91,7 @@ mod xhr_http;
 #[rustfmt::skip]
 mod generated;
 
+pub use console::ConsoleCall;
 pub use convert::Thrown;
 pub use madcawl_css::style::Device;
 pub use cookie::CookieStore;

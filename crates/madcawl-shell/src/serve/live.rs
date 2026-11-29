@@ -15,7 +15,6 @@ use std::os::fd::RawFd;
 use std::time::{Duration, Instant};
 
 use madcawl_dom::Dom;
-use madcawl_net::wire::Frame;
 
 use super::loader::{Loader, Stage};
 use super::net::NetConn;
@@ -84,19 +83,6 @@ fn quiet_due(s: &Scripting) -> Option<Duration> {
     s.due().map(|d| d.max(quiet))
 }
 
-impl NetConn {
-    /// A whole frame was read off the connection and not taken yet: a
-    /// wait on the descriptor would not see it.
-    pub fn has_frame(&self) -> bool {
-        !self.buf.is_empty() && Frame::decode(&self.buf).is_ok()
-    }
-
-    /// The connection's descriptor, for waiting on it with others.
-    pub fn fd(&self) -> std::os::fd::RawFd {
-        std::os::fd::AsRawFd::as_raw_fd(&self.s)
-    }
-}
-
 impl Page {
     /// The running script ends, a new document coming or the page
     /// closing: its host is closed on the page's DOM, which stays the
@@ -104,6 +90,9 @@ impl Page {
     /// it, and every request the old document made is let go.
     pub(crate) fn retire_scripts(&mut self) {
         if let Some(s) = self.loader.live.take() {
+            if let Some(c) = self.conn.as_mut() {
+                c.drop_waiting(|id| s.owns(id));
+            }
             self.loader.drop_requests_of(&s, &mut self.log);
             s.close(&mut self.doc.dom);
             self.loader.live_ran = false;
@@ -189,10 +178,12 @@ impl Page {
         }
     }
 
-    /// Mark the document stale once a turn ran tasks on it.
-    pub(crate) fn after_scripts(&mut self) {
+    /// Mark the document stale once a turn ran tasks on it, and take in
+    /// and ask for the stylesheets its script linked.
+    pub(crate) fn after_scripts(&mut self) -> std::io::Result<()> {
         if std::mem::take(&mut self.loader.live_ran) {
             self.doc.mark_stale();
         }
+        self.late_sheets()
     }
 }

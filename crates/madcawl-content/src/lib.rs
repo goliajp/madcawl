@@ -4,6 +4,7 @@
 //! one live host per isolate requires, which lives as long as the page
 //! keeps the document.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
@@ -23,6 +24,9 @@ pub struct JscPage {
     notes: Vec<String>,
     /// The last navigation script asked for, not taken yet.
     navigation: Option<ScriptNavigation>,
+    /// Linked stylesheets that came or failed, whose links' events the
+    /// next turn fires
+    sheets: Vec<(String, bool)>,
 }
 
 /// The page's cookie jar as `document.cookie` reaches it.
@@ -60,7 +64,7 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     h.install_window(&mut e);
     h.parse_document(&mut e, html);
     h.cookies_idle();
-    Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None })
+    Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None, sheets: Vec::new() })
 }
 
 /// What media queries are evaluated against, as the document is styled.
@@ -141,8 +145,17 @@ impl ScriptPage for JscPage {
         h.fetch_done(id, r);
     }
 
+    fn aborted(&mut self) -> Vec<u64> {
+        let (_, h) = self.host();
+        h.take_aborted_fetches()
+    }
+
     fn run(&mut self, max: usize, until: Instant) -> (bool, usize) {
+        let sheets = std::mem::take(&mut self.sheets);
         let (e, h) = self.host();
+        for (href, ok) in &sheets {
+            h.sheet_loaded(e, href, *ok);
+        }
         let mut ran = 0;
         while ran < max && (ran == 0 || Instant::now() < until) {
             if h.run_tasks(e, 1) == 0 {
@@ -156,7 +169,12 @@ impl ScriptPage for JscPage {
 
     fn due(&self) -> Option<Duration> {
         let h = self.h.as_ref().expect("a host until the page closes");
-        h.next_work_in().map(Duration::from_nanos)
+        let fire = (!self.sheets.is_empty()).then_some(0);
+        fire.or(h.next_work_in()).map(Duration::from_nanos)
+    }
+
+    fn sheets_loaded(&mut self, done: &[(String, bool)]) {
+        self.sheets.extend_from_slice(done);
     }
 
     fn take_notes(&mut self) -> Vec<String> {
@@ -181,6 +199,10 @@ impl ScriptPage for JscPage {
 
     fn resize(&mut self, size: (f32, f32)) {
         self.host().1.set_viewport(device(size));
+    }
+
+    fn linked_sheets(&mut self, sheets: &HashMap<String, Vec<u8>>) {
+        self.host().1.set_linked_sheets(sheets.clone());
     }
 
     fn set_frames_stopped(&mut self, stopped: bool) {

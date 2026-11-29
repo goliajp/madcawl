@@ -1,12 +1,15 @@
 //! The computed values of a document's elements, and what the cascade
 //! keeps beside them to restyle the document as it changes.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use madcawl_dom::{Dom, NodeId, NodeKind};
 
 use super::computed::ComputedStyle;
 use super::custom::{self, Memo};
+use super::generated::Content;
 use super::intern::Interner;
 use super::pathkey::PathKeys;
 use super::rules;
@@ -134,6 +137,18 @@ impl Styles {
     pub fn pseudo(&self, n: NodeId, after: bool) -> Option<&ComputedStyle> {
         let k = self.pseudos.get(&n.index())?[usize::from(after)];
         (k != 0).then(|| &self.table[k as usize - 1])
+    }
+
+    /// An element's `::before` or `::after` (`Some(after)`), or another pseudo-element (`None`), as
+    /// `getComputedStyle` reads it: the values of its box, or, with none generated, the values it would
+    /// start from, `content: none`.
+    pub fn pseudo_or_none(&self, n: NodeId, which: Option<bool>) -> Option<Cow<'_, ComputedStyle>> {
+        if let Some(s) = which.and_then(|after| self.pseudo(n, after)) {
+            return Some(Cow::Borrowed(s));
+        }
+        let mut s = ComputedStyle::inheriting(self.get(n)?);
+        Arc::make_mut(&mut s.rare).content = Content::None;
+        Some(Cow::Owned(s))
     }
 
     /// The computed values of an element in the document.

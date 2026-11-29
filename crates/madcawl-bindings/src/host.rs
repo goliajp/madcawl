@@ -73,9 +73,9 @@ pub struct DomHost<E: Engine> {
     pub(crate) time_origin_ms: f64,
     /// Where `document.cookie` goes (`cookie.rs`).
     pub(crate) cookies: Option<Box<dyn crate::cookie::CookieStore>>,
-    /// Whether CSSStyleDeclaration's property attributes are defined
-    /// (`css_props.rs`).
-    pub(crate) css_properties: bool,
+    /// CSSStyleDeclaration's property attributes and computed styles
+    /// (`css_props.rs`, `computed_style.rs`).
+    pub(crate) css: crate::computed_style::CssState,
     /// The nonce of each HTML element script set one on, by node index,
     /// until its content attribute changes.
     pub(crate) nonces: HashMap<u32, DomString>,
@@ -139,7 +139,7 @@ impl<E: Engine> DomHost<E> {
             nav: crate::nav::Nav::new(),
             notes: Default::default(),
             cookies: None,
-            css_properties: false,
+            css: Default::default(),
             nonces: HashMap::new(),
             frames: crate::frames::Frames::new(),
             blob_urls: Default::default(),

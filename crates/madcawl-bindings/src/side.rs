@@ -31,8 +31,7 @@ impl Side {
 
 pub(crate) enum SideData {
     Event(EventState),
-    /// An `EventTarget` script made: its listeners are in the host's
-    /// `side_listeners`.
+    /// An `EventTarget` script made: its listeners are in the host's `side_listeners`.
     Target,
     DomException(crate::impls::dom_exception::DomException),
     /// A `NodeList` or `HTMLCollection` (`lists.rs`).
@@ -48,12 +47,12 @@ pub(crate) enum SideData {
     /// An element's `classList` and `dataset`: the element, by a count.
     TokenList(Held),
     StringMap(Held),
-    /// An element's `style` (`style_attr.rs`).
+    /// An element's `style` (`style_attr.rs`) and a computed style (`computed_style.rs`).
     Style(Box<crate::style_attr::StyleState>),
+    Computed(Box<crate::computed_style::ComputedState>),
     /// A `MediaQueryList` (`media.rs`).
     MediaList(Box<crate::media::MediaState>),
-    /// The window's `Location`, `History`, `Crypto`, `Performance` and
-    /// `Navigator`: what they read is the host's (`nav.rs`).
+    /// The window's `Location`, `History`, `Crypto`, `Performance` and `Navigator`: what they read is the host's (`nav.rs`).
     Location,
     History,
     Crypto,
@@ -62,8 +61,7 @@ pub(crate) enum SideData {
     /// A Headers, Request or Response (`fetch_body.rs`); a mark or measure (`user_timing.rs`).
     Fetch(Box<crate::fetch_body::FetchData>),
     Entry(Box<crate::user_timing::EntryState>),
-    /// A `PerformanceObserver`: the kind its first `observe` gave it; its
-    /// callback is in the host's `details`.
+    /// A `PerformanceObserver`: the kind its first `observe` gave it; its callback is in the host's `details`.
     Observer(Option<crate::impls::performance_observer::Kind>),
     TextDecoder(Box<crate::impls::text_decoder::DecoderState>),
     TextEncoder,
@@ -93,6 +91,7 @@ impl SideData {
             SideData::List(l) => l.held(f),
             SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => f(s),
             SideData::Style(s) => f(&s.owner),
+            SideData::Computed(c) => f(&c.owner),
             SideData::Attr(a) => a.owner.iter().for_each(f),
             SideData::Url(u) => u.params.iter().for_each(f),
             SideData::SearchParams(p) => p.url.iter().for_each(f),
@@ -107,6 +106,7 @@ impl SideData {
             // given back once: the object is freed or unlinked after this
             SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => out.push(std::mem::replace(s, Held::Window(0))),
             SideData::Style(s) => out.push(std::mem::replace(&mut s.owner, Held::Window(0))),
+            SideData::Computed(c) => out.push(std::mem::replace(&mut c.owner, Held::Window(0))),
             SideData::Attr(a) => out.extend(a.owner.take()),
             SideData::Url(u) => out.extend(u.params.take()),
             SideData::SearchParams(p) => out.extend(p.url.take()),
@@ -129,7 +129,7 @@ impl SideData {
             SideData::AttrMap(_) => &g::NamedNodeMapClass::<E>::DEF,
             SideData::TokenList(_) => &g::DOMTokenListClass::<E>::DEF,
             SideData::StringMap(_) => &g::DOMStringMapClass::<E>::DEF,
-            SideData::Style(_) => &g::CSSStyleDeclarationClass::<E>::DEF,
+            SideData::Style(_) | SideData::Computed(_) => &g::CSSStyleDeclarationClass::<E>::DEF,
             SideData::MediaList(_) => &g::MediaQueryListClass::<E>::DEF,
             SideData::Location => &g::LocationClass::<E>::DEF,
             SideData::History => &g::HistoryClass::<E>::DEF,

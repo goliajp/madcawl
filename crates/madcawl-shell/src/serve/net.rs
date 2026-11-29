@@ -23,7 +23,7 @@ use madcawl_net::{Client, Config};
 use madcawl_netd::{Downloads, ServerLimits, serve_guarded};
 
 use super::link::Link;
-pub use super::netctl::NetConn;
+pub use super::netconn::NetConn;
 use super::netctl::{Control, ControlLock};
 use super::netproc::{self, Process, Spec};
 
@@ -233,18 +233,6 @@ impl Net {
         };
         let hello = by.unwrap_or_else(|| Instant::now() + CONTROL_WAIT);
         NetConn::open(&self.socket, token.clone(), CONTROL_WAIT, hello).inspect_err(|_| self.release_token(&token, by))
-    }
-
-    /// Sends a FETCH for a page of session `session` on `conn`, connected
-    /// first when it is not; its id. A connection to a network process
-    /// that has since been replaced gets one more try on a new one.
-    pub fn fetch(&self, conn: &mut Option<NetConn>, session: u32, f: Frame) -> io::Result<u64> {
-        if let Some(c) = conn.as_mut()
-            && let Ok(id) = c.fetch(f.clone())
-        {
-            return Ok(id);
-        }
-        conn.insert(self.connect(session)?).fetch(f)
     }
 
     /// Drops a page's registration; its connection is refused after.

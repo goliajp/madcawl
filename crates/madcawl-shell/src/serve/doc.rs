@@ -113,8 +113,10 @@ pub struct Doc {
     encoding: Encoding,
     /// The agent session and the URL its stylesheets are cached for
     scope: (u32, String),
-    /// The linked stylesheets by `href`, kept while its script runs
-    sheets: HashMap<String, Vec<u8>>,
+    /// The linked stylesheets by `href`, kept while its script runs,
+    /// and those its script linked that were asked for (`late_sheets.rs`)
+    pub(crate) sheets: HashMap<String, Vec<u8>>,
+    pub(crate) late: super::late_sheets::LateSheets,
     /// Script changed what the styles and geometry were made from
     stale: bool,
     /// Where the dropped geometry's viewport was, for the next one
@@ -176,7 +178,8 @@ impl Doc {
         let device = Device { width: size.0 as f64, height: size.1 as f64, ..Device::default() };
         let styles = style_document_cached(&dom, device, encoding, links, &SHEETS, scope);
         let (scope, sheets) = ((session, url.to_owned()), HashMap::new());
-        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, stale: false, scrolled: (0.0, 0.0) }
+        let late = Default::default();
+        Doc { dom, styles, geometry: None, size, layouts: 0, laid_out_at: None, encoding, scope, sheets, late, stale: false, scrolled: (0.0, 0.0) }
     }
 
     /// Keep `sheets`, the linked stylesheets, to style the document

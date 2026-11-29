@@ -19,6 +19,9 @@ use crate::side::SideRef;
 
 /// Requests asked for or awaited at once in one host.
 pub(crate) const MAX_IN_FLIGHT: usize = 64;
+/// Aborted requests the embedder had taken, kept until it asks; past
+/// it, one more is sent anyway and its response is ignored.
+const MAX_ABORTED: usize = 4 * MAX_IN_FLIGHT;
 
 /// Whether cookies go with a request and are stored from its responses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,12 +105,14 @@ pub(crate) struct Fetches<E: Engine> {
     pub waiting: HashMap<u64, Owner<E>>,
     /// Responses whose task is queued.
     done: HashMap<u64, Option<FetchResponse>>,
+    /// Requests the embedder took that no one waits on any more
+    aborted: Vec<u64>,
     next: u64,
 }
 
 impl<E: Engine> Fetches<E> {
     pub(crate) fn new() -> Self {
-        Fetches { requests: Vec::new(), waiting: HashMap::new(), done: HashMap::new(), next: 0 }
+        Fetches { requests: Vec::new(), waiting: HashMap::new(), done: HashMap::new(), aborted: Vec::new(), next: 0 }
     }
 }
 
@@ -134,7 +139,14 @@ impl<E: Engine> DomHost<E> {
 
     /// Stop waiting on request `id`: what arrives for it is dropped.
     pub(crate) fn cancel_fetch(&mut self, e: &mut E, id: u64) {
+        let asked = self.fetches.requests.len();
         self.fetches.requests.retain(|r| r.id != id);
+        // one the embedder took and has not answered: callers may have
+        // taken it out of `waiting` already
+        let taken = asked == self.fetches.requests.len() && !self.fetches.done.contains_key(&id);
+        if taken && self.fetches.aborted.len() < MAX_ABORTED {
+            self.fetches.aborted.push(id);
+        }
         self.fetches.done.remove(&id);
         match self.fetches.waiting.remove(&id) {
             Some(Owner::Xhr { wrapper, .. }) => wrapper.release(e),
@@ -148,6 +160,12 @@ impl<E: Engine> DomHost<E> {
     /// The requests to fetch since the last call.
     pub fn take_fetches(&mut self) -> Vec<FetchRequest> {
         std::mem::take(&mut self.fetches.requests)
+    }
+
+    /// The requests taken since the last call that no one waits on any
+    /// more, which the embedder need not send.
+    pub fn take_aborted_fetches(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.fetches.aborted)
     }
 
     /// Request `id` ended with `response`, or a network error (`None`):
