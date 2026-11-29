@@ -104,3 +104,9 @@ fn an_iframe_document_has_its_own_compat_mode() {
     let src = "const d = document.querySelector('iframe').contentDocument; return [document.compatMode, d.compatMode].join();";
     assert_eq!(run(html, src), "BackCompat,CSS1Compat");
 }
+
+#[test]
+fn a_windowless_document_has_no_focus() {
+    let src = "const d = document.querySelector('iframe').contentDocument; return [document.hasFocus(), d.hasFocus()].join();";
+    assert_eq!(run("<iframe srcdoc='<p>x'></iframe>", src), "false,false");
+}

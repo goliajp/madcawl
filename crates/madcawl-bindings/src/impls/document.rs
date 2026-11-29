@@ -10,7 +10,7 @@ pub(crate) use super::collections::{
     child_element_count, children, first_element_child, get_elements_by_class_name, get_elements_by_tag_name,
     last_element_child,
 };
-pub(crate) use super::document_state::{compat_mode, default_view, ready_state, set_title, title};
+pub(crate) use super::document_state::{compat_mode, default_view, has_focus, ready_state, set_title, title};
 pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
 
 pub(crate) fn document_element<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<NodeId>, Thrown> {

@@ -234,6 +234,8 @@ interface Document : Node {
   [CEReactions] attribute DOMString title;
   // WindowProxy? in the standard
   readonly attribute any defaultView;
+  // the HTML Standard's (document_state.rs)
+  boolean hasFocus();
 
   [NewObject] Element createElement(DOMString localName);
   // an element of the HTML, SVG or MathML namespace with no prefix: no
