@@ -47,7 +47,7 @@ fn names(property: &str) -> impl Iterator<Item = String> {
 
 fn get<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, k: usize) -> Owned<E::Value> {
     run(e, h, |e, h| {
-        let r = this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let r = this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration property getter")?;
         Ok(h.served_value(r, k as u32, |d| {
             let mut out = String::new();
             d.value(property_names()[k], &mut out);
@@ -58,7 +58,7 @@ fn get<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, k: usize) -> Ow
 
 fn set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, v: E::Value, k: usize) -> Owned<E::Value> {
     run(e, h, |e, h| {
-        let r = this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let r = this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration property setter")?;
         let v = dom_string_null_empty(e, h, v)?;
         set_of(e, h, r, property_names()[k], &v, &DomString::empty())
     })

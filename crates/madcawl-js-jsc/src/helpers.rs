@@ -1,51 +1,9 @@
-//! The script helpers each realm makes once, and their order; those
-//! for windows and handlers are in `window_helpers.rs`.
+//! The script helpers each realm makes once; those for windows and
+//! handlers are in `window_helpers.rs`, their order in `helper_order.rs`.
 
-/// The helpers, in the order the script below returns them.
-#[derive(Clone, Copy)]
-pub(crate) enum Helper {
-    Accessor = 0,
-    Method = 1,
-    Constant = 2,
-    Interface = 3,
-    Error = 4,
-    EnqueueAll = 5,
-    WeakRef = 6,
-    Deref = 7,
-    FunctionProto = 8,
-    ObjectProto = 9,
-    Call = 10,
-    Group = 11,
-    Ungroup = 12,
-    DerefAll = 13,
-    Constructor = 14,
-    ErrorProto = 15,
-    Iterable = 16,
-    ErrorInfo = 17,
-    IteratorOf = 18,
-    Lazy = 19,
-    // made by `WINDOW_HELPERS` (`window_helpers.rs`)
-    Proxy = 20,
-    Handler = 21,
-    Named = 22,
-    CrossOrigin = 23,
-    // made by `DATA_HELPERS` (`data_helpers.rs`)
-    ViewRange = 24,
-    OwnEntries = 25,
-    ArrayValues = 26,
-    Clone = 27,
-    Json = 28,
-    React = 29,
-    Freeze = 30,
-}
-
-impl Helper {
-    /// The last of those `HELPERS` makes; `WINDOW_HELPERS` makes those
-    /// up to `LAST_OF_WINDOW`, and `DATA_HELPERS` the rest.
-    pub(crate) const LAST_OF_FIRST: Helper = Helper::Lazy;
-    pub(crate) const LAST_OF_WINDOW: Helper = Helper::CrossOrigin;
-    pub(crate) const LAST: Helper = Helper::Freeze;
-}
+/// The URL the helper scripts are compiled with, so that a frame or an
+/// error of theirs is told from the page's; `HELPERS` spells it too.
+pub(crate) const HELPERS_URL: &str = "madcawl:helpers";
 
 // Page script runs in the realm and may replace any global or
 // prototype member: everything the helpers use is taken when the realm
@@ -104,6 +62,52 @@ pub(crate) const HELPERS: &str = r#"(function () {
     apply(setAdd, g, [w]);
     apply(wmSet, groupOf, [w, g]);
   };
+  const indexOf = String.prototype.indexOf;
+  const lastIndexOf = String.prototype.lastIndexOf;
+  const isInteger = Number.isInteger;
+  const remove = Reflect.deleteProperty;
+  const keep = (x, k, v) => { dp(x, k, ({ __proto__: null, value: v, writable: true, configurable: true })); };
+  const ours = (f) => apply(indexOf, f, ['@madcawl:helpers:']) >= 0;
+  // an error the host or a helper throws. Made here, it would name a
+  // helper as its place: its stack leaves the helpers' frames before the
+  // first other one out, and its sourceURL, line and column are those of
+  // the first frame not a helper's that has a place, `name@url:line:column`
+  // (none when no frame has one). A frame is split at its first '@', so a
+  // function name with an '@' shows the rest of its name before the URL;
+  // line and column, taken from the end, stay right
+  const hostError = (k, m) => {
+    const x = new errors[k](m);
+    const d = R.gopd(x, 'stack');
+    if (d === undefined || typeof d.value !== 'string') return x;
+    let s = d.value;
+    for (;;) {
+      const nl = apply(indexOf, s, ['\n']);
+      if (!ours(nl < 0 ? s : apply(slice, s, [0, nl]))) break;
+      s = nl < 0 ? '' : apply(slice, s, [nl + 1]);
+    }
+    keep(x, 'stack', s);
+    remove(x, 'sourceURL');
+    remove(x, 'line');
+    remove(x, 'column');
+    for (let at = 0; at < s.length;) {
+      let end = apply(indexOf, s, ['\n', at]);
+      if (end < 0) end = s.length;
+      const f = apply(slice, s, [at, end]);
+      at = end + 1;
+      const a = apply(indexOf, f, ['@']);
+      const c = apply(lastIndexOf, f, [':']);
+      const l = c > 0 ? apply(lastIndexOf, f, [':', c - 1]) : -1;
+      if (a < 0 || l <= a || c === l + 1 || c === f.length - 1 || ours(f)) continue;
+      const line = +apply(slice, f, [l + 1, c]);
+      const column = +apply(slice, f, [c + 1]);
+      if (!isInteger(line) || !isInteger(column)) continue;
+      if (l > a + 1) keep(x, 'sourceURL', apply(slice, f, [a + 1, l]));
+      keep(x, 'line', line);
+      keep(x, 'column', column);
+      break;
+    }
+    return x;
+  };
   return [
     (o, n, g, s, unforgeable) => {
       named(g, 'get ' + n, 0);
@@ -121,7 +125,7 @@ pub(crate) const HELPERS: &str = r#"(function () {
       named(i, n, l);
       dp(p, Symbol.toStringTag, ({ __proto__: null, value: n, configurable: true }));
     },
-    (k, m) => new errors[k](m),
+    hostError,
     (jobs) => { for (let i = 0; i < jobs.length; i++) apply(then, resolved, [jobs[i]]); },
     (o) => new WR(o),
     (w) => apply(deref, w, []),
@@ -175,7 +179,7 @@ pub(crate) const HELPERS: &str = r#"(function () {
     (native, p) => {
       const inner = (0, function () {
         'use strict';
-        if (new.target === undefined) throw new errors[0]('Illegal constructor');
+        if (new.target === undefined) throw hostError(0, 'Illegal constructor');
         const o = apply(native, undefined, arguments);
         const q = new.target.prototype;
         if (q !== null && (typeof q === 'object' || typeof q === 'function') && R.proto(o) !== q) R.setProto(o, q);
@@ -197,13 +201,14 @@ pub(crate) const HELPERS: &str = r#"(function () {
       }
     },
     // what `x` says of itself: name, message, sourceURL, line, column,
-    // from own data properties only. An error object is ordinary, and a
-    // proxy is none, so no getter or trap runs; the name comes from the
-    // object or a builtin error prototype on its chain. A string is
-    // its own message; strings are cut to `n` code units
-    (x, n) => {
-      const cut = (v) => (typeof v !== 'string' ? undefined : v.length > n ? apply(slice, v, [0, n]) : v);
-      if (typeof x === 'string') return [undefined, cut(x), undefined, 0, 0];
+    // stack, from own data properties only. An error object is
+    // ordinary, and a proxy is none, so no getter or trap runs; the name
+    // comes from the object or a builtin error prototype on its chain. A
+    // string is its own message; strings are cut to `n` code units, the
+    // stack to `ns`
+    (x, n, ns) => {
+      const cut = (v, m = n) => (typeof v !== 'string' ? undefined : v.length > m ? apply(slice, v, [0, m]) : v);
+      if (typeof x === 'string') return [undefined, cut(x), undefined, 0, 0, undefined];
       if (!isError(x)) return undefined;
       const own = (o, k) => {
         const d = R.gopd(o, k);
@@ -211,7 +216,7 @@ pub(crate) const HELPERS: &str = r#"(function () {
       };
       let name = own(x, 'name');
       for (let p = R.proto(x); name === undefined && builtinError(p); p = R.proto(p)) name = own(p, 'name');
-      return [cut(name), cut(own(x, 'message')), cut(own(x, 'sourceURL')), own(x, 'line'), own(x, 'column')];
+      return [cut(name), cut(own(x, 'message')), cut(own(x, 'sourceURL')), own(x, 'line'), own(x, 'column'), cut(own(x, 'stack'), ns)];
     },
     // the iterator method of an object, by the realm's own @@iterator
     (o) => o[iterator],

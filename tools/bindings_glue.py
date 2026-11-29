@@ -28,7 +28,8 @@ def ident(name):
     return 'r#' + s if s in KEYWORDS else s
 
 
-def glue(fn, iface, body, kind, uses_args=True):
+def glue(fn, iface, body, kind, uses_args=True, member=None):
+    """`member` names the member in the TypeError a wrong `this` throws."""
     head = {
         'ctor': f'fn {fn}<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, {"args" if uses_args else "_args"}: &[E::Value]) -> Owned<E::Value> {{',
         'op': f'fn {fn}<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, {"args" if uses_args else "_args"}: &[E::Value]) -> Owned<E::Value> {{',
@@ -38,7 +39,7 @@ def glue(fn, iface, body, kind, uses_args=True):
     lines = [head, '    cv::run(e, h, |e, h| {']
     if kind != 'ctor':
         kind_of = 'side' if iface['side'] else 'target' if iface['targets'] else 'node'
-        lines.append(f"        let this = cv::this_{kind_of}(e, h, this, &{iface['name']}Class::<E>::DEF)?;")
+        lines.append(f"        let this = cv::this_{kind_of}(e, h, this, &{iface['name']}Class::<E>::DEF, \"{member}\")?;")
     lines += ['        ' + b for b in body]
     lines += ['    })', '}', '']
     call = {
@@ -139,7 +140,7 @@ def interceptor_glue(i, m):
     return [
         f'fn {m}_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {{',
         '    cv::run(e, h, |e, h| {',
-        f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF)?;',
+        f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF, "{n} index getter")?;',
         f'        impls::{m}::{item}(e, h, this, index).map(lists::OrAbsent)',
         '    })', '}', '',
         '// SAFETY: called as the index getter of its table',
@@ -157,7 +158,7 @@ def named_glue(i, m):
     return [
         f'fn {m}_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {{',
         '    cv::run(e, h, |e, h| {',
-        f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF)?;',
+        f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF, "{n} named getter")?;',
         '        let name = e.as_string(name).expect("a property name");',
         f'        impls::{m}::{named}(e, h, this, name).map(lists::OrAbsent)',
         '    })', '}', '',
@@ -170,25 +171,25 @@ def map_glue(i, m):
     """The setter, deleter and names of a named property map: the
     implementation's named_set, named_delete and supported_names."""
     n = i['name']
-    this = f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF)?;'
+    this = lambda what: f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF, "{n} named {what}")?;'
     name = '        let name = e.as_string(name).expect("a property name");'
     value = i['named_setter']['args'][1]['type']
     if value != 'DOMString':
         sys.exit(f'{n}: a named setter takes a DOMString value')
     return [
         f'fn {m}_named_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value, value: E::Value) -> Owned<E::Value> {{',
-        '    cv::run(e, h, |e, h| {', this, name, '        let value = cv::dom_string(e, h, value)?;',
+        '    cv::run(e, h, |e, h| {', this('setter'), name, '        let value = cv::dom_string(e, h, value)?;',
         f'        impls::{m}::named_set(e, h, this, name, value)', '    })', '}', '',
         '// SAFETY: called as the named setter of its table',
         f'unsafe extern "C" fn {m}_named_set_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64, value: u64) -> u64 {{ unsafe {{ shell::named_set(ctx, this, name, value, {m}_named_set::<E>) }} }}',
         '',
         f'fn {m}_named_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {{',
-        '    cv::run(e, h, |e, h| {', this, name, f'        impls::{m}::named_delete(e, h, this, name)', '    })', '}', '',
+        '    cv::run(e, h, |e, h| {', this('deleter'), name, f'        impls::{m}::named_delete(e, h, this, name)', '    })', '}', '',
         '// SAFETY: called as the named deleter of its table',
         f'unsafe extern "C" fn {m}_named_delete_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 {{ unsafe {{ shell::named(ctx, this, name, {m}_named_delete::<E>) }} }}',
         '',
         f'fn {m}_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {{',
-        '    cv::run(e, h, |e, h| {', this, f'        impls::{m}::supported_names(e, h, this)', '    })', '}', '',
+        '    cv::run(e, h, |e, h| {', this('property names'), f'        impls::{m}::supported_names(e, h, this)', '    })', '}', '',
         '// SAFETY: called as the names of its table',
         f'unsafe extern "C" fn {m}_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 {{ unsafe {{ shell::get(ctx, this, {m}_names::<E>) }} }}',
         '']

@@ -130,6 +130,35 @@ var t; try { window.dispatchEvent({}); } catch (x) { t = x.name; }
     h.close(&mut e);
 }
 
+/// An abort event is trusted: dispatched again by script it is not,
+/// but only once dispatchEvent's own check passed, so that dispatching
+/// it from its own listener throws and leaves it trusted.
+#[test]
+fn dispatch_event_untrusts_an_event_only_once_it_may_dispatch_it() {
+    let (mut e, mut h) = page("<p>x</p>");
+    let src = "var log = []; var saved; var ac = new AbortController();
+ac.signal.addEventListener('abort', (ev) => {
+  saved = ev;
+  for (const t of [document, window]) {
+    try { t.dispatchEvent(ev); log.push('none'); } catch (x) { log.push(x.name + ':' + ev.isTrusted); }
+  }
+});
+ac.abort();
+log.push(saved.isTrusted);
+document.addEventListener('abort', (ev) => log.push('doc:' + ev.isTrusted));
+document.dispatchEvent(saved);
+log.push(saved.isTrusted);
+var w = new AbortController(); var again;
+w.signal.addEventListener('abort', (ev) => { again = ev; });
+w.abort();
+window.addEventListener('abort', (ev) => log.push('win:' + ev.isTrusted));
+window.dispatchEvent(again);
+log.join()";
+    let want = "InvalidStateError:true,InvalidStateError:true,true,doc:false,false,win:false";
+    assert_eq!(eval(&mut e, &mut h, src), want);
+    h.close(&mut e);
+}
+
 fn collect_everything(e: &mut Jsc, h: &mut DomHost<Jsc>) {
     scrub();
     e.collect_now();

@@ -59,7 +59,7 @@ impl<E: Engine> NamedNodeMapClass<E> {
 
 fn named_node_map_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap index getter")?;
         impls::named_node_map::item(e, h, this, index).map(lists::OrAbsent)
     })
 }
@@ -76,7 +76,7 @@ unsafe extern "C" fn named_node_map_count_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn named_node_map_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap named getter")?;
         let name = e.as_string(name).expect("a property name");
         impls::named_node_map::get_named_item(e, h, this, name).map(lists::OrAbsent)
     })
@@ -87,7 +87,7 @@ unsafe extern "C" fn named_node_map_named_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn named_node_map_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.length getter")?;
         impls::named_node_map::length(e, h, this)
     })
 }
@@ -97,7 +97,7 @@ unsafe extern "C" fn named_node_map_get_length_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn named_node_map_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.item")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::named_node_map::item(e, h, this, a0)
@@ -109,7 +109,7 @@ unsafe extern "C" fn named_node_map_item_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn named_node_map_get_named_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.getNamedItem")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::named_node_map::get_named_item(e, h, this, a0)
@@ -121,7 +121,7 @@ unsafe extern "C" fn named_node_map_get_named_item_abi<E: Engine>(ctx: *mut Ctx,
 
 fn named_node_map_get_named_item_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.getNamedItemNS")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -134,7 +134,7 @@ unsafe extern "C" fn named_node_map_get_named_item_ns_abi<E: Engine>(ctx: *mut C
 
 fn named_node_map_set_named_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.setNamedItem")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &AttrClass::<E>::DEF)?;
         impls::named_node_map::set_named_item(e, h, this, a0)
@@ -146,7 +146,7 @@ unsafe extern "C" fn named_node_map_set_named_item_abi<E: Engine>(ctx: *mut Ctx,
 
 fn named_node_map_set_named_item_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.setNamedItemNS")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &AttrClass::<E>::DEF)?;
         impls::named_node_map::set_named_item_ns(e, h, this, a0)
@@ -158,7 +158,7 @@ unsafe extern "C" fn named_node_map_set_named_item_ns_abi<E: Engine>(ctx: *mut C
 
 fn named_node_map_remove_named_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.removeNamedItem")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::named_node_map::remove_named_item(e, h, this, a0)
@@ -170,7 +170,7 @@ unsafe extern "C" fn named_node_map_remove_named_item_abi<E: Engine>(ctx: *mut C
 
 fn named_node_map_remove_named_item_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap.removeNamedItemNS")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -224,7 +224,7 @@ impl<E: Engine> CSSStyleDeclarationClass<E> {
 
 fn css_style_declaration_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration index getter")?;
         impls::css_style_declaration::item(e, h, this, index).map(lists::OrAbsent)
     })
 }
@@ -241,7 +241,7 @@ unsafe extern "C" fn css_style_declaration_count_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn css_style_declaration_get_css_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.cssText getter")?;
         impls::css_style_declaration::css_text(e, h, this)
     })
 }
@@ -251,7 +251,7 @@ unsafe extern "C" fn css_style_declaration_get_css_text_abi<E: Engine>(ctx: *mut
 
 fn css_style_declaration_set_css_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.cssText setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::css_style_declaration::set_css_text(e, h, this, value)
     })
@@ -262,7 +262,7 @@ unsafe extern "C" fn css_style_declaration_set_css_text_abi<E: Engine>(ctx: *mut
 
 fn css_style_declaration_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.length getter")?;
         impls::css_style_declaration::length(e, h, this)
     })
 }
@@ -272,7 +272,7 @@ unsafe extern "C" fn css_style_declaration_get_length_abi<E: Engine>(ctx: *mut C
 
 fn css_style_declaration_get_parent_rule<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.parentRule getter")?;
         impls::css_style_declaration::parent_rule(e, h, this)
     })
 }
@@ -282,7 +282,7 @@ unsafe extern "C" fn css_style_declaration_get_parent_rule_abi<E: Engine>(ctx: *
 
 fn css_style_declaration_get_css_float<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.cssFloat getter")?;
         impls::css_style_declaration::css_float(e, h, this)
     })
 }
@@ -292,7 +292,7 @@ unsafe extern "C" fn css_style_declaration_get_css_float_abi<E: Engine>(ctx: *mu
 
 fn css_style_declaration_set_css_float<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.cssFloat setter")?;
         let value = cv::dom_string_null_empty(e, h, value)?;
         impls::css_style_declaration::set_css_float(e, h, this, value)
     })
@@ -303,7 +303,7 @@ unsafe extern "C" fn css_style_declaration_set_css_float_abi<E: Engine>(ctx: *mu
 
 fn css_style_declaration_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.item")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::css_style_declaration::item(e, h, this, a0).map(cv::or_empty)
@@ -315,7 +315,7 @@ unsafe extern "C" fn css_style_declaration_item_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn css_style_declaration_get_property_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.getPropertyValue")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::css_style_declaration::get_property_value(e, h, this, a0)
@@ -327,7 +327,7 @@ unsafe extern "C" fn css_style_declaration_get_property_value_abi<E: Engine>(ctx
 
 fn css_style_declaration_get_property_priority<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.getPropertyPriority")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::css_style_declaration::get_property_priority(e, h, this, a0)
@@ -339,7 +339,7 @@ unsafe extern "C" fn css_style_declaration_get_property_priority_abi<E: Engine>(
 
 fn css_style_declaration_set_property<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.setProperty")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string_null_empty(e, h, cv::arg::<E>(args, 1))?;
@@ -353,7 +353,7 @@ unsafe extern "C" fn css_style_declaration_set_property_abi<E: Engine>(ctx: *mut
 
 fn css_style_declaration_remove_property<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration.removeProperty")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::css_style_declaration::remove_property(e, h, this, a0)
@@ -370,7 +370,7 @@ impl<E: Engine> EventTargetClass<E> {
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "EventTarget",
         id: ClassId(3),
-        last: ClassId(31),
+        last: ClassId(32),
         parent: None,
         attributes: &[],
         operations: &[
@@ -390,7 +390,7 @@ impl<E: Engine> EventTargetClass<E> {
 
 fn event_target_add_event_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF)?;
+        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF, "EventTarget.addEventListener")?;
         cv::need(e, args, 2)?;
         let a0 = cv::atom(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::callback_or_null(e, cv::arg::<E>(args, 1))?;
@@ -404,7 +404,7 @@ unsafe extern "C" fn event_target_add_event_listener_abi<E: Engine>(ctx: *mut Ct
 
 fn event_target_remove_event_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF)?;
+        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF, "EventTarget.removeEventListener")?;
         cv::need(e, args, 2)?;
         let a0 = cv::atom(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::callback_or_null(e, cv::arg::<E>(args, 1))?;
@@ -418,7 +418,7 @@ unsafe extern "C" fn event_target_remove_event_listener_abi<E: Engine>(ctx: *mut
 
 fn event_target_dispatch_event<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF)?;
+        let this = cv::this_target(e, h, this, &EventTargetClass::<E>::DEF, "EventTarget.dispatchEvent")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &EventClass::<E>::DEF)?;
         impls::event_target::dispatch_event(e, h, this, a0)
@@ -437,14 +437,107 @@ fn event_target_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn event_target_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, event_target_constructor::<E>) } }
 
+pub struct MediaQueryListClass<E>(PhantomData<E>);
+
+impl<E: Engine> MediaQueryListClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "MediaQueryList",
+        id: ClassId(4),
+        last: ClassId(4),
+        parent: Some(&EventTargetClass::<E>::DEF),
+        attributes: &[
+            Attribute { name: "media", get: unsafe { Bound::host_fn(media_query_list_get_media_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "matches", get: unsafe { Bound::host_fn(media_query_list_get_matches_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "onchange", get: unsafe { Bound::host_fn(media_query_list_get_onchange_abi::<E>) }, set: Some(unsafe { Bound::host_fn(media_query_list_set_onchange_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+        ],
+        operations: &[
+            Operation { name: "addListener", length: 1, call: unsafe { Bound::host_fn(media_query_list_add_listener_abi::<E>) }, sig: Signature { args: &[IdlType::Callback], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "removeListener", length: 1, call: unsafe { Bound::host_fn(media_query_list_remove_listener_abi::<E>) }, sig: Signature { args: &[IdlType::Callback], result: IdlType::Undefined, effects: Effects::THROWS } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn media_query_list_get_media<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.media getter")?;
+        impls::media_query_list::media(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_get_media_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, media_query_list_get_media::<E>) } }
+
+fn media_query_list_get_matches<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.matches getter")?;
+        impls::media_query_list::matches(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_get_matches_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, media_query_list_get_matches::<E>) } }
+
+fn media_query_list_get_onchange<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.onchange getter")?;
+        impls::media_query_list::onchange(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_get_onchange_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, media_query_list_get_onchange::<E>) } }
+
+fn media_query_list_set_onchange<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.onchange setter")?;
+        let value = cv::event_handler::<E>(e, value);
+        impls::media_query_list::set_onchange(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_set_onchange_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, media_query_list_set_onchange::<E>) } }
+
+fn media_query_list_add_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.addListener")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::callback_or_null(e, cv::arg::<E>(args, 0))?;
+        impls::media_query_list::add_listener(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_add_listener_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, media_query_list_add_listener::<E>) } }
+
+fn media_query_list_remove_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListClass::<E>::DEF, "MediaQueryList.removeListener")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::callback_or_null(e, cv::arg::<E>(args, 0))?;
+        impls::media_query_list::remove_listener(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_remove_listener_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, media_query_list_remove_listener::<E>) } }
+
 pub struct AbortSignalClass<E>(PhantomData<E>);
 
 impl<E: Engine> AbortSignalClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "AbortSignal",
-        id: ClassId(4),
-        last: ClassId(4),
+        id: ClassId(5),
+        last: ClassId(5),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "aborted", get: unsafe { Bound::host_fn(abort_signal_get_aborted_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -469,7 +562,7 @@ impl<E: Engine> AbortSignalClass<E> {
 
 fn abort_signal_get_aborted<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF, "AbortSignal.aborted getter")?;
         impls::abort_signal::aborted(e, h, this)
     })
 }
@@ -479,7 +572,7 @@ unsafe extern "C" fn abort_signal_get_aborted_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn abort_signal_get_reason<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF, "AbortSignal.reason getter")?;
         impls::abort_signal::reason(e, h, this)
     })
 }
@@ -489,7 +582,7 @@ unsafe extern "C" fn abort_signal_get_reason_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn abort_signal_get_onabort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF, "AbortSignal.onabort getter")?;
         impls::abort_signal::onabort(e, h, this)
     })
 }
@@ -499,7 +592,7 @@ unsafe extern "C" fn abort_signal_get_onabort_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn abort_signal_set_onabort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF, "AbortSignal.onabort setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::abort_signal::set_onabort(e, h, this, value)
     })
@@ -510,7 +603,7 @@ unsafe extern "C" fn abort_signal_set_onabort_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn abort_signal_throw_if_aborted<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortSignalClass::<E>::DEF, "AbortSignal.throwIfAborted")?;
         impls::abort_signal::throw_if_aborted(e, h, this)
     })
 }
@@ -545,8 +638,8 @@ impl<E: Engine> NodeClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Node",
-        id: ClassId(5),
-        last: ClassId(28),
+        id: ClassId(6),
+        last: ClassId(29),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "nodeType", get: unsafe { Bound::host_fn(node_get_node_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -590,7 +683,7 @@ impl<E: Engine> NodeClass<E> {
 
 fn node_get_node_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.nodeType getter")?;
         impls::node::node_type(e, h, this)
     })
 }
@@ -600,7 +693,7 @@ unsafe extern "C" fn node_get_node_type_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn node_get_node_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.nodeName getter")?;
         impls::node::node_name(e, h, this)
     })
 }
@@ -610,7 +703,7 @@ unsafe extern "C" fn node_get_node_name_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn node_get_is_connected<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.isConnected getter")?;
         impls::node::is_connected(e, h, this)
     })
 }
@@ -620,7 +713,7 @@ unsafe extern "C" fn node_get_is_connected_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn node_get_owner_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.ownerDocument getter")?;
         impls::node::owner_document(e, h, this)
     })
 }
@@ -630,7 +723,7 @@ unsafe extern "C" fn node_get_owner_document_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn node_get_parent_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.parentNode getter")?;
         impls::node::parent_node(e, h, this)
     })
 }
@@ -640,7 +733,7 @@ unsafe extern "C" fn node_get_parent_node_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn node_get_parent_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.parentElement getter")?;
         impls::node::parent_element(e, h, this)
     })
 }
@@ -650,7 +743,7 @@ unsafe extern "C" fn node_get_parent_element_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn node_get_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.childNodes getter")?;
         impls::node::child_nodes(e, h, this)
     })
 }
@@ -660,7 +753,7 @@ unsafe extern "C" fn node_get_child_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn node_get_first_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.firstChild getter")?;
         impls::node::first_child(e, h, this)
     })
 }
@@ -670,7 +763,7 @@ unsafe extern "C" fn node_get_first_child_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn node_get_last_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.lastChild getter")?;
         impls::node::last_child(e, h, this)
     })
 }
@@ -680,7 +773,7 @@ unsafe extern "C" fn node_get_last_child_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn node_get_previous_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.previousSibling getter")?;
         impls::node::previous_sibling(e, h, this)
     })
 }
@@ -690,7 +783,7 @@ unsafe extern "C" fn node_get_previous_sibling_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn node_get_next_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.nextSibling getter")?;
         impls::node::next_sibling(e, h, this)
     })
 }
@@ -700,7 +793,7 @@ unsafe extern "C" fn node_get_next_sibling_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn node_get_text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.textContent getter")?;
         impls::node::text_content(e, h, this)
     })
 }
@@ -710,7 +803,7 @@ unsafe extern "C" fn node_get_text_content_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn node_set_text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.textContent setter")?;
         let value = cv::dom_string_or_null(e, h, value)?;
         impls::node::set_text_content(e, h, this, value)
     })
@@ -721,7 +814,7 @@ unsafe extern "C" fn node_set_text_content_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn node_has_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.hasChildNodes")?;
         impls::node::has_child_nodes(e, h, this)
     })
 }
@@ -731,7 +824,7 @@ unsafe extern "C" fn node_has_child_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn node_contains<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.contains")?;
         cv::need(e, args, 1)?;
         let a0 = cv::node_or_null(e, h, cv::arg::<E>(args, 0), &NodeClass::<E>::DEF)?;
         impls::node::contains(e, h, this, a0)
@@ -743,7 +836,7 @@ unsafe extern "C" fn node_contains_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv
 
 fn node_insert_before<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.insertBefore")?;
         cv::need(e, args, 2)?;
         let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &NodeClass::<E>::DEF)?;
         let a1 = cv::node_or_null(e, h, cv::arg::<E>(args, 1), &NodeClass::<E>::DEF)?;
@@ -756,7 +849,7 @@ unsafe extern "C" fn node_insert_before_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn node_append_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.appendChild")?;
         cv::need(e, args, 1)?;
         let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &NodeClass::<E>::DEF)?;
         impls::node::append_child(e, h, this, a0)
@@ -768,7 +861,7 @@ unsafe extern "C" fn node_append_child_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn node_remove_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.removeChild")?;
         cv::need(e, args, 1)?;
         let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &NodeClass::<E>::DEF)?;
         impls::node::remove_child(e, h, this, a0)
@@ -784,8 +877,8 @@ impl<E: Engine> AttrClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Attr",
-        id: ClassId(6),
-        last: ClassId(6),
+        id: ClassId(7),
+        last: ClassId(7),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "namespaceURI", get: unsafe { Bound::host_fn(attr_get_namespace_uri_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableString, get: Effects::NONE, set: Effects::NONE } },
@@ -822,7 +915,7 @@ impl<E: Engine> AttrClass<E> {
 
 fn attr_get_namespace_uri<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.namespaceURI getter")?;
         impls::attr::namespace_uri(e, h, this)
     })
 }
@@ -832,7 +925,7 @@ unsafe extern "C" fn attr_get_namespace_uri_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn attr_get_prefix<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.prefix getter")?;
         impls::attr::prefix(e, h, this)
     })
 }
@@ -842,7 +935,7 @@ unsafe extern "C" fn attr_get_prefix_abi<E: Engine>(ctx: *mut Ctx, this: u64, _:
 
 fn attr_get_local_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.localName getter")?;
         impls::attr::local_name(e, h, this)
     })
 }
@@ -852,7 +945,7 @@ unsafe extern "C" fn attr_get_local_name_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn attr_get_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.name getter")?;
         impls::attr::name(e, h, this)
     })
 }
@@ -862,7 +955,7 @@ unsafe extern "C" fn attr_get_name_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *
 
 fn attr_get_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.value getter")?;
         impls::attr::value(e, h, this)
     })
 }
@@ -872,7 +965,7 @@ unsafe extern "C" fn attr_get_value_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: 
 
 fn attr_set_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.value setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::attr::set_value(e, h, this, value)
     })
@@ -883,7 +976,7 @@ unsafe extern "C" fn attr_set_value_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn attr_get_owner_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.ownerElement getter")?;
         impls::attr::owner_element(e, h, this)
     })
 }
@@ -893,7 +986,7 @@ unsafe extern "C" fn attr_get_owner_element_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn attr_get_specified<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.specified getter")?;
         impls::attr::specified(e, h, this)
     })
 }
@@ -903,7 +996,7 @@ unsafe extern "C" fn attr_get_specified_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn attr_get_node_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.nodeType getter")?;
         impls::attr::node_type(e, h, this)
     })
 }
@@ -913,7 +1006,7 @@ unsafe extern "C" fn attr_get_node_type_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn attr_get_node_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.nodeName getter")?;
         impls::attr::node_name(e, h, this)
     })
 }
@@ -923,7 +1016,7 @@ unsafe extern "C" fn attr_get_node_name_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn attr_get_is_connected<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.isConnected getter")?;
         impls::attr::is_connected(e, h, this)
     })
 }
@@ -933,7 +1026,7 @@ unsafe extern "C" fn attr_get_is_connected_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn attr_get_owner_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.ownerDocument getter")?;
         impls::attr::owner_document(e, h, this)
     })
 }
@@ -943,7 +1036,7 @@ unsafe extern "C" fn attr_get_owner_document_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn attr_get_parent_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.parentNode getter")?;
         impls::attr::parent_node(e, h, this)
     })
 }
@@ -953,7 +1046,7 @@ unsafe extern "C" fn attr_get_parent_node_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn attr_get_parent_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.parentElement getter")?;
         impls::attr::parent_element(e, h, this)
     })
 }
@@ -963,7 +1056,7 @@ unsafe extern "C" fn attr_get_parent_element_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn attr_get_first_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.firstChild getter")?;
         impls::attr::first_child(e, h, this)
     })
 }
@@ -973,7 +1066,7 @@ unsafe extern "C" fn attr_get_first_child_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn attr_get_last_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.lastChild getter")?;
         impls::attr::last_child(e, h, this)
     })
 }
@@ -983,7 +1076,7 @@ unsafe extern "C" fn attr_get_last_child_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn attr_get_previous_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.previousSibling getter")?;
         impls::attr::previous_sibling(e, h, this)
     })
 }
@@ -993,7 +1086,7 @@ unsafe extern "C" fn attr_get_previous_sibling_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn attr_get_next_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.nextSibling getter")?;
         impls::attr::next_sibling(e, h, this)
     })
 }
@@ -1003,7 +1096,7 @@ unsafe extern "C" fn attr_get_next_sibling_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn attr_get_text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.textContent getter")?;
         impls::attr::text_content(e, h, this)
     })
 }
@@ -1013,7 +1106,7 @@ unsafe extern "C" fn attr_get_text_content_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn attr_set_text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.textContent setter")?;
         let value = cv::dom_string_or_null(e, h, value)?;
         impls::attr::set_text_content(e, h, this, value)
     })
@@ -1024,7 +1117,7 @@ unsafe extern "C" fn attr_set_text_content_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn attr_has_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.hasChildNodes")?;
         impls::attr::has_child_nodes(e, h, this)
     })
 }
@@ -1038,8 +1131,8 @@ impl<E: Engine> ElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Element",
-        id: ClassId(7),
-        last: ClassId(23),
+        id: ClassId(8),
+        last: ClassId(24),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "localName", get: unsafe { Bound::host_fn(element_get_local_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -1095,7 +1188,7 @@ impl<E: Engine> ElementClass<E> {
 
 fn element_get_local_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.localName getter")?;
         impls::element::local_name(e, h, this)
     })
 }
@@ -1105,7 +1198,7 @@ unsafe extern "C" fn element_get_local_name_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_tag_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.tagName getter")?;
         impls::element::tag_name(e, h, this)
     })
 }
@@ -1115,7 +1208,7 @@ unsafe extern "C" fn element_get_tag_name_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn element_get_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.id getter")?;
         impls::element::id(e, h, this)
     })
 }
@@ -1125,7 +1218,7 @@ unsafe extern "C" fn element_get_id_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: 
 
 fn element_set_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.id setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::element::set_id(e, h, this, value)
     })
@@ -1136,7 +1229,7 @@ unsafe extern "C" fn element_set_id_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn element_get_class_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.className getter")?;
         impls::element::class_name(e, h, this)
     })
 }
@@ -1146,7 +1239,7 @@ unsafe extern "C" fn element_get_class_name_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_set_class_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.className setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::element::set_class_name(e, h, this, value)
     })
@@ -1157,7 +1250,7 @@ unsafe extern "C" fn element_set_class_name_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_class_list<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.classList getter")?;
         impls::element::class_list(e, h, this)
     })
 }
@@ -1167,7 +1260,7 @@ unsafe extern "C" fn element_get_class_list_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_set_class_list<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.classList setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::element::set_class_list(e, h, this, value)
     })
@@ -1178,7 +1271,7 @@ unsafe extern "C" fn element_set_class_list_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_style<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.style getter")?;
         impls::element::style(e, h, this)
     })
 }
@@ -1188,7 +1281,7 @@ unsafe extern "C" fn element_get_style_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn element_set_style<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.style setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::element::set_style(e, h, this, value)
     })
@@ -1199,7 +1292,7 @@ unsafe extern "C" fn element_set_style_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn element_get_dataset<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.dataset getter")?;
         impls::element::dataset(e, h, this)
     })
 }
@@ -1209,7 +1302,7 @@ unsafe extern "C" fn element_get_dataset_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn element_get_inner_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.innerHTML getter")?;
         impls::element::inner_html(e, h, this)
     })
 }
@@ -1219,7 +1312,7 @@ unsafe extern "C" fn element_get_inner_html_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_set_inner_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.innerHTML setter")?;
         let value = cv::dom_string_null_empty(e, h, value)?;
         impls::element::set_inner_html(e, h, this, value)
     })
@@ -1230,7 +1323,7 @@ unsafe extern "C" fn element_set_inner_html_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_outer_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.outerHTML getter")?;
         impls::element::outer_html(e, h, this)
     })
 }
@@ -1240,7 +1333,7 @@ unsafe extern "C" fn element_get_outer_html_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_set_outer_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.outerHTML setter")?;
         let value = cv::dom_string_null_empty(e, h, value)?;
         impls::element::set_outer_html(e, h, this, value)
     })
@@ -1251,7 +1344,7 @@ unsafe extern "C" fn element_set_outer_html_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_attributes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.attributes getter")?;
         impls::element::attributes(e, h, this)
     })
 }
@@ -1261,7 +1354,7 @@ unsafe extern "C" fn element_get_attributes_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_previous_element_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.previousElementSibling getter")?;
         impls::element::previous_element_sibling(e, h, this)
     })
 }
@@ -1271,7 +1364,7 @@ unsafe extern "C" fn element_get_previous_element_sibling_abi<E: Engine>(ctx: *m
 
 fn element_get_next_element_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.nextElementSibling getter")?;
         impls::element::next_element_sibling(e, h, this)
     })
 }
@@ -1281,7 +1374,7 @@ unsafe extern "C" fn element_get_next_element_sibling_abi<E: Engine>(ctx: *mut C
 
 fn element_get_children<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.children getter")?;
         impls::element::children(e, h, this)
     })
 }
@@ -1291,7 +1384,7 @@ unsafe extern "C" fn element_get_children_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn element_get_first_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.firstElementChild getter")?;
         impls::element::first_element_child(e, h, this)
     })
 }
@@ -1301,7 +1394,7 @@ unsafe extern "C" fn element_get_first_element_child_abi<E: Engine>(ctx: *mut Ct
 
 fn element_get_last_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.lastElementChild getter")?;
         impls::element::last_element_child(e, h, this)
     })
 }
@@ -1311,7 +1404,7 @@ unsafe extern "C" fn element_get_last_element_child_abi<E: Engine>(ctx: *mut Ctx
 
 fn element_get_child_element_count<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.childElementCount getter")?;
         impls::element::child_element_count(e, h, this)
     })
 }
@@ -1321,7 +1414,7 @@ unsafe extern "C" fn element_get_child_element_count_abi<E: Engine>(ctx: *mut Ct
 
 fn element_has_attributes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.hasAttributes")?;
         impls::element::has_attributes(e, h, this)
     })
 }
@@ -1331,7 +1424,7 @@ unsafe extern "C" fn element_has_attributes_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_get_attribute_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getAttributeNames")?;
         impls::element::get_attribute_names(e, h, this)
     })
 }
@@ -1341,7 +1434,7 @@ unsafe extern "C" fn element_get_attribute_names_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn element_get_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getAttribute")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::get_attribute(e, h, this, a0)
@@ -1353,7 +1446,7 @@ unsafe extern "C" fn element_get_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn element_set_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.setAttribute")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -1366,7 +1459,7 @@ unsafe extern "C" fn element_set_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn element_remove_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.removeAttribute")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::remove_attribute(e, h, this, a0)
@@ -1378,7 +1471,7 @@ unsafe extern "C" fn element_remove_attribute_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn element_toggle_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.toggleAttribute")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -1391,7 +1484,7 @@ unsafe extern "C" fn element_toggle_attribute_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn element_has_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.hasAttribute")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::has_attribute(e, h, this, a0)
@@ -1403,7 +1496,7 @@ unsafe extern "C" fn element_has_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn element_get_attribute_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getAttributeNode")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::get_attribute_node(e, h, this, a0)
@@ -1415,7 +1508,7 @@ unsafe extern "C" fn element_get_attribute_node_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn element_get_attribute_node_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getAttributeNodeNS")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -1428,7 +1521,7 @@ unsafe extern "C" fn element_get_attribute_node_ns_abi<E: Engine>(ctx: *mut Ctx,
 
 fn element_set_attribute_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.setAttributeNode")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &AttrClass::<E>::DEF)?;
         impls::element::set_attribute_node(e, h, this, a0)
@@ -1440,7 +1533,7 @@ unsafe extern "C" fn element_set_attribute_node_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn element_set_attribute_node_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.setAttributeNodeNS")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &AttrClass::<E>::DEF)?;
         impls::element::set_attribute_node_ns(e, h, this, a0)
@@ -1452,7 +1545,7 @@ unsafe extern "C" fn element_set_attribute_node_ns_abi<E: Engine>(ctx: *mut Ctx,
 
 fn element_remove_attribute_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.removeAttributeNode")?;
         cv::need(e, args, 1)?;
         let a0 = cv::side(e, h, cv::arg::<E>(args, 0), &AttrClass::<E>::DEF)?;
         impls::element::remove_attribute_node(e, h, this, a0)
@@ -1464,7 +1557,7 @@ unsafe extern "C" fn element_remove_attribute_node_abi<E: Engine>(ctx: *mut Ctx,
 
 fn element_closest<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.closest")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::closest(e, h, this, a0)
@@ -1476,7 +1569,7 @@ unsafe extern "C" fn element_closest_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn element_matches<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.matches")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::matches(e, h, this, a0)
@@ -1488,7 +1581,7 @@ unsafe extern "C" fn element_matches_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn element_webkit_matches_selector<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.webkitMatchesSelector")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::webkit_matches_selector(e, h, this, a0)
@@ -1500,7 +1593,7 @@ unsafe extern "C" fn element_webkit_matches_selector_abi<E: Engine>(ctx: *mut Ct
 
 fn element_get_elements_by_tag_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getElementsByTagName")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::get_elements_by_tag_name(e, h, this, a0)
@@ -1512,7 +1605,7 @@ unsafe extern "C" fn element_get_elements_by_tag_name_abi<E: Engine>(ctx: *mut C
 
 fn element_get_elements_by_class_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getElementsByClassName")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::get_elements_by_class_name(e, h, this, a0)
@@ -1524,7 +1617,7 @@ unsafe extern "C" fn element_get_elements_by_class_name_abi<E: Engine>(ctx: *mut
 
 fn element_remove<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.remove")?;
         impls::element::remove(e, h, this)
     })
 }
@@ -1534,7 +1627,7 @@ unsafe extern "C" fn element_remove_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn element_prepend<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.prepend")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::element::prepend(e, h, this, a0)
@@ -1546,7 +1639,7 @@ unsafe extern "C" fn element_prepend_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn element_append<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.append")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::element::append(e, h, this, a0)
@@ -1558,7 +1651,7 @@ unsafe extern "C" fn element_append_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn element_query_selector<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.querySelector")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::query_selector(e, h, this, a0)
@@ -1570,7 +1663,7 @@ unsafe extern "C" fn element_query_selector_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn element_query_selector_all<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.querySelectorAll")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::element::query_selector_all(e, h, this, a0)
@@ -1586,8 +1679,8 @@ impl<E: Engine> HTMLElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLElement",
-        id: ClassId(8),
-        last: ClassId(23),
+        id: ClassId(9),
+        last: ClassId(24),
         parent: Some(&ElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "title", get: unsafe { Bound::host_fn(html_element_get_title_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_element_set_title_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -1612,7 +1705,7 @@ impl<E: Engine> HTMLElementClass<E> {
 
 fn html_element_get_title<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.title getter")?;
         impls::html_element::title(e, h, this)
     })
 }
@@ -1622,7 +1715,7 @@ unsafe extern "C" fn html_element_get_title_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn html_element_set_title<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.title setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_element::set_title(e, h, this, value)
     })
@@ -1633,7 +1726,7 @@ unsafe extern "C" fn html_element_set_title_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn html_element_get_lang<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.lang getter")?;
         impls::html_element::lang(e, h, this)
     })
 }
@@ -1643,7 +1736,7 @@ unsafe extern "C" fn html_element_get_lang_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn html_element_set_lang<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.lang setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_element::set_lang(e, h, this, value)
     })
@@ -1654,7 +1747,7 @@ unsafe extern "C" fn html_element_set_lang_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn html_element_get_dir<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.dir getter")?;
         impls::html_element::dir(e, h, this)
     })
 }
@@ -1664,7 +1757,7 @@ unsafe extern "C" fn html_element_get_dir_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn html_element_set_dir<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.dir setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_element::set_dir(e, h, this, value)
     })
@@ -1675,7 +1768,7 @@ unsafe extern "C" fn html_element_set_dir_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn html_element_get_hidden<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.hidden getter")?;
         impls::html_element::hidden(e, h, this)
     })
 }
@@ -1685,7 +1778,7 @@ unsafe extern "C" fn html_element_get_hidden_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn html_element_set_hidden<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.hidden setter")?;
         impls::html_element::set_hidden(e, h, this, value)
     })
 }
@@ -1695,7 +1788,7 @@ unsafe extern "C" fn html_element_set_hidden_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn html_element_get_nonce<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.nonce getter")?;
         impls::html_element::nonce(e, h, this)
     })
 }
@@ -1705,7 +1798,7 @@ unsafe extern "C" fn html_element_get_nonce_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn html_element_set_nonce<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.nonce setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_element::set_nonce(e, h, this, value)
     })
@@ -1716,7 +1809,7 @@ unsafe extern "C" fn html_element_set_nonce_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn html_element_get_onclick<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onclick getter")?;
         impls::html_element::onclick(e, h, this)
     })
 }
@@ -1726,7 +1819,7 @@ unsafe extern "C" fn html_element_get_onclick_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn html_element_set_onclick<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onclick setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::html_element::set_onclick(e, h, this, value)
     })
@@ -1737,7 +1830,7 @@ unsafe extern "C" fn html_element_set_onclick_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn html_element_get_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onerror getter")?;
         impls::html_element::onerror(e, h, this)
     })
 }
@@ -1747,7 +1840,7 @@ unsafe extern "C" fn html_element_get_onerror_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn html_element_set_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onerror setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::html_element::set_onerror(e, h, this, value)
     })
@@ -1758,7 +1851,7 @@ unsafe extern "C" fn html_element_set_onerror_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn html_element_get_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onload getter")?;
         impls::html_element::onload(e, h, this)
     })
 }
@@ -1768,7 +1861,7 @@ unsafe extern "C" fn html_element_get_onload_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn html_element_set_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.onload setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::html_element::set_onload(e, h, this, value)
     })
@@ -1783,8 +1876,8 @@ impl<E: Engine> HTMLUnknownElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLUnknownElement",
-        id: ClassId(9),
-        last: ClassId(9),
+        id: ClassId(10),
+        last: ClassId(10),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -1804,8 +1897,8 @@ impl<E: Engine> HTMLHtmlElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLHtmlElement",
-        id: ClassId(10),
-        last: ClassId(10),
+        id: ClassId(11),
+        last: ClassId(11),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -1825,8 +1918,8 @@ impl<E: Engine> HTMLHeadElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLHeadElement",
-        id: ClassId(11),
-        last: ClassId(11),
+        id: ClassId(12),
+        last: ClassId(12),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -1846,8 +1939,8 @@ impl<E: Engine> HTMLBodyElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLBodyElement",
-        id: ClassId(12),
-        last: ClassId(12),
+        id: ClassId(13),
+        last: ClassId(13),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onerror", get: unsafe { Bound::host_fn(html_body_element_get_onerror_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_body_element_set_onerror_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -1866,7 +1959,7 @@ impl<E: Engine> HTMLBodyElementClass<E> {
 
 fn html_body_element_get_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF, "HTMLBodyElement.onerror getter")?;
         impls::html_body_element::onerror(e, h, this)
     })
 }
@@ -1876,7 +1969,7 @@ unsafe extern "C" fn html_body_element_get_onerror_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_body_element_set_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF, "HTMLBodyElement.onerror setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::html_body_element::set_onerror(e, h, this, value)
     })
@@ -1887,7 +1980,7 @@ unsafe extern "C" fn html_body_element_set_onerror_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_body_element_get_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF, "HTMLBodyElement.onload getter")?;
         impls::html_body_element::onload(e, h, this)
     })
 }
@@ -1897,7 +1990,7 @@ unsafe extern "C" fn html_body_element_get_onload_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_body_element_set_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLBodyElementClass::<E>::DEF, "HTMLBodyElement.onload setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::html_body_element::set_onload(e, h, this, value)
     })
@@ -1912,8 +2005,8 @@ impl<E: Engine> HTMLDivElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLDivElement",
-        id: ClassId(13),
-        last: ClassId(13),
+        id: ClassId(14),
+        last: ClassId(14),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -1933,8 +2026,8 @@ impl<E: Engine> HTMLSpanElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLSpanElement",
-        id: ClassId(14),
-        last: ClassId(14),
+        id: ClassId(15),
+        last: ClassId(15),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -1954,8 +2047,8 @@ impl<E: Engine> HTMLAnchorElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLAnchorElement",
-        id: ClassId(15),
-        last: ClassId(15),
+        id: ClassId(16),
+        last: ClassId(16),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "target", get: unsafe { Bound::host_fn(html_anchor_element_get_target_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_anchor_element_set_target_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -1975,7 +2068,7 @@ impl<E: Engine> HTMLAnchorElementClass<E> {
 
 fn html_anchor_element_get_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.target getter")?;
         impls::html_anchor_element::target(e, h, this)
     })
 }
@@ -1985,7 +2078,7 @@ unsafe extern "C" fn html_anchor_element_get_target_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_anchor_element_set_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.target setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_anchor_element::set_target(e, h, this, value)
     })
@@ -1996,7 +2089,7 @@ unsafe extern "C" fn html_anchor_element_set_target_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_anchor_element_get_rel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.rel getter")?;
         impls::html_anchor_element::rel(e, h, this)
     })
 }
@@ -2006,7 +2099,7 @@ unsafe extern "C" fn html_anchor_element_get_rel_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_anchor_element_set_rel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.rel setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_anchor_element::set_rel(e, h, this, value)
     })
@@ -2017,7 +2110,7 @@ unsafe extern "C" fn html_anchor_element_set_rel_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_anchor_element_get_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.href getter")?;
         impls::html_anchor_element::href(e, h, this)
     })
 }
@@ -2027,7 +2120,7 @@ unsafe extern "C" fn html_anchor_element_get_href_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_anchor_element_set_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLAnchorElementClass::<E>::DEF, "HTMLAnchorElement.href setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_anchor_element::set_href(e, h, this, value)
     })
@@ -2042,8 +2135,8 @@ impl<E: Engine> HTMLLinkElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLLinkElement",
-        id: ClassId(16),
-        last: ClassId(16),
+        id: ClassId(17),
+        last: ClassId(17),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(html_link_element_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_link_element_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2062,7 +2155,7 @@ impl<E: Engine> HTMLLinkElementClass<E> {
 
 fn html_link_element_get_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF, "HTMLLinkElement.href getter")?;
         impls::html_link_element::href(e, h, this)
     })
 }
@@ -2072,7 +2165,7 @@ unsafe extern "C" fn html_link_element_get_href_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_link_element_set_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF, "HTMLLinkElement.href setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_link_element::set_href(e, h, this, value)
     })
@@ -2083,7 +2176,7 @@ unsafe extern "C" fn html_link_element_set_href_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_link_element_get_rel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF, "HTMLLinkElement.rel getter")?;
         impls::html_link_element::rel(e, h, this)
     })
 }
@@ -2093,7 +2186,7 @@ unsafe extern "C" fn html_link_element_get_rel_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn html_link_element_set_rel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLLinkElementClass::<E>::DEF, "HTMLLinkElement.rel setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_link_element::set_rel(e, h, this, value)
     })
@@ -2108,8 +2201,8 @@ impl<E: Engine> HTMLStyleElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLStyleElement",
-        id: ClassId(17),
-        last: ClassId(17),
+        id: ClassId(18),
+        last: ClassId(18),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -2129,8 +2222,8 @@ impl<E: Engine> HTMLImageElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLImageElement",
-        id: ClassId(18),
-        last: ClassId(18),
+        id: ClassId(19),
+        last: ClassId(19),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "alt", get: unsafe { Bound::host_fn(html_image_element_get_alt_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_image_element_set_alt_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2149,7 +2242,7 @@ impl<E: Engine> HTMLImageElementClass<E> {
 
 fn html_image_element_get_alt<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF, "HTMLImageElement.alt getter")?;
         impls::html_image_element::alt(e, h, this)
     })
 }
@@ -2159,7 +2252,7 @@ unsafe extern "C" fn html_image_element_get_alt_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_image_element_set_alt<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF, "HTMLImageElement.alt setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_image_element::set_alt(e, h, this, value)
     })
@@ -2170,7 +2263,7 @@ unsafe extern "C" fn html_image_element_set_alt_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_image_element_get_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF, "HTMLImageElement.src getter")?;
         impls::html_image_element::src(e, h, this)
     })
 }
@@ -2180,7 +2273,7 @@ unsafe extern "C" fn html_image_element_get_src_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_image_element_set_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLImageElementClass::<E>::DEF, "HTMLImageElement.src setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_image_element::set_src(e, h, this, value)
     })
@@ -2195,8 +2288,8 @@ impl<E: Engine> HTMLIFrameElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLIFrameElement",
-        id: ClassId(19),
-        last: ClassId(19),
+        id: ClassId(20),
+        last: ClassId(20),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "src", get: unsafe { Bound::host_fn(html_iframe_element_get_src_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_iframe_element_set_src_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2220,7 +2313,7 @@ impl<E: Engine> HTMLIFrameElementClass<E> {
 
 fn html_iframe_element_get_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.src getter")?;
         impls::html_iframe_element::src(e, h, this)
     })
 }
@@ -2230,7 +2323,7 @@ unsafe extern "C" fn html_iframe_element_get_src_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_iframe_element_set_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.src setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_iframe_element::set_src(e, h, this, value)
     })
@@ -2241,7 +2334,7 @@ unsafe extern "C" fn html_iframe_element_set_src_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_iframe_element_get_srcdoc<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.srcdoc getter")?;
         impls::html_iframe_element::srcdoc(e, h, this)
     })
 }
@@ -2251,7 +2344,7 @@ unsafe extern "C" fn html_iframe_element_get_srcdoc_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_iframe_element_set_srcdoc<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.srcdoc setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_iframe_element::set_srcdoc(e, h, this, value)
     })
@@ -2262,7 +2355,7 @@ unsafe extern "C" fn html_iframe_element_set_srcdoc_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_iframe_element_get_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.name getter")?;
         impls::html_iframe_element::name(e, h, this)
     })
 }
@@ -2272,7 +2365,7 @@ unsafe extern "C" fn html_iframe_element_get_name_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_iframe_element_set_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.name setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_iframe_element::set_name(e, h, this, value)
     })
@@ -2283,7 +2376,7 @@ unsafe extern "C" fn html_iframe_element_set_name_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_iframe_element_get_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.width getter")?;
         impls::html_iframe_element::width(e, h, this)
     })
 }
@@ -2293,7 +2386,7 @@ unsafe extern "C" fn html_iframe_element_get_width_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_iframe_element_set_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.width setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_iframe_element::set_width(e, h, this, value)
     })
@@ -2304,7 +2397,7 @@ unsafe extern "C" fn html_iframe_element_set_width_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_iframe_element_get_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.height getter")?;
         impls::html_iframe_element::height(e, h, this)
     })
 }
@@ -2314,7 +2407,7 @@ unsafe extern "C" fn html_iframe_element_get_height_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_iframe_element_set_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.height setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_iframe_element::set_height(e, h, this, value)
     })
@@ -2325,7 +2418,7 @@ unsafe extern "C" fn html_iframe_element_set_height_abi<E: Engine>(ctx: *mut Ctx
 
 fn html_iframe_element_get_content_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.contentDocument getter")?;
         impls::html_iframe_element::content_document(e, h, this)
     })
 }
@@ -2335,7 +2428,7 @@ unsafe extern "C" fn html_iframe_element_get_content_document_abi<E: Engine>(ctx
 
 fn html_iframe_element_get_content_window<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLIFrameElementClass::<E>::DEF, "HTMLIFrameElement.contentWindow getter")?;
         impls::html_iframe_element::content_window(e, h, this)
     })
 }
@@ -2349,8 +2442,8 @@ impl<E: Engine> HTMLObjectElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLObjectElement",
-        id: ClassId(20),
-        last: ClassId(20),
+        id: ClassId(21),
+        last: ClassId(21),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -2370,8 +2463,8 @@ impl<E: Engine> HTMLButtonElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLButtonElement",
-        id: ClassId(21),
-        last: ClassId(21),
+        id: ClassId(22),
+        last: ClassId(22),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -2391,8 +2484,8 @@ impl<E: Engine> HTMLInputElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLInputElement",
-        id: ClassId(22),
-        last: ClassId(22),
+        id: ClassId(23),
+        last: ClassId(23),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -2412,8 +2505,8 @@ impl<E: Engine> HTMLScriptElementClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLScriptElement",
-        id: ClassId(23),
-        last: ClassId(23),
+        id: ClassId(24),
+        last: ClassId(24),
         parent: Some(&HTMLElementClass::<E>::DEF),
         attributes: &[
             Attribute { name: "src", get: unsafe { Bound::host_fn(html_script_element_get_src_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_script_element_set_src_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2435,7 +2528,7 @@ impl<E: Engine> HTMLScriptElementClass<E> {
 
 fn html_script_element_get_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.src getter")?;
         impls::html_script_element::src(e, h, this)
     })
 }
@@ -2445,7 +2538,7 @@ unsafe extern "C" fn html_script_element_get_src_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_script_element_set_src<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.src setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_script_element::set_src(e, h, this, value)
     })
@@ -2456,7 +2549,7 @@ unsafe extern "C" fn html_script_element_set_src_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn html_script_element_get_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.type getter")?;
         impls::html_script_element::r#type(e, h, this)
     })
 }
@@ -2466,7 +2559,7 @@ unsafe extern "C" fn html_script_element_get_type_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_script_element_set_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.type setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_script_element::set_type(e, h, this, value)
     })
@@ -2477,7 +2570,7 @@ unsafe extern "C" fn html_script_element_set_type_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_script_element_get_async<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.async getter")?;
         impls::html_script_element::r#async(e, h, this)
     })
 }
@@ -2487,7 +2580,7 @@ unsafe extern "C" fn html_script_element_get_async_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_script_element_set_async<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.async setter")?;
         let value = e.to_boolean(value);
         impls::html_script_element::set_async(e, h, this, value)
     })
@@ -2498,7 +2591,7 @@ unsafe extern "C" fn html_script_element_set_async_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_script_element_get_defer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.defer getter")?;
         impls::html_script_element::defer(e, h, this)
     })
 }
@@ -2508,7 +2601,7 @@ unsafe extern "C" fn html_script_element_get_defer_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_script_element_set_defer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.defer setter")?;
         let value = e.to_boolean(value);
         impls::html_script_element::set_defer(e, h, this, value)
     })
@@ -2519,7 +2612,7 @@ unsafe extern "C" fn html_script_element_set_defer_abi<E: Engine>(ctx: *mut Ctx,
 
 fn html_script_element_get_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.text getter")?;
         impls::html_script_element::text(e, h, this)
     })
 }
@@ -2529,7 +2622,7 @@ unsafe extern "C" fn html_script_element_get_text_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn html_script_element_set_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &HTMLScriptElementClass::<E>::DEF, "HTMLScriptElement.text setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::html_script_element::set_text(e, h, this, value)
     })
@@ -2544,8 +2637,8 @@ impl<E: Engine> DocumentClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Document",
-        id: ClassId(24),
-        last: ClassId(24),
+        id: ClassId(25),
+        last: ClassId(25),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "documentElement", get: unsafe { Bound::host_fn(document_get_document_element_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
@@ -2591,7 +2684,7 @@ impl<E: Engine> DocumentClass<E> {
 
 fn document_get_document_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.documentElement getter")?;
         impls::document::document_element(e, h, this)
     })
 }
@@ -2601,7 +2694,7 @@ unsafe extern "C" fn document_get_document_element_abi<E: Engine>(ctx: *mut Ctx,
 
 fn document_get_current_script<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.currentScript getter")?;
         impls::document::current_script(e, h, this)
     })
 }
@@ -2611,7 +2704,7 @@ unsafe extern "C" fn document_get_current_script_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn document_get_location<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.location getter")?;
         impls::document::location(e, h, this)
     })
 }
@@ -2621,7 +2714,7 @@ unsafe extern "C" fn document_get_location_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn document_set_location<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.location setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::document::set_location(e, h, this, value)
     })
@@ -2632,7 +2725,7 @@ unsafe extern "C" fn document_set_location_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn document_get_cookie<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.cookie getter")?;
         impls::document::cookie(e, h, this)
     })
 }
@@ -2642,7 +2735,7 @@ unsafe extern "C" fn document_get_cookie_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn document_set_cookie<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.cookie setter")?;
         let value = cv::dom_string_null_empty(e, h, value)?;
         impls::document::set_cookie(e, h, this, value)
     })
@@ -2653,7 +2746,7 @@ unsafe extern "C" fn document_set_cookie_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn document_get_body<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.body getter")?;
         impls::document::body(e, h, this)
     })
 }
@@ -2663,7 +2756,7 @@ unsafe extern "C" fn document_get_body_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn document_set_body<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.body setter")?;
         let value = cv::node_or_null(e, h, value, &ElementClass::<E>::DEF)?;
         impls::document::set_body(e, h, this, value)
     })
@@ -2674,7 +2767,7 @@ unsafe extern "C" fn document_set_body_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn document_get_head<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.head getter")?;
         impls::document::head(e, h, this)
     })
 }
@@ -2684,7 +2777,7 @@ unsafe extern "C" fn document_get_head_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn document_get_ready_state<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.readyState getter")?;
         impls::document::ready_state(e, h, this)
     })
 }
@@ -2694,7 +2787,7 @@ unsafe extern "C" fn document_get_ready_state_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn document_get_title<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.title getter")?;
         impls::document::title(e, h, this)
     })
 }
@@ -2704,7 +2797,7 @@ unsafe extern "C" fn document_get_title_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn document_set_title<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.title setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::document::set_title(e, h, this, value)
     })
@@ -2715,7 +2808,7 @@ unsafe extern "C" fn document_set_title_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn document_get_default_view<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.defaultView getter")?;
         impls::document::default_view(e, h, this)
     })
 }
@@ -2725,7 +2818,7 @@ unsafe extern "C" fn document_get_default_view_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn document_get_children<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.children getter")?;
         impls::document::children(e, h, this)
     })
 }
@@ -2735,7 +2828,7 @@ unsafe extern "C" fn document_get_children_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn document_get_first_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.firstElementChild getter")?;
         impls::document::first_element_child(e, h, this)
     })
 }
@@ -2745,7 +2838,7 @@ unsafe extern "C" fn document_get_first_element_child_abi<E: Engine>(ctx: *mut C
 
 fn document_get_last_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.lastElementChild getter")?;
         impls::document::last_element_child(e, h, this)
     })
 }
@@ -2755,7 +2848,7 @@ unsafe extern "C" fn document_get_last_element_child_abi<E: Engine>(ctx: *mut Ct
 
 fn document_get_child_element_count<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.childElementCount getter")?;
         impls::document::child_element_count(e, h, this)
     })
 }
@@ -2765,7 +2858,7 @@ unsafe extern "C" fn document_get_child_element_count_abi<E: Engine>(ctx: *mut C
 
 fn document_create_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createElement")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::create_element(e, h, this, a0)
@@ -2777,7 +2870,7 @@ unsafe extern "C" fn document_create_element_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn document_create_element_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createElementNS")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -2790,7 +2883,7 @@ unsafe extern "C" fn document_create_element_ns_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn document_create_document_fragment<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createDocumentFragment")?;
         impls::document::create_document_fragment(e, h, this)
     })
 }
@@ -2800,7 +2893,7 @@ unsafe extern "C" fn document_create_document_fragment_abi<E: Engine>(ctx: *mut 
 
 fn document_create_text_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createTextNode")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::create_text_node(e, h, this, a0)
@@ -2812,7 +2905,7 @@ unsafe extern "C" fn document_create_text_node_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn document_create_comment<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createComment")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::create_comment(e, h, this, a0)
@@ -2824,7 +2917,7 @@ unsafe extern "C" fn document_create_comment_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn document_create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createAttribute")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::create_attribute(e, h, this, a0)
@@ -2836,7 +2929,7 @@ unsafe extern "C" fn document_create_attribute_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn document_get_element_by_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.getElementById")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::get_element_by_id(e, h, this, a0)
@@ -2848,7 +2941,7 @@ unsafe extern "C" fn document_get_element_by_id_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn document_get_elements_by_tag_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.getElementsByTagName")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::get_elements_by_tag_name(e, h, this, a0)
@@ -2860,7 +2953,7 @@ unsafe extern "C" fn document_get_elements_by_tag_name_abi<E: Engine>(ctx: *mut 
 
 fn document_get_elements_by_class_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.getElementsByClassName")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::get_elements_by_class_name(e, h, this, a0)
@@ -2872,7 +2965,7 @@ unsafe extern "C" fn document_get_elements_by_class_name_abi<E: Engine>(ctx: *mu
 
 fn document_create_event<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createEvent")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::create_event(e, h, this, a0)
@@ -2884,7 +2977,7 @@ unsafe extern "C" fn document_create_event_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn document_prepend<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.prepend")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::document::prepend(e, h, this, a0)
@@ -2896,7 +2989,7 @@ unsafe extern "C" fn document_prepend_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn document_append<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.append")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::document::append(e, h, this, a0)
@@ -2908,7 +3001,7 @@ unsafe extern "C" fn document_append_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn document_query_selector<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.querySelector")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::query_selector(e, h, this, a0)
@@ -2920,7 +3013,7 @@ unsafe extern "C" fn document_query_selector_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn document_query_selector_all<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.querySelectorAll")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::query_selector_all(e, h, this, a0)
@@ -2932,7 +3025,7 @@ unsafe extern "C" fn document_query_selector_all_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn document_write<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.write")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document::write(e, h, this, a0)
@@ -2948,8 +3041,8 @@ impl<E: Engine> DocumentFragmentClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DocumentFragment",
-        id: ClassId(25),
-        last: ClassId(25),
+        id: ClassId(26),
+        last: ClassId(26),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "children", get: unsafe { Bound::host_fn(document_fragment_get_children_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
@@ -2976,7 +3069,7 @@ impl<E: Engine> DocumentFragmentClass<E> {
 
 fn document_fragment_get_children<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.children getter")?;
         impls::document_fragment::children(e, h, this)
     })
 }
@@ -2986,7 +3079,7 @@ unsafe extern "C" fn document_fragment_get_children_abi<E: Engine>(ctx: *mut Ctx
 
 fn document_fragment_get_first_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.firstElementChild getter")?;
         impls::document_fragment::first_element_child(e, h, this)
     })
 }
@@ -2996,7 +3089,7 @@ unsafe extern "C" fn document_fragment_get_first_element_child_abi<E: Engine>(ct
 
 fn document_fragment_get_last_element_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.lastElementChild getter")?;
         impls::document_fragment::last_element_child(e, h, this)
     })
 }
@@ -3006,7 +3099,7 @@ unsafe extern "C" fn document_fragment_get_last_element_child_abi<E: Engine>(ctx
 
 fn document_fragment_get_child_element_count<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.childElementCount getter")?;
         impls::document_fragment::child_element_count(e, h, this)
     })
 }
@@ -3016,7 +3109,7 @@ unsafe extern "C" fn document_fragment_get_child_element_count_abi<E: Engine>(ct
 
 fn document_fragment_get_element_by_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.getElementById")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document_fragment::get_element_by_id(e, h, this, a0)
@@ -3028,7 +3121,7 @@ unsafe extern "C" fn document_fragment_get_element_by_id_abi<E: Engine>(ctx: *mu
 
 fn document_fragment_prepend<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.prepend")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::document_fragment::prepend(e, h, this, a0)
@@ -3040,7 +3133,7 @@ unsafe extern "C" fn document_fragment_prepend_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn document_fragment_append<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.append")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(v); }
         impls::document_fragment::append(e, h, this, a0)
@@ -3052,7 +3145,7 @@ unsafe extern "C" fn document_fragment_append_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn document_fragment_query_selector<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.querySelector")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document_fragment::query_selector(e, h, this, a0)
@@ -3064,7 +3157,7 @@ unsafe extern "C" fn document_fragment_query_selector_abi<E: Engine>(ctx: *mut C
 
 fn document_fragment_query_selector_all<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &DocumentFragmentClass::<E>::DEF, "DocumentFragment.querySelectorAll")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::document_fragment::query_selector_all(e, h, this, a0)
@@ -3089,8 +3182,8 @@ impl<E: Engine> CharacterDataClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "CharacterData",
-        id: ClassId(26),
-        last: ClassId(28),
+        id: ClassId(27),
+        last: ClassId(29),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "data", get: unsafe { Bound::host_fn(character_data_get_data_abi::<E>) }, set: Some(unsafe { Bound::host_fn(character_data_set_data_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -3118,7 +3211,7 @@ impl<E: Engine> CharacterDataClass<E> {
 
 fn character_data_get_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.data getter")?;
         impls::character_data::data(e, h, this)
     })
 }
@@ -3128,7 +3221,7 @@ unsafe extern "C" fn character_data_get_data_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn character_data_set_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.data setter")?;
         let value = cv::dom_string_null_empty(e, h, value)?;
         impls::character_data::set_data(e, h, this, value)
     })
@@ -3139,7 +3232,7 @@ unsafe extern "C" fn character_data_set_data_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn character_data_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.length getter")?;
         impls::character_data::length(e, h, this)
     })
 }
@@ -3149,7 +3242,7 @@ unsafe extern "C" fn character_data_get_length_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn character_data_get_previous_element_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.previousElementSibling getter")?;
         impls::character_data::previous_element_sibling(e, h, this)
     })
 }
@@ -3159,7 +3252,7 @@ unsafe extern "C" fn character_data_get_previous_element_sibling_abi<E: Engine>(
 
 fn character_data_get_next_element_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.nextElementSibling getter")?;
         impls::character_data::next_element_sibling(e, h, this)
     })
 }
@@ -3169,7 +3262,7 @@ unsafe extern "C" fn character_data_get_next_element_sibling_abi<E: Engine>(ctx:
 
 fn character_data_substring_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.substringData")?;
         cv::need(e, args, 2)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::to_uint32(e, h, cv::arg::<E>(args, 1))?;
@@ -3182,7 +3275,7 @@ unsafe extern "C" fn character_data_substring_data_abi<E: Engine>(ctx: *mut Ctx,
 
 fn character_data_append_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.appendData")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::character_data::append_data(e, h, this, a0)
@@ -3194,7 +3287,7 @@ unsafe extern "C" fn character_data_append_data_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn character_data_insert_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.insertData")?;
         cv::need(e, args, 2)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -3207,7 +3300,7 @@ unsafe extern "C" fn character_data_insert_data_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn character_data_delete_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.deleteData")?;
         cv::need(e, args, 2)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::to_uint32(e, h, cv::arg::<E>(args, 1))?;
@@ -3220,7 +3313,7 @@ unsafe extern "C" fn character_data_delete_data_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn character_data_replace_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.replaceData")?;
         cv::need(e, args, 3)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::to_uint32(e, h, cv::arg::<E>(args, 1))?;
@@ -3234,7 +3327,7 @@ unsafe extern "C" fn character_data_replace_data_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn character_data_remove<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &CharacterDataClass::<E>::DEF, "CharacterData.remove")?;
         impls::character_data::remove(e, h, this)
     })
 }
@@ -3248,8 +3341,8 @@ impl<E: Engine> TextClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Text",
-        id: ClassId(27),
-        last: ClassId(27),
+        id: ClassId(28),
+        last: ClassId(28),
         parent: Some(&CharacterDataClass::<E>::DEF),
         attributes: &[
             Attribute { name: "wholeText", get: unsafe { Bound::host_fn(text_get_whole_text_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -3269,7 +3362,7 @@ impl<E: Engine> TextClass<E> {
 
 fn text_get_whole_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &TextClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &TextClass::<E>::DEF, "Text.wholeText getter")?;
         impls::text::whole_text(e, h, this)
     })
 }
@@ -3279,7 +3372,7 @@ unsafe extern "C" fn text_get_whole_text_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn text_split_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &TextClass::<E>::DEF)?;
+        let this = cv::this_node(e, h, this, &TextClass::<E>::DEF, "Text.splitText")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::text::split_text(e, h, this, a0)
@@ -3305,8 +3398,8 @@ impl<E: Engine> CommentClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Comment",
-        id: ClassId(28),
-        last: ClassId(28),
+        id: ClassId(29),
+        last: ClassId(29),
         parent: Some(&CharacterDataClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -3336,8 +3429,8 @@ impl<E: Engine> WorkerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Worker",
-        id: ClassId(29),
-        last: ClassId(29),
+        id: ClassId(30),
+        last: ClassId(30),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onmessage", get: unsafe { Bound::host_fn(worker_get_onmessage_abi::<E>) }, set: Some(unsafe { Bound::host_fn(worker_set_onmessage_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -3360,7 +3453,7 @@ impl<E: Engine> WorkerClass<E> {
 
 fn worker_get_onmessage<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onmessage getter")?;
         impls::worker::onmessage(e, h, this)
     })
 }
@@ -3370,7 +3463,7 @@ unsafe extern "C" fn worker_get_onmessage_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn worker_set_onmessage<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onmessage setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::worker::set_onmessage(e, h, this, value)
     })
@@ -3381,7 +3474,7 @@ unsafe extern "C" fn worker_set_onmessage_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn worker_get_onmessageerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onmessageerror getter")?;
         impls::worker::onmessageerror(e, h, this)
     })
 }
@@ -3391,7 +3484,7 @@ unsafe extern "C" fn worker_get_onmessageerror_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn worker_set_onmessageerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onmessageerror setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::worker::set_onmessageerror(e, h, this, value)
     })
@@ -3402,7 +3495,7 @@ unsafe extern "C" fn worker_set_onmessageerror_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn worker_get_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onerror getter")?;
         impls::worker::onerror(e, h, this)
     })
 }
@@ -3412,7 +3505,7 @@ unsafe extern "C" fn worker_get_onerror_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn worker_set_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.onerror setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::worker::set_onerror(e, h, this, value)
     })
@@ -3423,7 +3516,7 @@ unsafe extern "C" fn worker_set_onerror_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn worker_terminate<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.terminate")?;
         impls::worker::terminate(e, h, this)
     })
 }
@@ -3433,7 +3526,7 @@ unsafe extern "C" fn worker_terminate_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn worker_post_message<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WorkerClass::<E>::DEF, "Worker.postMessage")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
@@ -3462,8 +3555,8 @@ impl<E: Engine> XMLHttpRequestEventTargetClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "XMLHttpRequestEventTarget",
-        id: ClassId(30),
-        last: ClassId(31),
+        id: ClassId(31),
+        last: ClassId(32),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onloadstart", get: unsafe { Bound::host_fn(xml_http_request_event_target_get_onloadstart_abi::<E>) }, set: Some(unsafe { Bound::host_fn(xml_http_request_event_target_set_onloadstart_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -3487,7 +3580,7 @@ impl<E: Engine> XMLHttpRequestEventTargetClass<E> {
 
 fn xml_http_request_event_target_get_onloadstart<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onloadstart getter")?;
         impls::xml_http_request_event_target::onloadstart(e, h, this)
     })
 }
@@ -3497,7 +3590,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onloadstart_abi<E: Engine
 
 fn xml_http_request_event_target_set_onloadstart<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onloadstart setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onloadstart(e, h, this, value)
     })
@@ -3508,7 +3601,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_onloadstart_abi<E: Engine
 
 fn xml_http_request_event_target_get_onprogress<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onprogress getter")?;
         impls::xml_http_request_event_target::onprogress(e, h, this)
     })
 }
@@ -3518,7 +3611,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onprogress_abi<E: Engine>
 
 fn xml_http_request_event_target_set_onprogress<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onprogress setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onprogress(e, h, this, value)
     })
@@ -3529,7 +3622,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_onprogress_abi<E: Engine>
 
 fn xml_http_request_event_target_get_onabort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onabort getter")?;
         impls::xml_http_request_event_target::onabort(e, h, this)
     })
 }
@@ -3539,7 +3632,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onabort_abi<E: Engine>(ct
 
 fn xml_http_request_event_target_set_onabort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onabort setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onabort(e, h, this, value)
     })
@@ -3550,7 +3643,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_onabort_abi<E: Engine>(ct
 
 fn xml_http_request_event_target_get_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onerror getter")?;
         impls::xml_http_request_event_target::onerror(e, h, this)
     })
 }
@@ -3560,7 +3653,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onerror_abi<E: Engine>(ct
 
 fn xml_http_request_event_target_set_onerror<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onerror setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onerror(e, h, this, value)
     })
@@ -3571,7 +3664,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_onerror_abi<E: Engine>(ct
 
 fn xml_http_request_event_target_get_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onload getter")?;
         impls::xml_http_request_event_target::onload(e, h, this)
     })
 }
@@ -3581,7 +3674,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onload_abi<E: Engine>(ctx
 
 fn xml_http_request_event_target_set_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onload setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onload(e, h, this, value)
     })
@@ -3592,7 +3685,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_onload_abi<E: Engine>(ctx
 
 fn xml_http_request_event_target_get_ontimeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.ontimeout getter")?;
         impls::xml_http_request_event_target::ontimeout(e, h, this)
     })
 }
@@ -3602,7 +3695,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_ontimeout_abi<E: Engine>(
 
 fn xml_http_request_event_target_set_ontimeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.ontimeout setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_ontimeout(e, h, this, value)
     })
@@ -3613,7 +3706,7 @@ unsafe extern "C" fn xml_http_request_event_target_set_ontimeout_abi<E: Engine>(
 
 fn xml_http_request_event_target_get_onloadend<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onloadend getter")?;
         impls::xml_http_request_event_target::onloadend(e, h, this)
     })
 }
@@ -3623,7 +3716,7 @@ unsafe extern "C" fn xml_http_request_event_target_get_onloadend_abi<E: Engine>(
 
 fn xml_http_request_event_target_set_onloadend<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestEventTargetClass::<E>::DEF, "XMLHttpRequestEventTarget.onloadend setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request_event_target::set_onloadend(e, h, this, value)
     })
@@ -3638,8 +3731,8 @@ impl<E: Engine> XMLHttpRequestClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "XMLHttpRequest",
-        id: ClassId(31),
-        last: ClassId(31),
+        id: ClassId(32),
+        last: ClassId(32),
         parent: Some(&XMLHttpRequestEventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onreadystatechange", get: unsafe { Bound::host_fn(xml_http_request_get_onreadystatechange_abi::<E>) }, set: Some(unsafe { Bound::host_fn(xml_http_request_set_onreadystatechange_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -3680,7 +3773,7 @@ impl<E: Engine> XMLHttpRequestClass<E> {
 
 fn xml_http_request_get_onreadystatechange<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.onreadystatechange getter")?;
         impls::xml_http_request::onreadystatechange(e, h, this)
     })
 }
@@ -3690,7 +3783,7 @@ unsafe extern "C" fn xml_http_request_get_onreadystatechange_abi<E: Engine>(ctx:
 
 fn xml_http_request_set_onreadystatechange<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.onreadystatechange setter")?;
         let value = cv::event_handler::<E>(e, value);
         impls::xml_http_request::set_onreadystatechange(e, h, this, value)
     })
@@ -3701,7 +3794,7 @@ unsafe extern "C" fn xml_http_request_set_onreadystatechange_abi<E: Engine>(ctx:
 
 fn xml_http_request_get_ready_state<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.readyState getter")?;
         impls::xml_http_request::ready_state(e, h, this)
     })
 }
@@ -3711,7 +3804,7 @@ unsafe extern "C" fn xml_http_request_get_ready_state_abi<E: Engine>(ctx: *mut C
 
 fn xml_http_request_get_timeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.timeout getter")?;
         impls::xml_http_request::timeout(e, h, this)
     })
 }
@@ -3721,7 +3814,7 @@ unsafe extern "C" fn xml_http_request_get_timeout_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn xml_http_request_set_timeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.timeout setter")?;
         let value = cv::to_uint32(e, h, value)?;
         impls::xml_http_request::set_timeout(e, h, this, value)
     })
@@ -3732,7 +3825,7 @@ unsafe extern "C" fn xml_http_request_set_timeout_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn xml_http_request_get_with_credentials<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.withCredentials getter")?;
         impls::xml_http_request::with_credentials(e, h, this)
     })
 }
@@ -3742,7 +3835,7 @@ unsafe extern "C" fn xml_http_request_get_with_credentials_abi<E: Engine>(ctx: *
 
 fn xml_http_request_set_with_credentials<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.withCredentials setter")?;
         let value = e.to_boolean(value);
         impls::xml_http_request::set_with_credentials(e, h, this, value)
     })
@@ -3753,7 +3846,7 @@ unsafe extern "C" fn xml_http_request_set_with_credentials_abi<E: Engine>(ctx: *
 
 fn xml_http_request_get_response_url<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.responseURL getter")?;
         impls::xml_http_request::response_url(e, h, this)
     })
 }
@@ -3763,7 +3856,7 @@ unsafe extern "C" fn xml_http_request_get_response_url_abi<E: Engine>(ctx: *mut 
 
 fn xml_http_request_get_status<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.status getter")?;
         impls::xml_http_request::status(e, h, this)
     })
 }
@@ -3773,7 +3866,7 @@ unsafe extern "C" fn xml_http_request_get_status_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn xml_http_request_get_status_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.statusText getter")?;
         impls::xml_http_request::status_text(e, h, this)
     })
 }
@@ -3783,7 +3876,7 @@ unsafe extern "C" fn xml_http_request_get_status_text_abi<E: Engine>(ctx: *mut C
 
 fn xml_http_request_get_response_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.responseType getter")?;
         impls::xml_http_request::response_type(e, h, this)
     })
 }
@@ -3793,7 +3886,7 @@ unsafe extern "C" fn xml_http_request_get_response_type_abi<E: Engine>(ctx: *mut
 
 fn xml_http_request_set_response_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.responseType setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::xml_http_request::set_response_type(e, h, this, value)
     })
@@ -3804,7 +3897,7 @@ unsafe extern "C" fn xml_http_request_set_response_type_abi<E: Engine>(ctx: *mut
 
 fn xml_http_request_get_response<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.response getter")?;
         impls::xml_http_request::response(e, h, this)
     })
 }
@@ -3814,7 +3907,7 @@ unsafe extern "C" fn xml_http_request_get_response_abi<E: Engine>(ctx: *mut Ctx,
 
 fn xml_http_request_get_response_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.responseText getter")?;
         impls::xml_http_request::response_text(e, h, this)
     })
 }
@@ -3824,7 +3917,7 @@ unsafe extern "C" fn xml_http_request_get_response_text_abi<E: Engine>(ctx: *mut
 
 fn xml_http_request_open<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.open")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::usv_string(e, h, cv::arg::<E>(args, 1))?;
@@ -3838,7 +3931,7 @@ unsafe extern "C" fn xml_http_request_open_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn xml_http_request_set_request_header<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.setRequestHeader")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -3851,7 +3944,7 @@ unsafe extern "C" fn xml_http_request_set_request_header_abi<E: Engine>(ctx: *mu
 
 fn xml_http_request_send<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.send")?;
         let a0 = cv::any_or_null::<E>(e, cv::arg::<E>(args, 0));
         impls::xml_http_request::send(e, h, this, a0)
     })
@@ -3862,7 +3955,7 @@ unsafe extern "C" fn xml_http_request_send_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn xml_http_request_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.abort")?;
         impls::xml_http_request::abort(e, h, this)
     })
 }
@@ -3872,7 +3965,7 @@ unsafe extern "C" fn xml_http_request_abort_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn xml_http_request_get_response_header<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.getResponseHeader")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::xml_http_request::get_response_header(e, h, this, a0)
@@ -3884,7 +3977,7 @@ unsafe extern "C" fn xml_http_request_get_response_header_abi<E: Engine>(ctx: *m
 
 fn xml_http_request_get_all_response_headers<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.getAllResponseHeaders")?;
         impls::xml_http_request::get_all_response_headers(e, h, this)
     })
 }
@@ -3894,7 +3987,7 @@ unsafe extern "C" fn xml_http_request_get_all_response_headers_abi<E: Engine>(ct
 
 fn xml_http_request_override_mime_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &XMLHttpRequestClass::<E>::DEF, "XMLHttpRequest.overrideMimeType")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::xml_http_request::override_mime_type(e, h, this, a0)
@@ -3919,8 +4012,8 @@ impl<E: Engine> DOMExceptionClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMException",
-        id: ClassId(32),
-        last: ClassId(32),
+        id: ClassId(33),
+        last: ClassId(33),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(dom_exception_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -3966,7 +4059,7 @@ impl<E: Engine> DOMExceptionClass<E> {
 
 fn dom_exception_get_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF, "DOMException.name getter")?;
         impls::dom_exception::name(e, h, this)
     })
 }
@@ -3976,7 +4069,7 @@ unsafe extern "C" fn dom_exception_get_name_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn dom_exception_get_message<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF, "DOMException.message getter")?;
         impls::dom_exception::message(e, h, this)
     })
 }
@@ -3986,7 +4079,7 @@ unsafe extern "C" fn dom_exception_get_message_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn dom_exception_get_code<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMExceptionClass::<E>::DEF, "DOMException.code getter")?;
         impls::dom_exception::code(e, h, this)
     })
 }
@@ -4011,8 +4104,8 @@ impl<E: Engine> EventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Event",
-        id: ClassId(33),
-        last: ClassId(37),
+        id: ClassId(34),
+        last: ClassId(39),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(event_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -4053,7 +4146,7 @@ impl<E: Engine> EventClass<E> {
 
 fn event_get_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.type getter")?;
         impls::event::r#type(e, h, this)
     })
 }
@@ -4063,7 +4156,7 @@ unsafe extern "C" fn event_get_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: 
 
 fn event_get_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.target getter")?;
         impls::event::target(e, h, this)
     })
 }
@@ -4073,7 +4166,7 @@ unsafe extern "C" fn event_get_target_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn event_get_src_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.srcElement getter")?;
         impls::event::src_element(e, h, this)
     })
 }
@@ -4083,7 +4176,7 @@ unsafe extern "C" fn event_get_src_element_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn event_get_current_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.currentTarget getter")?;
         impls::event::current_target(e, h, this)
     })
 }
@@ -4093,7 +4186,7 @@ unsafe extern "C" fn event_get_current_target_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn event_get_event_phase<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.eventPhase getter")?;
         impls::event::event_phase(e, h, this)
     })
 }
@@ -4103,7 +4196,7 @@ unsafe extern "C" fn event_get_event_phase_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn event_get_cancel_bubble<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.cancelBubble getter")?;
         impls::event::cancel_bubble(e, h, this)
     })
 }
@@ -4113,7 +4206,7 @@ unsafe extern "C" fn event_get_cancel_bubble_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn event_set_cancel_bubble<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.cancelBubble setter")?;
         let value = e.to_boolean(value);
         impls::event::set_cancel_bubble(e, h, this, value)
     })
@@ -4124,7 +4217,7 @@ unsafe extern "C" fn event_set_cancel_bubble_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn event_get_bubbles<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.bubbles getter")?;
         impls::event::bubbles(e, h, this)
     })
 }
@@ -4134,7 +4227,7 @@ unsafe extern "C" fn event_get_bubbles_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn event_get_cancelable<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.cancelable getter")?;
         impls::event::cancelable(e, h, this)
     })
 }
@@ -4144,7 +4237,7 @@ unsafe extern "C" fn event_get_cancelable_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn event_get_return_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.returnValue getter")?;
         impls::event::return_value(e, h, this)
     })
 }
@@ -4154,7 +4247,7 @@ unsafe extern "C" fn event_get_return_value_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn event_set_return_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.returnValue setter")?;
         let value = e.to_boolean(value);
         impls::event::set_return_value(e, h, this, value)
     })
@@ -4165,7 +4258,7 @@ unsafe extern "C" fn event_set_return_value_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn event_get_default_prevented<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.defaultPrevented getter")?;
         impls::event::default_prevented(e, h, this)
     })
 }
@@ -4175,7 +4268,7 @@ unsafe extern "C" fn event_get_default_prevented_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn event_get_composed<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.composed getter")?;
         impls::event::composed(e, h, this)
     })
 }
@@ -4185,7 +4278,7 @@ unsafe extern "C" fn event_get_composed_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn event_get_is_trusted<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.isTrusted getter")?;
         impls::event::is_trusted(e, h, this)
     })
 }
@@ -4195,7 +4288,7 @@ unsafe extern "C" fn event_get_is_trusted_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn event_get_time_stamp<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.timeStamp getter")?;
         impls::event::time_stamp(e, h, this)
     })
 }
@@ -4205,7 +4298,7 @@ unsafe extern "C" fn event_get_time_stamp_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn event_composed_path<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.composedPath")?;
         impls::event::composed_path(e, h, this)
     })
 }
@@ -4215,7 +4308,7 @@ unsafe extern "C" fn event_composed_path_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn event_stop_propagation<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.stopPropagation")?;
         impls::event::stop_propagation(e, h, this)
     })
 }
@@ -4225,7 +4318,7 @@ unsafe extern "C" fn event_stop_propagation_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn event_stop_immediate_propagation<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.stopImmediatePropagation")?;
         impls::event::stop_immediate_propagation(e, h, this)
     })
 }
@@ -4235,7 +4328,7 @@ unsafe extern "C" fn event_stop_immediate_propagation_abi<E: Engine>(ctx: *mut C
 
 fn event_prevent_default<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.preventDefault")?;
         impls::event::prevent_default(e, h, this)
     })
 }
@@ -4245,7 +4338,7 @@ unsafe extern "C" fn event_prevent_default_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn event_init_event<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &EventClass::<E>::DEF, "Event.initEvent")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::boolean_or(e, cv::arg::<E>(args, 1), false);
@@ -4269,14 +4362,70 @@ fn event_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn event_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, event_constructor::<E>) } }
 
+pub struct MediaQueryListEventClass<E>(PhantomData<E>);
+
+impl<E: Engine> MediaQueryListEventClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "MediaQueryListEvent",
+        id: ClassId(35),
+        last: ClassId(35),
+        parent: Some(&EventClass::<E>::DEF),
+        attributes: &[
+            Attribute { name: "media", get: unsafe { Bound::host_fn(media_query_list_event_get_media_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "matches", get: unsafe { Bound::host_fn(media_query_list_event_get_matches_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(media_query_list_event_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn media_query_list_event_get_media<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListEventClass::<E>::DEF, "MediaQueryListEvent.media getter")?;
+        impls::media_query_list_event::media(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_event_get_media_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, media_query_list_event_get_media::<E>) } }
+
+fn media_query_list_event_get_matches<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MediaQueryListEventClass::<E>::DEF, "MediaQueryListEvent.matches getter")?;
+        impls::media_query_list_event::matches(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_event_get_matches_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, media_query_list_event_get_matches::<E>) } }
+
+fn media_query_list_event_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::arg::<E>(args, 1);
+        impls::media_query_list_event::constructor(e, h, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn media_query_list_event_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, media_query_list_event_constructor::<E>) } }
+
 pub struct CustomEventClass<E>(PhantomData<E>);
 
 impl<E: Engine> CustomEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "CustomEvent",
-        id: ClassId(34),
-        last: ClassId(34),
+        id: ClassId(36),
+        last: ClassId(36),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(custom_event_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -4296,7 +4445,7 @@ impl<E: Engine> CustomEventClass<E> {
 
 fn custom_event_get_detail<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CustomEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CustomEventClass::<E>::DEF, "CustomEvent.detail getter")?;
         impls::custom_event::detail(e, h, this)
     })
 }
@@ -4306,7 +4455,7 @@ unsafe extern "C" fn custom_event_get_detail_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn custom_event_init_custom_event<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CustomEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CustomEventClass::<E>::DEF, "CustomEvent.initCustomEvent")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::boolean_or(e, cv::arg::<E>(args, 1), false);
@@ -4337,8 +4486,8 @@ impl<E: Engine> MessageEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MessageEvent",
-        id: ClassId(35),
-        last: ClassId(35),
+        id: ClassId(37),
+        last: ClassId(37),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "data", get: unsafe { Bound::host_fn(message_event_get_data_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -4360,7 +4509,7 @@ impl<E: Engine> MessageEventClass<E> {
 
 fn message_event_get_data<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF, "MessageEvent.data getter")?;
         impls::message_event::data(e, h, this)
     })
 }
@@ -4370,7 +4519,7 @@ unsafe extern "C" fn message_event_get_data_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn message_event_get_origin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF, "MessageEvent.origin getter")?;
         impls::message_event::origin(e, h, this)
     })
 }
@@ -4380,7 +4529,7 @@ unsafe extern "C" fn message_event_get_origin_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn message_event_get_last_event_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF, "MessageEvent.lastEventId getter")?;
         impls::message_event::last_event_id(e, h, this)
     })
 }
@@ -4390,7 +4539,7 @@ unsafe extern "C" fn message_event_get_last_event_id_abi<E: Engine>(ctx: *mut Ct
 
 fn message_event_get_source<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF, "MessageEvent.source getter")?;
         impls::message_event::source(e, h, this)
     })
 }
@@ -4400,7 +4549,7 @@ unsafe extern "C" fn message_event_get_source_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn message_event_get_ports<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &MessageEventClass::<E>::DEF, "MessageEvent.ports getter")?;
         impls::message_event::ports(e, h, this)
     })
 }
@@ -4426,8 +4575,8 @@ impl<E: Engine> ErrorEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ErrorEvent",
-        id: ClassId(36),
-        last: ClassId(36),
+        id: ClassId(38),
+        last: ClassId(38),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "message", get: unsafe { Bound::host_fn(error_event_get_message_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -4449,7 +4598,7 @@ impl<E: Engine> ErrorEventClass<E> {
 
 fn error_event_get_message<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF, "ErrorEvent.message getter")?;
         impls::error_event::message(e, h, this)
     })
 }
@@ -4459,7 +4608,7 @@ unsafe extern "C" fn error_event_get_message_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn error_event_get_filename<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF, "ErrorEvent.filename getter")?;
         impls::error_event::filename(e, h, this)
     })
 }
@@ -4469,7 +4618,7 @@ unsafe extern "C" fn error_event_get_filename_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn error_event_get_lineno<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF, "ErrorEvent.lineno getter")?;
         impls::error_event::lineno(e, h, this)
     })
 }
@@ -4479,7 +4628,7 @@ unsafe extern "C" fn error_event_get_lineno_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn error_event_get_colno<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF, "ErrorEvent.colno getter")?;
         impls::error_event::colno(e, h, this)
     })
 }
@@ -4489,7 +4638,7 @@ unsafe extern "C" fn error_event_get_colno_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn error_event_get_error<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ErrorEventClass::<E>::DEF, "ErrorEvent.error getter")?;
         impls::error_event::error(e, h, this)
     })
 }
@@ -4515,8 +4664,8 @@ impl<E: Engine> ProgressEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ProgressEvent",
-        id: ClassId(37),
-        last: ClassId(37),
+        id: ClassId(39),
+        last: ClassId(39),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "lengthComputable", get: unsafe { Bound::host_fn(progress_event_get_length_computable_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -4536,7 +4685,7 @@ impl<E: Engine> ProgressEventClass<E> {
 
 fn progress_event_get_length_computable<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF, "ProgressEvent.lengthComputable getter")?;
         impls::progress_event::length_computable(e, h, this)
     })
 }
@@ -4546,7 +4695,7 @@ unsafe extern "C" fn progress_event_get_length_computable_abi<E: Engine>(ctx: *m
 
 fn progress_event_get_loaded<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF, "ProgressEvent.loaded getter")?;
         impls::progress_event::loaded(e, h, this)
     })
 }
@@ -4556,7 +4705,7 @@ unsafe extern "C" fn progress_event_get_loaded_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn progress_event_get_total<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ProgressEventClass::<E>::DEF, "ProgressEvent.total getter")?;
         impls::progress_event::total(e, h, this)
     })
 }
@@ -4582,8 +4731,8 @@ impl<E: Engine> AbortControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "AbortController",
-        id: ClassId(38),
-        last: ClassId(38),
+        id: ClassId(40),
+        last: ClassId(40),
         parent: None,
         attributes: &[
             Attribute { name: "signal", get: unsafe { Bound::host_fn(abort_controller_get_signal_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
@@ -4603,7 +4752,7 @@ impl<E: Engine> AbortControllerClass<E> {
 
 fn abort_controller_get_signal<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortControllerClass::<E>::DEF, "AbortController.signal getter")?;
         impls::abort_controller::signal(e, h, this)
     })
 }
@@ -4613,7 +4762,7 @@ unsafe extern "C" fn abort_controller_get_signal_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn abort_controller_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &AbortControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &AbortControllerClass::<E>::DEF, "AbortController.abort")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::abort_controller::abort(e, h, this, a0)
     })
@@ -4637,8 +4786,8 @@ impl<E: Engine> NodeListClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "NodeList",
-        id: ClassId(39),
-        last: ClassId(39),
+        id: ClassId(41),
+        last: ClassId(41),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(node_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -4667,7 +4816,7 @@ impl<E: Engine> NodeListClass<E> {
 
 fn node_list_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF, "NodeList index getter")?;
         impls::node_list::item(e, h, this, index).map(lists::OrAbsent)
     })
 }
@@ -4684,7 +4833,7 @@ unsafe extern "C" fn node_list_count_abi<E: Engine>(ctx: *mut Ctx, this: u64) ->
 
 fn node_list_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF, "NodeList.length getter")?;
         impls::node_list::length(e, h, this)
     })
 }
@@ -4694,7 +4843,7 @@ unsafe extern "C" fn node_list_get_length_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn node_list_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NodeListClass::<E>::DEF, "NodeList.item")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::node_list::item(e, h, this, a0)
@@ -4710,8 +4859,8 @@ impl<E: Engine> HTMLCollectionClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLCollection",
-        id: ClassId(40),
-        last: ClassId(40),
+        id: ClassId(42),
+        last: ClassId(42),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(html_collection_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -4741,7 +4890,7 @@ impl<E: Engine> HTMLCollectionClass<E> {
 
 fn html_collection_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection index getter")?;
         impls::html_collection::item(e, h, this, index).map(lists::OrAbsent)
     })
 }
@@ -4758,7 +4907,7 @@ unsafe extern "C" fn html_collection_count_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn html_collection_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection named getter")?;
         let name = e.as_string(name).expect("a property name");
         impls::html_collection::named_item(e, h, this, name).map(lists::OrAbsent)
     })
@@ -4769,7 +4918,7 @@ unsafe extern "C" fn html_collection_named_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn html_collection_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection.length getter")?;
         impls::html_collection::length(e, h, this)
     })
 }
@@ -4779,7 +4928,7 @@ unsafe extern "C" fn html_collection_get_length_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn html_collection_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection.item")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::html_collection::item(e, h, this, a0)
@@ -4791,7 +4940,7 @@ unsafe extern "C" fn html_collection_item_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn html_collection_named_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection.namedItem")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::html_collection::named_item(e, h, this, a0)
@@ -4807,8 +4956,8 @@ impl<E: Engine> DOMTokenListClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMTokenList",
-        id: ClassId(41),
-        last: ClassId(41),
+        id: ClassId(43),
+        last: ClassId(43),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(dom_token_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -4845,7 +4994,7 @@ impl<E: Engine> DOMTokenListClass<E> {
 
 fn dom_token_list_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList index getter")?;
         impls::dom_token_list::item(e, h, this, index).map(lists::OrAbsent)
     })
 }
@@ -4862,7 +5011,7 @@ unsafe extern "C" fn dom_token_list_count_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn dom_token_list_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.length getter")?;
         impls::dom_token_list::length(e, h, this)
     })
 }
@@ -4872,7 +5021,7 @@ unsafe extern "C" fn dom_token_list_get_length_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn dom_token_list_get_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.value getter")?;
         impls::dom_token_list::value(e, h, this)
     })
 }
@@ -4882,7 +5031,7 @@ unsafe extern "C" fn dom_token_list_get_value_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn dom_token_list_set_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.value setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::dom_token_list::set_value(e, h, this, value)
     })
@@ -4893,7 +5042,7 @@ unsafe extern "C" fn dom_token_list_set_value_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn dom_token_list_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.item")?;
         cv::need(e, args, 1)?;
         let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
         impls::dom_token_list::item(e, h, this, a0)
@@ -4905,7 +5054,7 @@ unsafe extern "C" fn dom_token_list_item_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn dom_token_list_contains<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.contains")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::dom_token_list::contains(e, h, this, a0)
@@ -4917,7 +5066,7 @@ unsafe extern "C" fn dom_token_list_contains_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn dom_token_list_add<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.add")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(cv::dom_string(e, h, v)?); }
         impls::dom_token_list::add(e, h, this, a0)
@@ -4929,7 +5078,7 @@ unsafe extern "C" fn dom_token_list_add_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn dom_token_list_remove<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.remove")?;
         let mut a0 = Vec::with_capacity(args.len().saturating_sub(0));
         for &v in args.get(0..).unwrap_or(&[]) { a0.push(cv::dom_string(e, h, v)?); }
         impls::dom_token_list::remove(e, h, this, a0)
@@ -4941,7 +5090,7 @@ unsafe extern "C" fn dom_token_list_remove_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn dom_token_list_toggle<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.toggle")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -4954,7 +5103,7 @@ unsafe extern "C" fn dom_token_list_toggle_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn dom_token_list_replace<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.replace")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -4967,7 +5116,7 @@ unsafe extern "C" fn dom_token_list_replace_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn dom_token_list_supports<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.supports")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::dom_token_list::supports(e, h, this, a0)
@@ -4979,7 +5128,7 @@ unsafe extern "C" fn dom_token_list_supports_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn dom_token_list_to_string<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMTokenListClass::<E>::DEF, "DOMTokenList.toString")?;
         impls::dom_token_list::to_string(e, h, this)
     })
 }
@@ -4993,8 +5142,8 @@ impl<E: Engine> TextDecoderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "TextDecoder",
-        id: ClassId(42),
-        last: ClassId(42),
+        id: ClassId(44),
+        last: ClassId(44),
         parent: None,
         attributes: &[
             Attribute { name: "encoding", get: unsafe { Bound::host_fn(text_decoder_get_encoding_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5016,7 +5165,7 @@ impl<E: Engine> TextDecoderClass<E> {
 
 fn text_decoder_get_encoding<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF, "TextDecoder.encoding getter")?;
         impls::text_decoder::encoding(e, h, this)
     })
 }
@@ -5026,7 +5175,7 @@ unsafe extern "C" fn text_decoder_get_encoding_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn text_decoder_get_fatal<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF, "TextDecoder.fatal getter")?;
         impls::text_decoder::fatal(e, h, this)
     })
 }
@@ -5036,7 +5185,7 @@ unsafe extern "C" fn text_decoder_get_fatal_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn text_decoder_get_ignore_bom<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF, "TextDecoder.ignoreBOM getter")?;
         impls::text_decoder::ignore_bom(e, h, this)
     })
 }
@@ -5046,7 +5195,7 @@ unsafe extern "C" fn text_decoder_get_ignore_bom_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn text_decoder_decode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextDecoderClass::<E>::DEF, "TextDecoder.decode")?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
         impls::text_decoder::decode(e, h, this, a0, a1)
@@ -5073,8 +5222,8 @@ impl<E: Engine> TextEncoderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "TextEncoder",
-        id: ClassId(43),
-        last: ClassId(43),
+        id: ClassId(45),
+        last: ClassId(45),
         parent: None,
         attributes: &[
             Attribute { name: "encoding", get: unsafe { Bound::host_fn(text_encoder_get_encoding_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5095,7 +5244,7 @@ impl<E: Engine> TextEncoderClass<E> {
 
 fn text_encoder_get_encoding<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF, "TextEncoder.encoding getter")?;
         impls::text_encoder::encoding(e, h, this)
     })
 }
@@ -5105,7 +5254,7 @@ unsafe extern "C" fn text_encoder_get_encoding_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn text_encoder_encode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF, "TextEncoder.encode")?;
         let a0 = cv::usv_string_or(e, h, cv::arg::<E>(args, 0), b"")?;
         impls::text_encoder::encode(e, h, this, a0)
     })
@@ -5116,7 +5265,7 @@ unsafe extern "C" fn text_encoder_encode_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn text_encoder_encode_into<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &TextEncoderClass::<E>::DEF, "TextEncoder.encodeInto")?;
         cv::need(e, args, 2)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -5142,8 +5291,8 @@ impl<E: Engine> HeadersClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Headers",
-        id: ClassId(44),
-        last: ClassId(44),
+        id: ClassId(46),
+        last: ClassId(46),
         parent: None,
         attributes: &[],
         operations: &[
@@ -5170,7 +5319,7 @@ impl<E: Engine> HeadersClass<E> {
 
 fn headers_append<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.append")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -5183,7 +5332,7 @@ unsafe extern "C" fn headers_append_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn headers_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.delete")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::headers::delete(e, h, this, a0)
@@ -5195,7 +5344,7 @@ unsafe extern "C" fn headers_delete_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn headers_get<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.get")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::headers::get(e, h, this, a0)
@@ -5207,7 +5356,7 @@ unsafe extern "C" fn headers_get_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: 
 
 fn headers_get_set_cookie<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.getSetCookie")?;
         impls::headers::get_set_cookie(e, h, this)
     })
 }
@@ -5217,7 +5366,7 @@ unsafe extern "C" fn headers_get_set_cookie_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn headers_has<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.has")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::headers::has(e, h, this, a0)
@@ -5229,7 +5378,7 @@ unsafe extern "C" fn headers_has_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: 
 
 fn headers_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.set")?;
         cv::need(e, args, 2)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -5242,7 +5391,7 @@ unsafe extern "C" fn headers_set_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: 
 
 fn headers_entries<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.entries")?;
         impls::headers::entries(e, h, this)
     })
 }
@@ -5252,7 +5401,7 @@ unsafe extern "C" fn headers_entries_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn headers_keys<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.keys")?;
         impls::headers::keys(e, h, this)
     })
 }
@@ -5262,7 +5411,7 @@ unsafe extern "C" fn headers_keys_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn headers_values<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.values")?;
         impls::headers::values(e, h, this)
     })
 }
@@ -5272,7 +5421,7 @@ unsafe extern "C" fn headers_values_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn headers_for_each<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HeadersClass::<E>::DEF, "Headers.forEach")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
@@ -5299,8 +5448,8 @@ impl<E: Engine> RequestClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Request",
-        id: ClassId(45),
-        last: ClassId(45),
+        id: ClassId(47),
+        last: ClassId(47),
         parent: None,
         attributes: &[
             Attribute { name: "method", get: unsafe { Bound::host_fn(request_get_method_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5335,7 +5484,7 @@ impl<E: Engine> RequestClass<E> {
 
 fn request_get_method<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.method getter")?;
         impls::request::method(e, h, this)
     })
 }
@@ -5345,7 +5494,7 @@ unsafe extern "C" fn request_get_method_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn request_get_url<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.url getter")?;
         impls::request::url(e, h, this)
     })
 }
@@ -5355,7 +5504,7 @@ unsafe extern "C" fn request_get_url_abi<E: Engine>(ctx: *mut Ctx, this: u64, _:
 
 fn request_get_headers<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.headers getter")?;
         impls::request::headers(e, h, this)
     })
 }
@@ -5365,7 +5514,7 @@ unsafe extern "C" fn request_get_headers_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn request_get_destination<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.destination getter")?;
         impls::request::destination(e, h, this)
     })
 }
@@ -5375,7 +5524,7 @@ unsafe extern "C" fn request_get_destination_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn request_get_mode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.mode getter")?;
         impls::request::mode(e, h, this)
     })
 }
@@ -5385,7 +5534,7 @@ unsafe extern "C" fn request_get_mode_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn request_get_credentials<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.credentials getter")?;
         impls::request::credentials(e, h, this)
     })
 }
@@ -5395,7 +5544,7 @@ unsafe extern "C" fn request_get_credentials_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn request_get_cache<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.cache getter")?;
         impls::request::cache(e, h, this)
     })
 }
@@ -5405,7 +5554,7 @@ unsafe extern "C" fn request_get_cache_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn request_get_redirect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.redirect getter")?;
         impls::request::redirect(e, h, this)
     })
 }
@@ -5415,7 +5564,7 @@ unsafe extern "C" fn request_get_redirect_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn request_get_signal<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.signal getter")?;
         impls::request::signal(e, h, this)
     })
 }
@@ -5425,7 +5574,7 @@ unsafe extern "C" fn request_get_signal_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn request_get_body<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.body getter")?;
         impls::request::body(e, h, this)
     })
 }
@@ -5435,7 +5584,7 @@ unsafe extern "C" fn request_get_body_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn request_get_body_used<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.bodyUsed getter")?;
         impls::request::body_used(e, h, this)
     })
 }
@@ -5445,7 +5594,7 @@ unsafe extern "C" fn request_get_body_used_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn request_clone<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.clone")?;
         impls::request::clone(e, h, this)
     })
 }
@@ -5455,7 +5604,7 @@ unsafe extern "C" fn request_clone_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv
 
 fn request_array_buffer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.arrayBuffer")?;
         impls::request::array_buffer(e, h, this)
     })
 }
@@ -5465,7 +5614,7 @@ unsafe extern "C" fn request_array_buffer_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn request_blob<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.blob")?;
         impls::request::blob(e, h, this)
     })
 }
@@ -5475,7 +5624,7 @@ unsafe extern "C" fn request_blob_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn request_bytes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.bytes")?;
         impls::request::bytes(e, h, this)
     })
 }
@@ -5485,7 +5634,7 @@ unsafe extern "C" fn request_bytes_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv
 
 fn request_json<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.json")?;
         impls::request::json(e, h, this)
     })
 }
@@ -5495,7 +5644,7 @@ unsafe extern "C" fn request_json_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn request_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &RequestClass::<E>::DEF, "Request.text")?;
         impls::request::text(e, h, this)
     })
 }
@@ -5521,8 +5670,8 @@ impl<E: Engine> ResponseClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Response",
-        id: ClassId(46),
-        last: ClassId(46),
+        id: ClassId(48),
+        last: ClassId(48),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(response_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5558,7 +5707,7 @@ impl<E: Engine> ResponseClass<E> {
 
 fn response_get_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.type getter")?;
         impls::response::r#type(e, h, this)
     })
 }
@@ -5568,7 +5717,7 @@ unsafe extern "C" fn response_get_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn response_get_url<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.url getter")?;
         impls::response::url(e, h, this)
     })
 }
@@ -5578,7 +5727,7 @@ unsafe extern "C" fn response_get_url_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn response_get_redirected<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.redirected getter")?;
         impls::response::redirected(e, h, this)
     })
 }
@@ -5588,7 +5737,7 @@ unsafe extern "C" fn response_get_redirected_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn response_get_status<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.status getter")?;
         impls::response::status(e, h, this)
     })
 }
@@ -5598,7 +5747,7 @@ unsafe extern "C" fn response_get_status_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn response_get_ok<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.ok getter")?;
         impls::response::ok(e, h, this)
     })
 }
@@ -5608,7 +5757,7 @@ unsafe extern "C" fn response_get_ok_abi<E: Engine>(ctx: *mut Ctx, this: u64, _:
 
 fn response_get_status_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.statusText getter")?;
         impls::response::status_text(e, h, this)
     })
 }
@@ -5618,7 +5767,7 @@ unsafe extern "C" fn response_get_status_text_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn response_get_headers<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.headers getter")?;
         impls::response::headers(e, h, this)
     })
 }
@@ -5628,7 +5777,7 @@ unsafe extern "C" fn response_get_headers_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn response_get_body<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.body getter")?;
         impls::response::body(e, h, this)
     })
 }
@@ -5638,7 +5787,7 @@ unsafe extern "C" fn response_get_body_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn response_get_body_used<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.bodyUsed getter")?;
         impls::response::body_used(e, h, this)
     })
 }
@@ -5648,7 +5797,7 @@ unsafe extern "C" fn response_get_body_used_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn response_clone<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.clone")?;
         impls::response::clone(e, h, this)
     })
 }
@@ -5658,7 +5807,7 @@ unsafe extern "C" fn response_clone_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn response_array_buffer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.arrayBuffer")?;
         impls::response::array_buffer(e, h, this)
     })
 }
@@ -5668,7 +5817,7 @@ unsafe extern "C" fn response_array_buffer_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn response_blob<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.blob")?;
         impls::response::blob(e, h, this)
     })
 }
@@ -5678,7 +5827,7 @@ unsafe extern "C" fn response_blob_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv
 
 fn response_bytes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.bytes")?;
         impls::response::bytes(e, h, this)
     })
 }
@@ -5688,7 +5837,7 @@ unsafe extern "C" fn response_bytes_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn response_json<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.json")?;
         impls::response::json(e, h, this)
     })
 }
@@ -5698,7 +5847,7 @@ unsafe extern "C" fn response_json_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv
 
 fn response_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ResponseClass::<E>::DEF, "Response.text")?;
         impls::response::text(e, h, this)
     })
 }
@@ -5744,8 +5893,8 @@ impl<E: Engine> BlobClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Blob",
-        id: ClassId(47),
-        last: ClassId(47),
+        id: ClassId(49),
+        last: ClassId(49),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(blob_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -5768,7 +5917,7 @@ impl<E: Engine> BlobClass<E> {
 
 fn blob_get_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF, "Blob.size getter")?;
         impls::blob::size(e, h, this)
     })
 }
@@ -5778,7 +5927,7 @@ unsafe extern "C" fn blob_get_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *
 
 fn blob_get_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF, "Blob.type getter")?;
         impls::blob::r#type(e, h, this)
     })
 }
@@ -5788,7 +5937,7 @@ unsafe extern "C" fn blob_get_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *
 
 fn blob_slice<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF, "Blob.slice")?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
         let a2 = cv::arg::<E>(args, 2);
@@ -5801,7 +5950,7 @@ unsafe extern "C" fn blob_slice_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *
 
 fn blob_text<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF, "Blob.text")?;
         impls::blob::text(e, h, this)
     })
 }
@@ -5811,7 +5960,7 @@ unsafe extern "C" fn blob_text_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *c
 
 fn blob_array_buffer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &BlobClass::<E>::DEF, "Blob.arrayBuffer")?;
         impls::blob::array_buffer(e, h, this)
     })
 }
@@ -5836,8 +5985,8 @@ impl<E: Engine> DOMStringMapClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMStringMap",
-        id: ClassId(48),
-        last: ClassId(48),
+        id: ClassId(50),
+        last: ClassId(50),
         parent: None,
         attributes: &[],
         operations: &[],
@@ -5866,7 +6015,7 @@ impl<E: Engine> DOMStringMapClass<E> {
 
 fn dom_string_map_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF, "DOMStringMap named getter")?;
         let name = e.as_string(name).expect("a property name");
         impls::dom_string_map::named_get(e, h, this, name).map(lists::OrAbsent)
     })
@@ -5877,7 +6026,7 @@ unsafe extern "C" fn dom_string_map_named_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn dom_string_map_named_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF, "DOMStringMap named setter")?;
         let name = e.as_string(name).expect("a property name");
         let value = cv::dom_string(e, h, value)?;
         impls::dom_string_map::named_set(e, h, this, name, value)
@@ -5889,7 +6038,7 @@ unsafe extern "C" fn dom_string_map_named_set_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn dom_string_map_named_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF, "DOMStringMap named deleter")?;
         let name = e.as_string(name).expect("a property name");
         impls::dom_string_map::named_delete(e, h, this, name)
     })
@@ -5900,7 +6049,7 @@ unsafe extern "C" fn dom_string_map_named_delete_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn dom_string_map_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &DOMStringMapClass::<E>::DEF, "DOMStringMap named property names")?;
         impls::dom_string_map::supported_names(e, h, this)
     })
 }
@@ -5914,8 +6063,8 @@ impl<E: Engine> ReadableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStream",
-        id: ClassId(49),
-        last: ClassId(49),
+        id: ClassId(51),
+        last: ClassId(51),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -5938,7 +6087,7 @@ impl<E: Engine> ReadableStreamClass<E> {
 
 fn readable_stream_get_locked<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF, "ReadableStream.locked getter")?;
         impls::readable_stream::locked(e, h, this)
     })
 }
@@ -5948,7 +6097,7 @@ unsafe extern "C" fn readable_stream_get_locked_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn readable_stream_cancel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF, "ReadableStream.cancel")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::readable_stream::cancel(e, h, this, a0)
     })
@@ -5959,7 +6108,7 @@ unsafe extern "C" fn readable_stream_cancel_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn readable_stream_get_reader<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF, "ReadableStream.getReader")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::readable_stream::get_reader(e, h, this, a0)
     })
@@ -5970,7 +6119,7 @@ unsafe extern "C" fn readable_stream_get_reader_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn readable_stream_pipe_through<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF, "ReadableStream.pipeThrough")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
@@ -5983,7 +6132,7 @@ unsafe extern "C" fn readable_stream_pipe_through_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn readable_stream_pipe_to<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamClass::<E>::DEF, "ReadableStream.pipeTo")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
@@ -6011,8 +6160,8 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultReader",
-        id: ClassId(50),
-        last: ClassId(50),
+        id: ClassId(52),
+        last: ClassId(52),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6034,7 +6183,7 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
 
 fn readable_stream_default_reader_get_closed<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF, "ReadableStreamDefaultReader.closed getter")?;
         impls::readable_stream_default_reader::closed(e, h, this)
     })
 }
@@ -6044,7 +6193,7 @@ unsafe extern "C" fn readable_stream_default_reader_get_closed_abi<E: Engine>(ct
 
 fn readable_stream_default_reader_read<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF, "ReadableStreamDefaultReader.read")?;
         impls::readable_stream_default_reader::read(e, h, this)
     })
 }
@@ -6054,7 +6203,7 @@ unsafe extern "C" fn readable_stream_default_reader_read_abi<E: Engine>(ctx: *mu
 
 fn readable_stream_default_reader_release_lock<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF, "ReadableStreamDefaultReader.releaseLock")?;
         impls::readable_stream_default_reader::release_lock(e, h, this)
     })
 }
@@ -6064,7 +6213,7 @@ unsafe extern "C" fn readable_stream_default_reader_release_lock_abi<E: Engine>(
 
 fn readable_stream_default_reader_cancel<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultReaderClass::<E>::DEF, "ReadableStreamDefaultReader.cancel")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::readable_stream_default_reader::cancel(e, h, this, a0)
     })
@@ -6090,8 +6239,8 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultController",
-        id: ClassId(51),
-        last: ClassId(51),
+        id: ClassId(53),
+        last: ClassId(53),
         parent: None,
         attributes: &[
             Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6113,7 +6262,7 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
 
 fn readable_stream_default_controller_get_desired_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF, "ReadableStreamDefaultController.desiredSize getter")?;
         impls::readable_stream_default_controller::desired_size(e, h, this)
     })
 }
@@ -6123,7 +6272,7 @@ unsafe extern "C" fn readable_stream_default_controller_get_desired_size_abi<E: 
 
 fn readable_stream_default_controller_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF, "ReadableStreamDefaultController.close")?;
         impls::readable_stream_default_controller::close(e, h, this)
     })
 }
@@ -6133,7 +6282,7 @@ unsafe extern "C" fn readable_stream_default_controller_close_abi<E: Engine>(ctx
 
 fn readable_stream_default_controller_enqueue<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF, "ReadableStreamDefaultController.enqueue")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::readable_stream_default_controller::enqueue(e, h, this, a0)
     })
@@ -6144,7 +6293,7 @@ unsafe extern "C" fn readable_stream_default_controller_enqueue_abi<E: Engine>(c
 
 fn readable_stream_default_controller_error<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &ReadableStreamDefaultControllerClass::<E>::DEF, "ReadableStreamDefaultController.error")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::readable_stream_default_controller::error(e, h, this, a0)
     })
@@ -6159,8 +6308,8 @@ impl<E: Engine> WritableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStream",
-        id: ClassId(52),
-        last: ClassId(52),
+        id: ClassId(54),
+        last: ClassId(54),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -6182,7 +6331,7 @@ impl<E: Engine> WritableStreamClass<E> {
 
 fn writable_stream_get_locked<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF, "WritableStream.locked getter")?;
         impls::writable_stream::locked(e, h, this)
     })
 }
@@ -6192,7 +6341,7 @@ unsafe extern "C" fn writable_stream_get_locked_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn writable_stream_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF, "WritableStream.abort")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::writable_stream::abort(e, h, this, a0)
     })
@@ -6203,7 +6352,7 @@ unsafe extern "C" fn writable_stream_abort_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn writable_stream_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF, "WritableStream.close")?;
         impls::writable_stream::close(e, h, this)
     })
 }
@@ -6213,7 +6362,7 @@ unsafe extern "C" fn writable_stream_close_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn writable_stream_get_writer<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamClass::<E>::DEF, "WritableStream.getWriter")?;
         impls::writable_stream::get_writer(e, h, this)
     })
 }
@@ -6238,8 +6387,8 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultWriter",
-        id: ClassId(53),
-        last: ClassId(53),
+        id: ClassId(55),
+        last: ClassId(55),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6264,7 +6413,7 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
 
 fn writable_stream_default_writer_get_closed<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.closed getter")?;
         impls::writable_stream_default_writer::closed(e, h, this)
     })
 }
@@ -6274,7 +6423,7 @@ unsafe extern "C" fn writable_stream_default_writer_get_closed_abi<E: Engine>(ct
 
 fn writable_stream_default_writer_get_desired_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.desiredSize getter")?;
         impls::writable_stream_default_writer::desired_size(e, h, this)
     })
 }
@@ -6284,7 +6433,7 @@ unsafe extern "C" fn writable_stream_default_writer_get_desired_size_abi<E: Engi
 
 fn writable_stream_default_writer_get_ready<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.ready getter")?;
         impls::writable_stream_default_writer::ready(e, h, this)
     })
 }
@@ -6294,7 +6443,7 @@ unsafe extern "C" fn writable_stream_default_writer_get_ready_abi<E: Engine>(ctx
 
 fn writable_stream_default_writer_abort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.abort")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::writable_stream_default_writer::abort(e, h, this, a0)
     })
@@ -6305,7 +6454,7 @@ unsafe extern "C" fn writable_stream_default_writer_abort_abi<E: Engine>(ctx: *m
 
 fn writable_stream_default_writer_close<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.close")?;
         impls::writable_stream_default_writer::close(e, h, this)
     })
 }
@@ -6315,7 +6464,7 @@ unsafe extern "C" fn writable_stream_default_writer_close_abi<E: Engine>(ctx: *m
 
 fn writable_stream_default_writer_release_lock<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.releaseLock")?;
         impls::writable_stream_default_writer::release_lock(e, h, this)
     })
 }
@@ -6325,7 +6474,7 @@ unsafe extern "C" fn writable_stream_default_writer_release_lock_abi<E: Engine>(
 
 fn writable_stream_default_writer_write<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultWriterClass::<E>::DEF, "WritableStreamDefaultWriter.write")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::writable_stream_default_writer::write(e, h, this, a0)
     })
@@ -6351,8 +6500,8 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultController",
-        id: ClassId(54),
-        last: ClassId(54),
+        id: ClassId(56),
+        last: ClassId(56),
         parent: None,
         attributes: &[],
         operations: &[
@@ -6370,7 +6519,7 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
 
 fn writable_stream_default_controller_error<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &WritableStreamDefaultControllerClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &WritableStreamDefaultControllerClass::<E>::DEF, "WritableStreamDefaultController.error")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::writable_stream_default_controller::error(e, h, this, a0)
     })
@@ -6385,8 +6534,8 @@ impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(55),
-        last: ClassId(55),
+        id: ClassId(57),
+        last: ClassId(57),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -6423,7 +6572,7 @@ impl<E: Engine> URLClass<E> {
 
 fn url_get_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.href getter")?;
         impls::url::href(e, h, this)
     })
 }
@@ -6433,7 +6582,7 @@ unsafe extern "C" fn url_get_href_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *c
 
 fn url_set_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.href setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_href(e, h, this, value)
     })
@@ -6444,7 +6593,7 @@ unsafe extern "C" fn url_set_href_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn url_get_origin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.origin getter")?;
         impls::url::origin(e, h, this)
     })
 }
@@ -6454,7 +6603,7 @@ unsafe extern "C" fn url_get_origin_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: 
 
 fn url_get_protocol<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.protocol getter")?;
         impls::url::protocol(e, h, this)
     })
 }
@@ -6464,7 +6613,7 @@ unsafe extern "C" fn url_get_protocol_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn url_set_protocol<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.protocol setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_protocol(e, h, this, value)
     })
@@ -6475,7 +6624,7 @@ unsafe extern "C" fn url_set_protocol_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn url_get_username<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.username getter")?;
         impls::url::username(e, h, this)
     })
 }
@@ -6485,7 +6634,7 @@ unsafe extern "C" fn url_get_username_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn url_set_username<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.username setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_username(e, h, this, value)
     })
@@ -6496,7 +6645,7 @@ unsafe extern "C" fn url_set_username_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn url_get_password<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.password getter")?;
         impls::url::password(e, h, this)
     })
 }
@@ -6506,7 +6655,7 @@ unsafe extern "C" fn url_get_password_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn url_set_password<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.password setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_password(e, h, this, value)
     })
@@ -6517,7 +6666,7 @@ unsafe extern "C" fn url_set_password_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn url_get_host<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.host getter")?;
         impls::url::host(e, h, this)
     })
 }
@@ -6527,7 +6676,7 @@ unsafe extern "C" fn url_get_host_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *c
 
 fn url_set_host<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.host setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_host(e, h, this, value)
     })
@@ -6538,7 +6687,7 @@ unsafe extern "C" fn url_set_host_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn url_get_hostname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.hostname getter")?;
         impls::url::hostname(e, h, this)
     })
 }
@@ -6548,7 +6697,7 @@ unsafe extern "C" fn url_get_hostname_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn url_set_hostname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.hostname setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_hostname(e, h, this, value)
     })
@@ -6559,7 +6708,7 @@ unsafe extern "C" fn url_set_hostname_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn url_get_port<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.port getter")?;
         impls::url::port(e, h, this)
     })
 }
@@ -6569,7 +6718,7 @@ unsafe extern "C" fn url_get_port_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *c
 
 fn url_set_port<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.port setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_port(e, h, this, value)
     })
@@ -6580,7 +6729,7 @@ unsafe extern "C" fn url_set_port_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn url_get_pathname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.pathname getter")?;
         impls::url::pathname(e, h, this)
     })
 }
@@ -6590,7 +6739,7 @@ unsafe extern "C" fn url_get_pathname_abi<E: Engine>(ctx: *mut Ctx, this: u64, _
 
 fn url_set_pathname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.pathname setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_pathname(e, h, this, value)
     })
@@ -6601,7 +6750,7 @@ unsafe extern "C" fn url_set_pathname_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn url_get_search<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.search getter")?;
         impls::url::search(e, h, this)
     })
 }
@@ -6611,7 +6760,7 @@ unsafe extern "C" fn url_get_search_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: 
 
 fn url_set_search<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.search setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_search(e, h, this, value)
     })
@@ -6622,7 +6771,7 @@ unsafe extern "C" fn url_set_search_abi<E: Engine>(ctx: *mut Ctx, this: u64, arg
 
 fn url_get_search_params<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.searchParams getter")?;
         impls::url::search_params(e, h, this)
     })
 }
@@ -6632,7 +6781,7 @@ unsafe extern "C" fn url_get_search_params_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn url_get_hash<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.hash getter")?;
         impls::url::hash(e, h, this)
     })
 }
@@ -6642,7 +6791,7 @@ unsafe extern "C" fn url_get_hash_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *c
 
 fn url_set_hash<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.hash setter")?;
         let value = cv::usv_string(e, h, value)?;
         impls::url::set_hash(e, h, this, value)
     })
@@ -6653,7 +6802,7 @@ unsafe extern "C" fn url_set_hash_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn url_to_json<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.toJSON")?;
         impls::url::to_json(e, h, this)
     })
 }
@@ -6663,7 +6812,7 @@ unsafe extern "C" fn url_to_json_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: 
 
 fn url_to_string<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLClass::<E>::DEF, "URL.toString")?;
         impls::url::to_string(e, h, this)
     })
 }
@@ -6735,8 +6884,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(56),
-        last: ClassId(56),
+        id: ClassId(58),
+        last: ClassId(58),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -6767,7 +6916,7 @@ impl<E: Engine> URLSearchParamsClass<E> {
 
 fn url_search_params_get_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.size getter")?;
         impls::url_search_params::size(e, h, this)
     })
 }
@@ -6777,7 +6926,7 @@ unsafe extern "C" fn url_search_params_get_size_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn url_search_params_append<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.append")?;
         cv::need(e, args, 2)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::usv_string(e, h, cv::arg::<E>(args, 1))?;
@@ -6790,7 +6939,7 @@ unsafe extern "C" fn url_search_params_append_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn url_search_params_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.delete")?;
         cv::need(e, args, 1)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -6803,7 +6952,7 @@ unsafe extern "C" fn url_search_params_delete_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn url_search_params_get<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.get")?;
         cv::need(e, args, 1)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         impls::url_search_params::get(e, h, this, a0)
@@ -6815,7 +6964,7 @@ unsafe extern "C" fn url_search_params_get_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn url_search_params_get_all<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.getAll")?;
         cv::need(e, args, 1)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         impls::url_search_params::get_all(e, h, this, a0)
@@ -6827,7 +6976,7 @@ unsafe extern "C" fn url_search_params_get_all_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn url_search_params_has<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.has")?;
         cv::need(e, args, 1)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -6840,7 +6989,7 @@ unsafe extern "C" fn url_search_params_has_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn url_search_params_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.set")?;
         cv::need(e, args, 2)?;
         let a0 = cv::usv_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::usv_string(e, h, cv::arg::<E>(args, 1))?;
@@ -6853,7 +7002,7 @@ unsafe extern "C" fn url_search_params_set_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn url_search_params_sort<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.sort")?;
         impls::url_search_params::sort(e, h, this)
     })
 }
@@ -6863,7 +7012,7 @@ unsafe extern "C" fn url_search_params_sort_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn url_search_params_entries<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.entries")?;
         impls::url_search_params::entries(e, h, this)
     })
 }
@@ -6873,7 +7022,7 @@ unsafe extern "C" fn url_search_params_entries_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn url_search_params_keys<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.keys")?;
         impls::url_search_params::keys(e, h, this)
     })
 }
@@ -6883,7 +7032,7 @@ unsafe extern "C" fn url_search_params_keys_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn url_search_params_values<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.values")?;
         impls::url_search_params::values(e, h, this)
     })
 }
@@ -6893,7 +7042,7 @@ unsafe extern "C" fn url_search_params_values_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn url_search_params_for_each<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.forEach")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::arg::<E>(args, 1);
@@ -6906,7 +7055,7 @@ unsafe extern "C" fn url_search_params_for_each_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn url_search_params_to_string<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &URLSearchParamsClass::<E>::DEF, "URLSearchParams.toString")?;
         impls::url_search_params::to_string(e, h, this)
     })
 }
@@ -6930,8 +7079,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(57),
-        last: ClassId(57),
+        id: ClassId(59),
+        last: ClassId(59),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -6962,7 +7111,7 @@ impl<E: Engine> LocationClass<E> {
 
 fn location_get_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.href getter")?;
         impls::location::href(e, h, this)
     })
 }
@@ -6972,7 +7121,7 @@ unsafe extern "C" fn location_get_href_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_set_href<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.href setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::location::set_href(e, h, this, value)
     })
@@ -6983,7 +7132,7 @@ unsafe extern "C" fn location_set_href_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_get_origin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.origin getter")?;
         impls::location::origin(e, h, this)
     })
 }
@@ -6993,7 +7142,7 @@ unsafe extern "C" fn location_get_origin_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn location_get_protocol<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.protocol getter")?;
         impls::location::protocol(e, h, this)
     })
 }
@@ -7003,7 +7152,7 @@ unsafe extern "C" fn location_get_protocol_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn location_get_host<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.host getter")?;
         impls::location::host(e, h, this)
     })
 }
@@ -7013,7 +7162,7 @@ unsafe extern "C" fn location_get_host_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_get_hostname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.hostname getter")?;
         impls::location::hostname(e, h, this)
     })
 }
@@ -7023,7 +7172,7 @@ unsafe extern "C" fn location_get_hostname_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn location_get_port<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.port getter")?;
         impls::location::port(e, h, this)
     })
 }
@@ -7033,7 +7182,7 @@ unsafe extern "C" fn location_get_port_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_get_pathname<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.pathname getter")?;
         impls::location::pathname(e, h, this)
     })
 }
@@ -7043,7 +7192,7 @@ unsafe extern "C" fn location_get_pathname_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn location_get_search<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.search getter")?;
         impls::location::search(e, h, this)
     })
 }
@@ -7053,7 +7202,7 @@ unsafe extern "C" fn location_get_search_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn location_get_hash<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.hash getter")?;
         impls::location::hash(e, h, this)
     })
 }
@@ -7063,7 +7212,7 @@ unsafe extern "C" fn location_get_hash_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_set_hash<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.hash setter")?;
         let value = cv::dom_string(e, h, value)?;
         impls::location::set_hash(e, h, this, value)
     })
@@ -7074,7 +7223,7 @@ unsafe extern "C" fn location_set_hash_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn location_assign<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.assign")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::location::assign(e, h, this, a0)
@@ -7086,7 +7235,7 @@ unsafe extern "C" fn location_assign_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn location_replace<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.replace")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::location::replace(e, h, this, a0)
@@ -7098,7 +7247,7 @@ unsafe extern "C" fn location_replace_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn location_reload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.reload")?;
         impls::location::reload(e, h, this)
     })
 }
@@ -7108,7 +7257,7 @@ unsafe extern "C" fn location_reload_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn location_to_string<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &LocationClass::<E>::DEF, "Location.toString")?;
         impls::location::to_string(e, h, this)
     })
 }
@@ -7122,8 +7271,8 @@ impl<E: Engine> NavigatorClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Navigator",
-        id: ClassId(58),
-        last: ClassId(58),
+        id: ClassId(60),
+        last: ClassId(60),
         parent: None,
         attributes: &[
             Attribute { name: "appCodeName", get: unsafe { Bound::host_fn(navigator_get_app_code_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -7159,7 +7308,7 @@ impl<E: Engine> NavigatorClass<E> {
 
 fn navigator_get_app_code_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.appCodeName getter")?;
         impls::navigator::app_code_name(e, h, this)
     })
 }
@@ -7169,7 +7318,7 @@ unsafe extern "C" fn navigator_get_app_code_name_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn navigator_get_app_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.appName getter")?;
         impls::navigator::app_name(e, h, this)
     })
 }
@@ -7179,7 +7328,7 @@ unsafe extern "C" fn navigator_get_app_name_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn navigator_get_app_version<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.appVersion getter")?;
         impls::navigator::app_version(e, h, this)
     })
 }
@@ -7189,7 +7338,7 @@ unsafe extern "C" fn navigator_get_app_version_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn navigator_get_platform<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.platform getter")?;
         impls::navigator::platform(e, h, this)
     })
 }
@@ -7199,7 +7348,7 @@ unsafe extern "C" fn navigator_get_platform_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn navigator_get_product<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.product getter")?;
         impls::navigator::product(e, h, this)
     })
 }
@@ -7209,7 +7358,7 @@ unsafe extern "C" fn navigator_get_product_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn navigator_get_product_sub<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.productSub getter")?;
         impls::navigator::product_sub(e, h, this)
     })
 }
@@ -7219,7 +7368,7 @@ unsafe extern "C" fn navigator_get_product_sub_abi<E: Engine>(ctx: *mut Ctx, thi
 
 fn navigator_get_user_agent<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.userAgent getter")?;
         impls::navigator::user_agent(e, h, this)
     })
 }
@@ -7229,7 +7378,7 @@ unsafe extern "C" fn navigator_get_user_agent_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn navigator_get_vendor<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.vendor getter")?;
         impls::navigator::vendor(e, h, this)
     })
 }
@@ -7239,7 +7388,7 @@ unsafe extern "C" fn navigator_get_vendor_abi<E: Engine>(ctx: *mut Ctx, this: u6
 
 fn navigator_get_vendor_sub<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.vendorSub getter")?;
         impls::navigator::vendor_sub(e, h, this)
     })
 }
@@ -7249,7 +7398,7 @@ unsafe extern "C" fn navigator_get_vendor_sub_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn navigator_get_language<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.language getter")?;
         impls::navigator::language(e, h, this)
     })
 }
@@ -7259,7 +7408,7 @@ unsafe extern "C" fn navigator_get_language_abi<E: Engine>(ctx: *mut Ctx, this: 
 
 fn navigator_get_languages<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.languages getter")?;
         impls::navigator::languages(e, h, this)
     })
 }
@@ -7269,7 +7418,7 @@ unsafe extern "C" fn navigator_get_languages_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn navigator_get_on_line<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.onLine getter")?;
         impls::navigator::on_line(e, h, this)
     })
 }
@@ -7279,7 +7428,7 @@ unsafe extern "C" fn navigator_get_on_line_abi<E: Engine>(ctx: *mut Ctx, this: u
 
 fn navigator_get_cookie_enabled<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.cookieEnabled getter")?;
         impls::navigator::cookie_enabled(e, h, this)
     })
 }
@@ -7289,7 +7438,7 @@ unsafe extern "C" fn navigator_get_cookie_enabled_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn navigator_get_pdf_viewer_enabled<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.pdfViewerEnabled getter")?;
         impls::navigator::pdf_viewer_enabled(e, h, this)
     })
 }
@@ -7299,7 +7448,7 @@ unsafe extern "C" fn navigator_get_pdf_viewer_enabled_abi<E: Engine>(ctx: *mut C
 
 fn navigator_get_hardware_concurrency<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.hardwareConcurrency getter")?;
         impls::navigator::hardware_concurrency(e, h, this)
     })
 }
@@ -7309,7 +7458,7 @@ unsafe extern "C" fn navigator_get_hardware_concurrency_abi<E: Engine>(ctx: *mut
 
 fn navigator_get_max_touch_points<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.maxTouchPoints getter")?;
         impls::navigator::max_touch_points(e, h, this)
     })
 }
@@ -7319,7 +7468,7 @@ unsafe extern "C" fn navigator_get_max_touch_points_abi<E: Engine>(ctx: *mut Ctx
 
 fn navigator_get_webdriver<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.webdriver getter")?;
         impls::navigator::webdriver(e, h, this)
     })
 }
@@ -7329,7 +7478,7 @@ unsafe extern "C" fn navigator_get_webdriver_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn navigator_java_enabled<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &NavigatorClass::<E>::DEF, "Navigator.javaEnabled")?;
         impls::navigator::java_enabled(e, h, this)
     })
 }
@@ -7343,8 +7492,8 @@ impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(59),
-        last: ClassId(59),
+        id: ClassId(61),
+        last: ClassId(61),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7369,7 +7518,7 @@ impl<E: Engine> HistoryClass<E> {
 
 fn history_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.length getter")?;
         impls::history::length(e, h, this)
     })
 }
@@ -7379,7 +7528,7 @@ unsafe extern "C" fn history_get_length_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn history_get_state<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.state getter")?;
         impls::history::state(e, h, this)
     })
 }
@@ -7389,7 +7538,7 @@ unsafe extern "C" fn history_get_state_abi<E: Engine>(ctx: *mut Ctx, this: u64, 
 
 fn history_go<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.go")?;
         let a0 = cv::to_long(e, h, cv::arg::<E>(args, 0))?;
         impls::history::go(e, h, this, a0)
     })
@@ -7400,7 +7549,7 @@ unsafe extern "C" fn history_go_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *
 
 fn history_back<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.back")?;
         impls::history::back(e, h, this)
     })
 }
@@ -7410,7 +7559,7 @@ unsafe extern "C" fn history_back_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 
 fn history_forward<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.forward")?;
         impls::history::forward(e, h, this)
     })
 }
@@ -7420,7 +7569,7 @@ unsafe extern "C" fn history_forward_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn history_push_state<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.pushState")?;
         cv::need(e, args, 2)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -7434,7 +7583,7 @@ unsafe extern "C" fn history_push_state_abi<E: Engine>(ctx: *mut Ctx, this: u64,
 
 fn history_replace_state<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &HistoryClass::<E>::DEF, "History.replaceState")?;
         cv::need(e, args, 2)?;
         let a0 = cv::arg::<E>(args, 0);
         let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
@@ -7452,8 +7601,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(60),
-        last: ClassId(60),
+        id: ClassId(62),
+        last: ClassId(62),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7472,7 +7621,7 @@ impl<E: Engine> CryptoClass<E> {
 
 fn crypto_get_random_values<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CryptoClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CryptoClass::<E>::DEF, "Crypto.getRandomValues")?;
         cv::need(e, args, 1)?;
         let a0 = cv::arg::<E>(args, 0);
         impls::crypto::get_random_values(e, h, this, a0)
@@ -7484,7 +7633,7 @@ unsafe extern "C" fn crypto_get_random_values_abi<E: Engine>(ctx: *mut Ctx, this
 
 fn crypto_random_uuid<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &CryptoClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &CryptoClass::<E>::DEF, "Crypto.randomUUID")?;
         impls::crypto::random_uuid(e, h, this)
     })
 }
@@ -7498,8 +7647,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(61),
-        last: ClassId(61),
+        id: ClassId(63),
+        last: ClassId(63),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7526,7 +7675,7 @@ impl<E: Engine> PerformanceClass<E> {
 
 fn performance_get_time_origin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.timeOrigin getter")?;
         impls::performance::time_origin(e, h, this)
     })
 }
@@ -7536,7 +7685,7 @@ unsafe extern "C" fn performance_get_time_origin_abi<E: Engine>(ctx: *mut Ctx, t
 
 fn performance_now<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.now")?;
         impls::performance::now(e, h, this)
     })
 }
@@ -7546,7 +7695,7 @@ unsafe extern "C" fn performance_now_abi<E: Engine>(ctx: *mut Ctx, this: u64, ar
 
 fn performance_get_entries<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.getEntries")?;
         impls::performance::get_entries(e, h, this)
     })
 }
@@ -7556,7 +7705,7 @@ unsafe extern "C" fn performance_get_entries_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn performance_get_entries_by_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.getEntriesByType")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         impls::performance::get_entries_by_type(e, h, this, a0)
@@ -7568,7 +7717,7 @@ unsafe extern "C" fn performance_get_entries_by_type_abi<E: Engine>(ctx: *mut Ct
 
 fn performance_get_entries_by_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.getEntriesByName")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 1))?;
@@ -7581,7 +7730,7 @@ unsafe extern "C" fn performance_get_entries_by_name_abi<E: Engine>(ctx: *mut Ct
 
 fn performance_mark<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.mark")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -7594,7 +7743,7 @@ unsafe extern "C" fn performance_mark_abi<E: Engine>(ctx: *mut Ctx, this: u64, a
 
 fn performance_clear_marks<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.clearMarks")?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         impls::performance::clear_marks(e, h, this, a0)
     })
@@ -7605,7 +7754,7 @@ unsafe extern "C" fn performance_clear_marks_abi<E: Engine>(ctx: *mut Ctx, this:
 
 fn performance_measure<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.measure")?;
         cv::need(e, args, 1)?;
         let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
         let a1 = cv::arg::<E>(args, 1);
@@ -7619,7 +7768,7 @@ unsafe extern "C" fn performance_measure_abi<E: Engine>(ctx: *mut Ctx, this: u64
 
 fn performance_clear_measures<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceClass::<E>::DEF, "Performance.clearMeasures")?;
         let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
         impls::performance::clear_measures(e, h, this, a0)
     })
@@ -7634,8 +7783,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(62),
-        last: ClassId(64),
+        id: ClassId(64),
+        last: ClassId(66),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -7658,7 +7807,7 @@ impl<E: Engine> PerformanceEntryClass<E> {
 
 fn performance_entry_get_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF, "PerformanceEntry.name getter")?;
         impls::performance_entry::name(e, h, this)
     })
 }
@@ -7668,7 +7817,7 @@ unsafe extern "C" fn performance_entry_get_name_abi<E: Engine>(ctx: *mut Ctx, th
 
 fn performance_entry_get_entry_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF, "PerformanceEntry.entryType getter")?;
         impls::performance_entry::entry_type(e, h, this)
     })
 }
@@ -7678,7 +7827,7 @@ unsafe extern "C" fn performance_entry_get_entry_type_abi<E: Engine>(ctx: *mut C
 
 fn performance_entry_get_start_time<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF, "PerformanceEntry.startTime getter")?;
         impls::performance_entry::start_time(e, h, this)
     })
 }
@@ -7688,7 +7837,7 @@ unsafe extern "C" fn performance_entry_get_start_time_abi<E: Engine>(ctx: *mut C
 
 fn performance_entry_get_duration<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF, "PerformanceEntry.duration getter")?;
         impls::performance_entry::duration(e, h, this)
     })
 }
@@ -7698,7 +7847,7 @@ unsafe extern "C" fn performance_entry_get_duration_abi<E: Engine>(ctx: *mut Ctx
 
 fn performance_entry_to_json<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceEntryClass::<E>::DEF, "PerformanceEntry.toJSON")?;
         impls::performance_entry::to_json(e, h, this)
     })
 }
@@ -7712,8 +7861,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(63),
-        last: ClassId(63),
+        id: ClassId(65),
+        last: ClassId(65),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7731,7 +7880,7 @@ impl<E: Engine> PerformanceMarkClass<E> {
 
 fn performance_mark_get_detail<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceMarkClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceMarkClass::<E>::DEF, "PerformanceMark.detail getter")?;
         impls::performance_mark::detail(e, h, this)
     })
 }
@@ -7757,8 +7906,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(64),
-        last: ClassId(64),
+        id: ClassId(66),
+        last: ClassId(66),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7776,7 +7925,7 @@ impl<E: Engine> PerformanceMeasureClass<E> {
 
 fn performance_measure_get_detail<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceMeasureClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceMeasureClass::<E>::DEF, "PerformanceMeasure.detail getter")?;
         impls::performance_measure::detail(e, h, this)
     })
 }
@@ -7790,8 +7939,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(65),
-        last: ClassId(65),
+        id: ClassId(67),
+        last: ClassId(67),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7811,7 +7960,7 @@ impl<E: Engine> PerformanceObserverClass<E> {
 
 fn performance_observer_observe<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF, "PerformanceObserver.observe")?;
         let a0 = cv::arg::<E>(args, 0);
         impls::performance_observer::observe(e, h, this, a0)
     })
@@ -7822,7 +7971,7 @@ unsafe extern "C" fn performance_observer_observe_abi<E: Engine>(ctx: *mut Ctx, 
 
 fn performance_observer_disconnect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF, "PerformanceObserver.disconnect")?;
         impls::performance_observer::disconnect(e, h, this)
     })
 }
@@ -7832,7 +7981,7 @@ unsafe extern "C" fn performance_observer_disconnect_abi<E: Engine>(ctx: *mut Ct
 
 fn performance_observer_take_records<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
-        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF)?;
+        let this = cv::this_side(e, h, this, &PerformanceObserverClass::<E>::DEF, "PerformanceObserver.takeRecords")?;
         impls::performance_observer::take_records(e, h, this)
     })
 }

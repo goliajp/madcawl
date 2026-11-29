@@ -63,6 +63,8 @@ pub(crate) enum Task<E: Engine> {
     Fetched(u64),
     /// A worker's step (`workers.rs`).
     Worker(crate::workers::WorkerTask<E>),
+    /// Fire `change` at the media query lists the viewport flipped (`media.rs`).
+    Media,
 }
 
 pub enum Clock {
@@ -258,6 +260,7 @@ impl<E: Engine> DomHost<E> {
                         self.finish_task(e, unsafe { Owned::from_raw(E::undefined()) });
                     }
                     Task::Worker(t) => self.worker_task(e, t),
+                    Task::Media => self.media_task(e),
                 }
             } else if let Some(t) = self.event_loop.take_due(!self.fetches.waiting.is_empty()) {
                 self.run_timer(e, t);

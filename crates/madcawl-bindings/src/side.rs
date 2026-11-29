@@ -26,9 +26,7 @@ pub(crate) struct Side {
 }
 
 impl Side {
-    pub(crate) fn count(&self) -> u32 {
-        abi::refcount(self.header)
-    }
+    pub(crate) fn count(&self) -> u32 { abi::refcount(self.header) }
 }
 
 pub(crate) enum SideData {
@@ -52,6 +50,8 @@ pub(crate) enum SideData {
     StringMap(Held),
     /// An element's `style` (`style_attr.rs`).
     Style(Box<crate::style_attr::StyleState>),
+    /// A `MediaQueryList` (`media.rs`).
+    MediaList(Box<crate::media::MediaState>),
     /// The window's `Location`, `History`, `Crypto`, `Performance` and
     /// `Navigator`: what they read is the host's (`nav.rs`).
     Location,
@@ -130,6 +130,7 @@ impl SideData {
             SideData::TokenList(_) => &g::DOMTokenListClass::<E>::DEF,
             SideData::StringMap(_) => &g::DOMStringMapClass::<E>::DEF,
             SideData::Style(_) => &g::CSSStyleDeclarationClass::<E>::DEF,
+            SideData::MediaList(_) => &g::MediaQueryListClass::<E>::DEF,
             SideData::Location => &g::LocationClass::<E>::DEF,
             SideData::History => &g::HistoryClass::<E>::DEF,
             SideData::Crypto => &g::CryptoClass::<E>::DEF,
@@ -183,9 +184,7 @@ impl Sides {
         self.map.get_mut(&r.0).expect("a live side object")
     }
 
-    pub fn len(&self) -> usize {
-        self.map.len()
-    }
+    pub fn len(&self) -> usize { self.map.len() }
 
     pub fn of(&self, obj: HostRef) -> Option<SideRef> {
         self.map.contains_key(&obj.addr()).then_some(SideRef(obj.addr()))

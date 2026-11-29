@@ -38,6 +38,7 @@ mod ffi;
 mod frame;
 mod groups;
 mod halt;
+mod helper_order;
 mod helpers;
 mod iface;
 mod isolate;

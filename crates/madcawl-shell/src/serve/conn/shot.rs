@@ -207,6 +207,7 @@ impl Page {
         if (self.width, self.height) != size {
             (self.width, self.height) = size;
             self.doc.resize(size);
+            self.resize_scripts(size);
         }
     }
 

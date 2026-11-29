@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use madcawl_bindings::{CookieStore, Credentials, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
+use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
 use madcawl_dom::Dom;
 use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
@@ -44,8 +44,8 @@ impl CookieStore for Jar {
 
 /// A document of WTF-8 `html` with its scripts run on that engine,
 /// parsed as far as its scripts let it, each stopped once it has run
-/// for `limit` at a stretch.
-pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>) -> Box<dyn ScriptPage> {
+/// for `limit` at a stretch, for a viewport of `viewport` CSS px.
+pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage> {
     let mut e = Jsc::new();
     e.set_time_limit(limit).expect("an isolate with the watchdog");
     let mut h = DomHost::new(&mut e, Dom::new());
@@ -56,10 +56,16 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     if let Some(c) = cookies {
         h.set_cookie_store(Box::new(Jar(c)));
     }
+    h.set_viewport(device(viewport));
     h.install_window(&mut e);
     h.parse_document(&mut e, html);
     h.cookies_idle();
     Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None })
+}
+
+/// What media queries are evaluated against, as the document is styled.
+fn device((width, height): (f32, f32)) -> Device {
+    Device { width: f64::from(width), height: f64::from(height), ..Device::default() }
 }
 
 impl JscPage {
@@ -171,6 +177,10 @@ impl ScriptPage for JscPage {
     fn key(&mut self, target: madcawl_dom::NodeId) {
         let (e, h) = self.host();
         h.fire_key(e, target);
+    }
+
+    fn resize(&mut self, size: (f32, f32)) {
+        self.host().1.set_viewport(device(size));
     }
 
     fn set_frames_stopped(&mut self, stopped: bool) {

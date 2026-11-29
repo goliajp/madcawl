@@ -63,7 +63,7 @@ impl<E: Engine> DomHost<E> {
             AbortCause::TimeLimitInJob => JOB_STOPPED,
         }
         .to_owned();
-        self.note(Note::Exception(ScriptError { message, source: String::new(), line: 0, column: 0 }));
+        self.note(Note::Exception(ScriptError { message, source: String::new(), line: 0, column: 0, stack: String::new() }));
         e.resume().expect("an engine that aborts resumes");
         true
     }

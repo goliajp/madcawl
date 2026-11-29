@@ -80,6 +80,9 @@ pub trait ScriptPage {
     /// Stop the document's animation frames, its pane hidden, or run
     /// them again once it is shown: stopped, nothing wakes it for them.
     fn set_frames_stopped(&mut self, _stopped: bool) {}
+    /// The viewport is `size` CSS px from now on: what media queries are
+    /// evaluated against.
+    fn resize(&mut self, _size: (f32, f32)) {}
     /// Close the engine's host on `dom`, the document it ran on, which
     /// stays the page's as script left it: the counts its wrappers held
     /// are given back.
@@ -88,8 +91,17 @@ pub trait ScriptPage {
 
 /// Starts a document of WTF-8 `html` at `url` with its scripts run,
 /// `document.cookie` in `cookies` when the page has a network, each
-/// stopped once it has run for `limit` at a stretch.
-pub type Open = fn(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>) -> Box<dyn ScriptPage>;
+/// stopped once it has run for `limit` at a stretch, for a viewport of
+/// `viewport` CSS px.
+pub type Open = fn(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage>;
+
+/// What a new document's script starts with: whether its animation
+/// frames are stopped, and its viewport in CSS px.
+#[derive(Clone, Copy)]
+pub(crate) struct Start {
+    pub frames_stopped: bool,
+    pub viewport: (f32, f32),
+}
 
 static OPEN: OnceLock<Open> = OnceLock::new();
 
@@ -102,14 +114,14 @@ pub fn set_scripts(open: Open) {
 /// A document of `body` (`content_type` HTML) whose scripts run, when an
 /// engine is registered; `commit` is its URL, whether that is masked,
 /// and its status; the script is stopped once it has run for `limit` at
-/// a stretch, and its animation frames start stopped when told so.
+/// a stretch, and starts as `start` says.
 pub(crate) fn open(
     body: &[u8],
     content_type: &str,
     transport: Option<Encoding>,
     commit: (String, bool, u16),
     cookies: Option<Box<dyn Cookies>>,
-    (limit, frames_stopped): (Option<Duration>, bool),
+    (limit, start): (Option<Duration>, Start),
 ) -> Option<Scripting> {
     let open = OPEN.get()?;
     let essence = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
@@ -120,8 +132,8 @@ pub(crate) fn open(
     let (url, masked, status) = commit;
     // the parser runs the first scripts as it starts
     super::watch::stage("script");
-    let mut page = open(&html, &url, cookies, limit);
-    page.set_frames_stopped(frames_stopped);
+    let mut page = open(&html, &url, cookies, limit, start.viewport);
+    page.set_frames_stopped(start.frames_stopped);
     super::watch::stage("network");
     Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })
 }
@@ -155,7 +167,7 @@ pub(crate) struct Scripting {
 impl Loader {
     /// The scripts stage: once the window has loaded, the DOM script
     /// left is parsed and waits for its stylesheets.
-    pub(crate) fn scripts_step(&mut self, conn: &mut NetConn, stopped: bool) -> std::io::Result<Option<Loaded>> {
+    pub(crate) fn scripts_step(&mut self, conn: &mut NetConn, start: Start) -> std::io::Result<Option<Loaded>> {
         let Stage::Scripts(mut s) = std::mem::take(&mut self.stage) else { unreachable!("the scripts stage") };
         let base = s.url.clone();
         let until = self.turn_end();
@@ -171,7 +183,7 @@ impl Loader {
         self.live = Some(s);
         self.request_sheets(conn, &parsed)?;
         self.stage = Stage::Sheets(Box::new(parsed));
-        self.advance(conn, stopped)
+        self.advance(conn, start)
     }
 }
 

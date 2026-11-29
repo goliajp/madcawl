@@ -234,13 +234,14 @@ def emit(ifaces, sources):
             out += interceptor_glue(i, m)
         for a in i['attrs']:
             out += glue(f"{m}_get_{snake(a['name'])}", i,
-                        [f"impls::{m}::{ident(a['name'])}(e, h, this)"], 'get')
+                        [f"impls::{m}::{ident(a['name'])}(e, h, this)"], 'get', member=f"{i['name']}.{a['name']} getter")
             if not a['readonly']:
                 # an `any` value is passed as it is
                 value = convert(a.get('set_type', a['type']), 'value', names, sides)
                 out += glue(f"{m}_set_{snake(a['name'])}", i,
                             [f"let value = {value};"] * (value != 'value') +
-                            [f"impls::{m}::set_{snake(a['name'])}(e, h, this, value)"], 'set')
+                            [f"impls::{m}::set_{snake(a['name'])}(e, h, this, value)"], 'set',
+                            member=f"{i['name']}.{a['name']} setter")
         members = [(o, 'op') for o in i['ops']] + [(o, 'ctor') for o in i['statics']] + ([(i['ctor'], 'ctor')] if i['ctor'] else [])
         for o, kind in members:
             body = []
@@ -269,7 +270,7 @@ def emit(ifaces, sources):
                 # past the end the indexed getter gives no property, the operation the empty string
                 call += '.map(cv::or_empty)'
             body.append(call)
-            out += glue(f"{m}_{snake(o['name'])}", i, body, kind, bool(o['args']))
+            out += glue(f"{m}_{snake(o['name'])}", i, body, kind, bool(o['args']), f"{i['name']}.{o['name']}")
     return '\n'.join(out).rstrip('\n') + '\n'
 
 

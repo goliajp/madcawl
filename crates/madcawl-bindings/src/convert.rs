@@ -8,6 +8,7 @@ use madcawl_str::{Atom, DomString};
 
 pub(crate) use crate::args::*;
 use crate::host::DomHost;
+use crate::illegal::illegal;
 use crate::side::SideRef;
 
 /// An exception is registered in the engine.
@@ -150,10 +151,11 @@ pub(crate) fn this_node<E: Engine>(
     h: &DomHost<E>,
     this: E::Value,
     class: &'static ClassDef<E, DomHost<E>>,
+    member: &'static str,
 ) -> Result<NodeId, Thrown> {
     match e.host_of(this, class).filter(|&obj| h.sides.of(obj).is_none()) {
         Some(obj) => Ok(h.node(obj)),
-        None => Err(throw(e, ErrorKind::Type, "illegal invocation")),
+        None => Err(illegal(e, h, this, member)),
     }
 }
 
@@ -163,13 +165,14 @@ pub(crate) fn this_target<E: Engine>(
     h: &DomHost<E>,
     this: E::Value,
     class: &'static ClassDef<E, DomHost<E>>,
+    member: &'static str,
 ) -> Result<crate::event::Target, Thrown> {
     match e.host_of(this, class) {
         Some(obj) => Ok(match h.sides.of(obj) {
             Some(r) => crate::event::Target::Side(r),
             None => crate::event::Target::Node(h.node(obj)),
         }),
-        None => Err(throw(e, ErrorKind::Type, "illegal invocation")),
+        None => Err(illegal(e, h, this, member)),
     }
 }
 
@@ -179,10 +182,11 @@ pub(crate) fn this_side<E: Engine>(
     h: &DomHost<E>,
     this: E::Value,
     class: &'static ClassDef<E, DomHost<E>>,
+    member: &'static str,
 ) -> Result<SideRef, Thrown> {
     match e.host_of(this, class).and_then(|obj| h.sides.of(obj)) {
         Some(r) => Ok(r),
-        None => Err(throw(e, ErrorKind::Type, "illegal invocation")),
+        None => Err(illegal(e, h, this, member)),
     }
 }
 

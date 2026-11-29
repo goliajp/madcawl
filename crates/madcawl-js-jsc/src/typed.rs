@@ -5,7 +5,7 @@
 use madcawl_js::{ArrayType, Deferred, Owned};
 
 use crate::ffi;
-use crate::helpers::Helper;
+use crate::helper_order::Helper;
 use crate::isolate::{Jsc, Realm};
 use crate::value::{THROWN, Value};
 
