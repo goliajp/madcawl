@@ -111,6 +111,25 @@ p.initEvent('p2');
     h.close(&mut e);
 }
 
+#[test]
+fn an_event_dispatched_at_the_window_reaches_the_window_listeners_only() {
+    let (mut e, mut h) = page("<p>x</p>");
+    let src = "var log = []; var ac = new AbortController();
+document.addEventListener('c', () => log.push('doc'), true); document.body.addEventListener('c', () => log.push('body'));
+window.addEventListener('c', function (e) { log.push('cap:' + e.eventPhase + ':' + (this === window) + ':' + e.composedPath().length + ':' + e.detail.n); }, true);
+window.addEventListener('c', (e) => { log.push('once'); e.preventDefault(); }, { once: true });
+window.addEventListener('c', (e) => log.push('sig'), { signal: ac.signal });
+window.addEventListener('c', (e) => { e.preventDefault(); log.push('passive:' + e.defaultPrevented); }, { passive: true });
+var ev = new CustomEvent('c', { cancelable: true, detail: { n: 7 } });
+var a = window.dispatchEvent(ev); ac.abort(); log.push('|');
+var b = dispatchEvent(new CustomEvent('c', { cancelable: true, detail: { n: 8 } }));
+var t; try { window.dispatchEvent({}); } catch (x) { t = x.name; }
+[log.join(), a, b, ev.target === window, ev.currentTarget, ev.eventPhase, t, window.dispatchEvent.length].join('|')";
+    let want = "cap:2:true:1:7,once,sig,passive:true,|,cap:2:true:1:8,passive:false|false|true|true||0|TypeError|1";
+    assert_eq!(eval(&mut e, &mut h, src), want);
+    h.close(&mut e);
+}
+
 fn collect_everything(e: &mut Jsc, h: &mut DomHost<Jsc>) {
     scrub();
     e.collect_now();

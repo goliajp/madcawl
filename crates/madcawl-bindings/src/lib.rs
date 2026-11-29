@@ -73,6 +73,7 @@ mod url_parts;
 mod user_timing;
 mod window_lookup;
 mod window;
+mod window_events;
 mod writable;
 mod writable_close;
 mod writable_writer;
