@@ -1,13 +1,16 @@
 //! Keep-alive connections by origin. At most `per_origin` connections to
-//! one origin are in use at a time (more requests wait), at most
-//! `max_idle` sit idle in all (the longest idle goes first), and an idle
-//! connection older than `idle_timeout` is closed when next looked at.
-//! There is no timer: expiry is checked on checkout and checkin.
+//! one origin are in use at a time; more requests wait their turn in
+//! arrival order, at most `max_queued` of them per origin, for as long as
+//! their own deadline allows. At most `max_idle` connections sit idle in
+//! all (the longest idle goes first), and an idle connection older than
+//! `idle_timeout` is closed when next looked at. There is no timer:
+//! expiry is checked on checkout and checkin.
 
 use crate::error::NetError;
+use crate::sock::{Cancel, Wake};
 use crate::stream::Stream;
-use std::collections::HashMap;
-use std::sync::{Condvar, Mutex};
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -22,11 +25,13 @@ pub struct PoolLimits {
     pub per_origin: usize,
     pub max_idle: usize,
     pub idle_timeout: Duration,
+    /// requests waiting for a slot to one origin; one more is refused
+    pub max_queued: usize,
 }
 
 impl Default for PoolLimits {
     fn default() -> Self {
-        PoolLimits { per_origin: 6, max_idle: 32, idle_timeout: Duration::from_secs(60) }
+        PoolLimits { per_origin: 6, max_idle: 32, idle_timeout: Duration::from_secs(60), max_queued: 256 }
     }
 }
 
@@ -35,12 +40,50 @@ struct State {
     idle: HashMap<Key, Vec<(Stream, Instant)>>,
     idle_count: usize,
     active: HashMap<Key, usize>,
+    /// each waiter's own condvar, front first: only the front may take a
+    /// slot, so only it is woken when one frees
+    queues: HashMap<Key, VecDeque<Arc<Condvar>>>,
+}
+
+impl State {
+    fn has_room(&self, key: &Key, per_origin: usize) -> bool {
+        self.active.get(key).copied().unwrap_or(0) < per_origin
+    }
+
+    fn wake_front(&self, key: &Key) {
+        if let Some(front) = self.queues.get(key).and_then(VecDeque::front) {
+            front.notify_one();
+        }
+    }
+
+    fn leave(&mut self, key: &Key, turn: &Arc<Condvar>) {
+        let Some(q) = self.queues.get_mut(key) else { return };
+        q.retain(|t| !Arc::ptr_eq(t, turn));
+        if q.is_empty() {
+            self.queues.remove(key);
+        }
+        self.wake_front(key);
+    }
+}
+
+struct Shared {
+    state: Mutex<State>,
+}
+
+impl Wake for Shared {
+    // under the lock: a waiter checks its cancellation under it before
+    // waiting, so this notification cannot fall between the two
+    fn wake(&self) {
+        let s = self.state.lock().unwrap();
+        for turn in s.queues.values().flatten() {
+            turn.notify_one();
+        }
+    }
 }
 
 pub struct Pool {
     limits: PoolLimits,
-    state: Mutex<State>,
-    freed: Condvar,
+    shared: Arc<Shared>,
 }
 
 /// A claim on one of an origin's connection slots, given back on drop.
@@ -51,15 +94,14 @@ pub struct Slot<'a> {
 
 impl Drop for Slot<'_> {
     fn drop(&mut self) {
-        let mut s = self.pool.state.lock().unwrap();
+        let mut s = self.pool.lock();
         if let Some(n) = s.active.get_mut(&self.key) {
             *n -= 1;
             if *n == 0 {
                 s.active.remove(&self.key);
             }
         }
-        drop(s);
-        self.pool.freed.notify_all();
+        s.wake_front(&self.key);
     }
 }
 
@@ -71,24 +113,35 @@ impl Slot<'_> {
 
 impl Pool {
     pub fn new(limits: PoolLimits) -> Self {
-        Pool { limits, state: Mutex::new(State::default()), freed: Condvar::new() }
+        Pool { limits, shared: Arc::new(Shared { state: Mutex::new(State::default()) }) }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.shared.state.lock().unwrap()
     }
 
     pub fn idle_count(&self) -> usize {
-        self.state.lock().unwrap().idle_count
+        self.lock().idle_count
     }
 
-    /// Takes a slot for `key`, waiting up to `wait` for one, and the most
-    /// recently idled live connection to it, if any.
-    pub fn checkout(&self, key: &Key, wait: Duration) -> Result<(Slot<'_>, Option<Stream>), NetError> {
-        let deadline = Instant::now() + wait;
-        let mut s = self.state.lock().unwrap();
-        while s.active.get(key).copied().unwrap_or(0) >= self.limits.per_origin {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(NetError::ConnectTimeout);
-            }
-            s = self.freed.wait_timeout(s, left).unwrap().0;
+    /// Requests waiting for a slot, all origins together.
+    pub fn waiting(&self) -> usize {
+        self.lock().queues.values().map(VecDeque::len).sum()
+    }
+
+    /// Takes a slot for `key`, after every request that came before it for
+    /// the same origin, and the most recently idled live connection to it,
+    /// if any. The wait ends only with a slot, the deadline or `cancel`.
+    pub fn checkout(
+        &self,
+        key: &Key,
+        deadline: Instant,
+        cancel: Option<&Cancel>,
+    ) -> Result<(Slot<'_>, Option<Stream>), NetError> {
+        let mut s = self.lock();
+        if !s.has_room(key, self.limits.per_origin) || s.queues.contains_key(key) {
+            drop(s);
+            s = self.wait_turn(key, deadline, cancel)?;
         }
         *s.active.entry(key.clone()).or_default() += 1;
         let slot = Slot { pool: self, key: key.clone() };
@@ -112,10 +165,42 @@ impl Pool {
         Ok((slot, found))
     }
 
+    /// Queues for `key` and returns the lock once this request is at the
+    /// front and a slot is free, out of the queue again.
+    fn wait_turn(&self, key: &Key, deadline: Instant, cancel: Option<&Cancel>) -> Result<MutexGuard<'_, State>, NetError> {
+        let shared: Weak<dyn Wake> = Arc::downgrade(&self.shared) as Weak<Shared>;
+        let _woken = cancel.map(|c| c.wake_on_cancel(shared));
+        let mut s = self.lock();
+        let queued = s.queues.get(key).map_or(0, VecDeque::len);
+        if queued >= self.limits.max_queued {
+            let (host, port) = (&key.host, key.port);
+            return Err(NetError::Refused(format!("{queued} requests already wait for a connection to {host}:{port}")));
+        }
+        let turn = Arc::new(Condvar::new());
+        s.queues.entry(key.clone()).or_default().push_back(turn.clone());
+        loop {
+            if cancel.is_some_and(Cancel::is_cancelled) {
+                s.leave(key, &turn);
+                return Err(NetError::Cancelled);
+            }
+            let front = s.queues.get(key).and_then(VecDeque::front).is_some_and(|f| Arc::ptr_eq(f, &turn));
+            if front && s.has_room(key, self.limits.per_origin) {
+                s.leave(key, &turn);
+                return Ok(s);
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                s.leave(key, &turn);
+                return Err(NetError::Deadline);
+            }
+            s = turn.wait_timeout(s, left).unwrap().0;
+        }
+    }
+
     /// Puts a connection that finished an exchange cleanly back as idle.
     pub fn checkin(&self, slot: Slot<'_>, stream: Stream) {
         let mut evicted = Vec::new();
-        let mut s = self.state.lock().unwrap();
+        let mut s = self.lock();
         let timeout = self.limits.idle_timeout;
         for list in s.idle.values_mut() {
             let (keep, old): (Vec<_>, Vec<_>) = list.drain(..).partition(|(_, t)| t.elapsed() < timeout);

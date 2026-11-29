@@ -105,7 +105,7 @@ fn the_pool_keeps_within_its_caps() {
         Some(reply(200, &[], b"ok"))
     }));
     let c = Client::new(Config {
-        pool: PoolLimits { per_origin: 2, max_idle: 1, idle_timeout: Duration::from_secs(60) },
+        pool: PoolLimits { per_origin: 2, max_idle: 1, ..PoolLimits::default() },
         ..Config::default()
     });
     get(&c, &f.url("/")).unwrap();
