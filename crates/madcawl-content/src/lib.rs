@@ -8,10 +8,9 @@ mod startup;
 
 pub use startup::entry_points;
 
-use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, MAX_NOTES, Mode, Navigation, Note, Redirect};
+use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, LinkKey, MAX_NOTES, Mode, Navigation, Note, Redirect};
 use madcawl_dom::Dom;
 use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
@@ -30,7 +29,7 @@ pub struct JscPage {
     navigation: Option<ScriptNavigation>,
     /// Linked stylesheets that came or failed, whose links' events the
     /// next turn fires
-    sheets: Vec<(String, bool)>,
+    sheets: Vec<(LinkKey, bool)>,
 }
 
 /// The page's cookie jar as `document.cookie` reaches it.
@@ -66,6 +65,7 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     }
     h.set_viewport(device(viewport));
     h.install_window(&mut e);
+    h.fetch_markup_sheets();
     h.parse_document(&mut e, html);
     h.cookies_idle();
     Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None, sheets: Vec::new() })
@@ -157,8 +157,8 @@ impl ScriptPage for JscPage {
     fn run(&mut self, max: usize, until: Instant) -> (bool, usize) {
         let sheets = std::mem::take(&mut self.sheets);
         let (e, h) = self.host();
-        for (href, ok) in &sheets {
-            h.sheet_loaded(e, href, *ok);
+        for (key, ok) in &sheets {
+            h.sheet_loaded(e, key, *ok);
         }
         let mut ran = 0;
         while ran < max && (ran == 0 || Instant::now() < until) {
@@ -177,7 +177,15 @@ impl ScriptPage for JscPage {
         fire.or(h.next_work_in()).map(Duration::from_nanos)
     }
 
-    fn sheets_loaded(&mut self, done: &[(String, bool)]) {
+    fn sheet_requests(&mut self) -> Vec<LinkKey> {
+        self.host().1.take_sheet_requests()
+    }
+
+    fn sheet_came(&mut self, key: &LinkKey, bytes: &[u8], opaque: bool) {
+        self.host().1.add_linked_sheet(key.clone(), bytes.to_vec(), opaque);
+    }
+
+    fn sheets_loaded(&mut self, done: &[(LinkKey, bool)]) {
         self.sheets.extend_from_slice(done);
     }
 
@@ -203,12 +211,6 @@ impl ScriptPage for JscPage {
 
     fn resize(&mut self, size: (f32, f32)) {
         self.host().1.set_viewport(device(size));
-    }
-
-    fn linked_sheets(&mut self, sheets: &HashMap<String, Vec<u8>>, opaque: &HashSet<String>) {
-        let h = self.host().1;
-        h.set_opaque_sheets(opaque.clone());
-        h.set_linked_sheets(sheets.clone());
     }
 
     fn set_frames_stopped(&mut self, stopped: bool) {

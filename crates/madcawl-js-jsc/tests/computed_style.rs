@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use madcawl_bindings::{Device, DomHost};
+use madcawl_bindings::{Cors, Device, DomHost, LinkKey};
 use madcawl_dom::Dom;
 use madcawl_js::{Engine, ScriptOrigin};
 use madcawl_js_jsc::Jsc;
@@ -89,7 +89,7 @@ fn linked_stylesheets_handed_over_apply() {
     let (mut e, mut h) = page("<link rel=stylesheet href=a.css><p id=a>x</p>");
     let read = "return getComputedStyle(document.getElementById('a')).color";
     assert_eq!(eval(&mut e, &mut h, read), "rgb(0, 0, 0)");
-    h.set_linked_sheets(HashMap::from([("a.css".to_owned(), b"#a { color: rgb(0, 0, 255) }".to_vec())]));
+    h.set_linked_sheets(HashMap::from([(LinkKey::new("a.css", Cors::None), b"#a { color: rgb(0, 0, 255) }".to_vec())]));
     assert_eq!(eval(&mut e, &mut h, read), "rgb(0, 0, 255)");
     h.close(&mut e);
 }

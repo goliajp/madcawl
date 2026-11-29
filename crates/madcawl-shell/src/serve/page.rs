@@ -199,9 +199,9 @@ impl Page {
                 let size = (self.width, self.height);
                 let mut links = HeldSheets(&sheets);
                 let mut doc = Doc::new(p.dom, p.encoding, size, (self.owner, &p.url), &mut links);
+                // a scripted document's script has had each sheet as it came
                 if let Some(s) = self.loader.live.as_mut() {
-                    s.page.linked_sheets(&sheets, &opaque);
-                    doc.keep_sheets(sheets, opaque);
+                    doc.keep_sheets(sheets, opaque, std::mem::take(&mut s.sheets.failed));
                 }
                 let status = p.status;
                 self.commit(doc, p.url, p.masked);

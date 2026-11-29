@@ -60,6 +60,8 @@ pub struct Dom {
     /// The iframes the parser finished, while the bindings ask
     /// (`subdoc.rs`).
     pub(crate) parsed_frames: Option<Vec<u32>>,
+    /// The `link` elements the parser inserted, recorded alongside
+    pub(crate) parsed_links: Vec<u32>,
 }
 
 /// An attribute as stored.
@@ -112,6 +114,7 @@ impl Dom {
             versions: crate::versions::Versions::default(),
             leaves: crate::leaves::Leaves::default(),
             parsed_frames: None,
+            parsed_links: Vec::new(),
         };
         dom.doc = dom.new_document(false).expect("room for the document");
         dom

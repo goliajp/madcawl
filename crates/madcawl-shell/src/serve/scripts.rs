@@ -12,17 +12,17 @@
 //! running on it (`live.rs`): the DOM goes back to the script for each
 //! turn of its event loop and returns to the page after it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use madcawl_css::style::LinkKey;
 use madcawl_dom::Dom;
 use madcawl_html::Encoding;
 use madcawl_net::Url;
 use madcawl_net::wire::{Frame, kind, tag};
 
-use super::doc::Parsed;
-use super::loader::{Loaded, Loader, Pending, Stage};
+use super::loader::Pending;
 use super::cookies::Cookies;
 use super::net::NetConn;
 use super::script_fetch::{ScriptFetch, ScriptFetches, ScriptResponse};
@@ -87,13 +87,18 @@ pub trait ScriptPage {
     /// The viewport is `size` CSS px from now on: what media queries are
     /// evaluated against.
     fn resize(&mut self, _size: (f32, f32)) {}
-    /// The document's linked stylesheets, by `href` as written, which
-    /// computed styles script reads take from now on, and those of them
-    /// whose response was opaque, whose rules script may not read.
-    fn linked_sheets(&mut self, _sheets: &HashMap<String, Vec<u8>>, _opaque: &HashSet<String>) {}
-    /// Stylesheets script linked came (`true`) or failed, by `href` as
-    /// written: their links' `load` or `error` fire in the next turn.
-    fn sheets_loaded(&mut self, _done: &[(String, bool)]) {}
+    /// The stylesheets the parser met since the last call, which the
+    /// window's `load` waits for (`script_sheets.rs`).
+    fn sheet_requests(&mut self) -> Vec<LinkKey> {
+        Vec::new()
+    }
+    /// The bytes of the linked stylesheet `key` came, which computed
+    /// styles script reads take from now on; when `opaque`, script may
+    /// not read its rules.
+    fn sheet_came(&mut self, _key: &LinkKey, _bytes: &[u8], _opaque: bool) {}
+    /// Linked stylesheets came (`true`) or failed: their links' `load`
+    /// or `error` fire in the next turn.
+    fn sheets_loaded(&mut self, _done: &[(LinkKey, bool)]) {}
     /// Close the engine's host on `dom`, the document it ran on, which
     /// stays the page's as script left it: the counts its wrappers held
     /// are given back.
@@ -146,13 +151,15 @@ pub(crate) fn open(
     let mut page = open(&html, &url, cookies, limit, start.viewport);
     page.set_frames_stopped(start.frames_stopped);
     super::watch::stage("network");
-    Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })
+    Some(Scripting { page, encoding, sheets: Default::default(), fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })
 }
 
 /// A document waiting for its scripts, and what its commit will say.
 pub(crate) struct Scripting {
     pub(crate) page: Box<dyn ScriptPage>,
-    encoding: Encoding,
+    pub(super) encoding: Encoding,
+    /// The stylesheets of its markup (`script_sheets.rs`)
+    pub(crate) sheets: super::script_sheets::ScriptSheets,
     /// Network request id to script request id.
     fetches: HashMap<u64, u64>,
     asked: usize,
@@ -172,30 +179,7 @@ pub(crate) struct Scripting {
     pub(crate) masked: bool,
     /// The navigation script asked for last, for the page to follow
     pub(crate) navigation: Option<ScriptNavigation>,
-    status: u16,
-}
-
-impl Loader {
-    /// The scripts stage: once the window has loaded, the DOM script
-    /// left is parsed and waits for its stylesheets.
-    pub(crate) fn scripts_step(&mut self, conn: &mut NetConn, start: Start) -> std::io::Result<Option<Loaded>> {
-        let Stage::Scripts(mut s) = std::mem::take(&mut self.stage) else { unreachable!("the scripts stage") };
-        let base = s.url.clone();
-        let until = self.turn_end();
-        let loaded = s.advance(conn, &base, &mut self.inflight, until)?;
-        self.script_notes.extend(s.page.take_notes());
-        s.navigation = s.page.take_navigation().or(s.navigation.take());
-        if !loaded {
-            self.stage = Stage::Scripts(s);
-            return Ok(None);
-        }
-        let (url, masked, status, encoding) = (s.url.clone(), s.masked, s.status, s.encoding);
-        let parsed = Parsed { dom: s.take_dom(), encoding, url, masked, status };
-        self.live = Some(s);
-        self.request_sheets(conn, &parsed)?;
-        self.stage = Stage::Sheets(Box::new(parsed));
-        self.advance(conn, start)
-    }
+    pub(super) status: u16,
 }
 
 impl Scripting {
@@ -231,6 +215,7 @@ impl Scripting {
         }
         self.frame_documents(conn, base, inflight)?;
         self.script_fetches(conn, inflight)?;
+        self.markup_sheets(conn, base, inflight)?;
         super::watch::stage("script");
         let (loaded, ran) = self.page.run(TASKS_PER_TURN, until);
         self.ran = ran;
@@ -252,7 +237,7 @@ impl Scripting {
     /// Whether network request `id` is one the document or its script
     /// made: a script source, an iframe's document or a fetch.
     pub(crate) fn owns(&self, id: u64) -> bool {
-        self.fetches.contains_key(&id) || self.frames.contains_key(&id) || self.requests.by_net.contains_key(&id)
+        self.fetches.contains_key(&id) || self.frames.contains_key(&id) || self.requests.by_net.contains_key(&id) || self.sheets.owns(id)
     }
 
     /// The script ends, and `dom`, its document, stays the page's.

@@ -27,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use madcawl_css::Stylesheet;
-use madcawl_css::style::{Scope, SheetCache, SheetOwner, SheetSource, sheet_owner, sheet_source, source_sheet_cached};
+use madcawl_css::style::{Cors, LinkKey, Scope, SheetCache, SheetOwner, SheetSource, sheet_owner, sheet_source, source_sheet_cached};
 use madcawl_dom::NodeId;
 use madcawl_html::Encoding;
 use madcawl_js::{ClassDef, Engine};
@@ -50,9 +50,9 @@ pub(crate) const RULE: u32 = 4;
 /// What a sheet was made from.
 pub(crate) struct Snap {
     pub sheet: Arc<Stylesheet>,
-    /// A link's `href` as written and the version of its bytes; `None`
-    /// inline
-    link: Option<(String, u64)>,
+    /// A link's `href` as written and CORS mode, and the version of its
+    /// bytes; `None` inline
+    link: Option<(LinkKey, u64)>,
     /// A link's location, resolved
     pub href: Option<DomString>,
     pub title: Option<DomString>,
@@ -133,11 +133,11 @@ pub(crate) struct SheetsState {
     pub loose: HashMap<(SideRef, u32), SideRef>,
     /// Let go of since the host last settled (`DomHost::retarget_sheets`)
     pub retarget: Vec<SideRef>,
-    /// The version of the bytes handed over for each `href`, and the last
+    /// The version of the bytes handed over for each link, and the last
     /// one given
-    pub links: (HashMap<String, u64>, u64),
-    /// The `href`s whose response was opaque (`DomHost::set_opaque_sheets`)
-    pub opaque: HashSet<String>,
+    pub links: (HashMap<LinkKey, u64>, u64),
+    /// The links whose response was opaque (`DomHost::set_opaque_sheets`)
+    pub opaque: HashSet<LinkKey>,
     /// The elements with a sheet, and the tree, attribute and hand-over
     /// versions they were found at
     pub list: Option<((u64, u64, u64), Vec<NodeId>)>,
@@ -167,7 +167,7 @@ impl<E: Engine> DomHost<E> {
         self.dom.in_main_tree(el)
             && match sheet_owner(&self.dom, el) {
                 Some(SheetOwner::Style) => true,
-                Some(SheetOwner::Link(href)) => self.css.linked.0.contains_key(&href),
+                Some(SheetOwner::Link(key)) => self.css.linked.0.contains_key(&key),
                 None => false,
             }
     }
@@ -195,9 +195,9 @@ impl<E: Engine> DomHost<E> {
         Some(r)
     }
 
-    /// The bytes handed over now: an `href` whose bytes differ from
-    /// those it had gets a new version.
-    pub(crate) fn note_handed_over(&mut self, new: &HashMap<String, Vec<u8>>) {
+    /// The bytes handed over now: a link whose bytes differ from those it
+    /// had gets a new version.
+    pub(crate) fn note_handed_over(&mut self, new: &HashMap<LinkKey, Vec<u8>>) {
         let (versions, last) = &mut self.css.cssom.links;
         for (href, bytes) in new {
             if self.css.linked.0.get(href) != Some(bytes) {
@@ -220,10 +220,11 @@ impl<E: Engine> DomHost<E> {
         if snap.left != left {
             return false;
         }
-        if let Some((href, version)) = &snap.link {
+        if let Some((key, version)) = &snap.link {
             // read each time: an attribute change moves no version checked here
-            let now = self.dom.attribute(el, atom!("href")).is_some_and(|a| a.eq_str(href));
-            return now && self.css.cssom.links.0.get(href) == Some(version);
+            let now = self.dom.attribute(el, atom!("href")).is_some_and(|a| a.eq_str(&key.href));
+            let cors = Cors::of(self.dom.attribute(el, atom!("crossorigin")).map(crate::scripts::text).as_deref());
+            return now && cors == key.cors && self.css.cssom.links.0.get(key) == Some(version);
         }
         if snap.stamp == stamp {
             return true;
@@ -240,10 +241,10 @@ impl<E: Engine> DomHost<E> {
         let source = sheet_source(&self.dom, el)?;
         let (link, href, opaque) = match &source {
             SheetSource::Inline { .. } => (None, None, false),
-            SheetSource::Link { href, .. } => {
+            SheetSource::Link { key, .. } => {
                 let resolved = crate::impls::reflect::url(self, el, atom!("href"));
-                let version = self.css.cssom.links.0.get(href).copied().unwrap_or(0);
-                (Some((href.clone(), version)), Some(resolved), self.css.cssom.opaque.contains(href))
+                let version = self.css.cssom.links.0.get(key).copied().unwrap_or(0);
+                (Some((key.clone(), version)), Some(resolved), self.css.cssom.opaque.contains(key))
             }
         };
         let (title, media) = self.title_and_media(el);
