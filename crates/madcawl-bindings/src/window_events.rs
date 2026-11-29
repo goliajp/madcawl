@@ -45,7 +45,7 @@ fn dispatch<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: Value<E>, args:
     run(e, h, |e, h| {
         need(e, args, 1)?;
         let r = side(e, h, arg::<E>(args, 0), &EventClass::<E>::DEF)?;
-        h.dispatch(e, r, Target::Window(w))
+        crate::impls::event_target::dispatch_event(e, h, Target::Window(w), r)
     })
 }
 

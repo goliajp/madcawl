@@ -1,7 +1,7 @@
 use madcawl_js::Engine;
 use madcawl_str::Atom;
 
-use crate::convert::Thrown;
+use crate::convert::{Thrown, throw_dom};
 use crate::event::Target;
 use crate::host::DomHost;
 use crate::listeners::options;
@@ -37,7 +37,15 @@ pub(crate) fn remove_event_listener<E: Engine>(
     Ok(())
 }
 
+/// `dispatchEvent`: the event is untrusted from now on, once the
+/// dispatch's own check passed, so that an event still being dispatched
+/// throws and keeps its isTrusted.
 pub(crate) fn dispatch_event<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Target, event: SideRef) -> Result<bool, Thrown> {
+    let ev = h.event(event);
+    if ev.dispatching || !ev.initialized {
+        return Err(throw_dom(e, h, "InvalidStateError", "the event is being dispatched or was not initialized"));
+    }
+    h.event_mut(event).trusted = false;
     h.dispatch(e, event, this)
 }
 

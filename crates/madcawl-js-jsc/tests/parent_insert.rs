@@ -82,6 +82,35 @@ fn append_on_a_fragment_and_a_document_and_its_errors() {
     p.close();
 }
 
+/// A document keeps one doctype, then one element: a node already in
+/// it counts as one of its children.
+#[test]
+fn a_document_takes_its_doctype_before_its_one_element() {
+    let mut p = Page::new();
+    let err = "(function (f) { try { f(); return 'ok' } catch (x) { return x.name } })";
+    let cases = [
+        "() => document.appendChild(document.documentElement)",
+        "() => document.insertBefore(document.firstChild, null)",
+        "() => document.insertBefore(document.createElement('x'), document.firstChild)",
+    ];
+    for c in cases {
+        assert_eq!(p.eval(&format!("{err}({c})")), "HierarchyRequestError", "{c}");
+    }
+    let src = format!("var dt = document.firstChild, de = document.documentElement; document.removeChild(de);
+        var r = [{err}(() => document.insertBefore(de, dt)), {err}(() => document.prepend(de))];
+        var c = document.insertBefore(document.createComment('c'), dt);
+        r.push({err}(() => document.insertBefore(de, c)));
+        var f = document.createDocumentFragment(); f.appendChild(de);
+        r.push({err}(() => document.insertBefore(f, dt)), {err}(() => document.appendChild(f)));
+        document.removeChild(dt);
+        r.push({err}(() => document.appendChild(dt)), {err}(() => document.insertBefore(dt, c)));
+        r.push(document.childNodes.length, document.firstChild === dt, document.lastChild === de);
+        r.join()");
+    let want = "HierarchyRequestError,HierarchyRequestError,HierarchyRequestError,HierarchyRequestError,ok,HierarchyRequestError,ok,3,true,true";
+    assert_eq!(p.eval(&src), want);
+    p.close();
+}
+
 #[test]
 fn append_reads_strings_with_tostring_and_converts_every_argument_first() {
     let mut p = Page::new();

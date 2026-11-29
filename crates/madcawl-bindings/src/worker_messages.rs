@@ -114,7 +114,7 @@ impl<E: Engine> DomHost<E> {
         let Some(object) = self.workers.live.get(&w).map(|k| k.object) else { return };
         let (message, source, line, column) = (crate::scripts::text(&place.message), crate::scripts::text(&place.filename), place.line, place.column);
         if self.fire_error(e, Target::Side(object), place, None) {
-            self.note(Note::Exception(ScriptError { message: format!("in a worker: {message}"), source, line, column }));
+            self.note(Note::Exception(ScriptError { message: format!("in a worker: {message}"), source, line, column, stack: String::new() }));
         }
     }
 

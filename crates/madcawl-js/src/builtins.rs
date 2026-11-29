@@ -19,6 +19,8 @@ pub struct ErrorInfo {
     /// 1-based; 0 when unknown
     pub line: u32,
     pub column: u32,
+    /// The engine's text of the frames, one a line, innermost first
+    pub stack: Option<DomString>,
 }
 
 /// A pending promise and the functions that resolve and reject it,
@@ -52,14 +54,21 @@ pub trait Builtins {
 
     /// What `v` says of itself when it is an error object (not a proxy
     /// of one), or the text of `v` when it is a string (as `message`),
-    /// each string cut to `max + 1` code units; read without running
-    /// script: no getter, no proxy trap, no `toString`. `None` for any
-    /// other value, and when script is halted.
-    fn error_info(&mut self, realm: <Self as Engine>::Realm, v: <Self as Engine>::Value, max: usize) -> Option<ErrorInfo>
+    /// each string cut to `max + 1` code units and the stack to
+    /// `max_stack + 1`; read without running script: no getter, no proxy
+    /// trap, no `toString`. `None` for any other value, and when script
+    /// is halted.
+    fn error_info(
+        &mut self,
+        realm: <Self as Engine>::Realm,
+        v: <Self as Engine>::Value,
+        max: usize,
+        max_stack: usize,
+    ) -> Option<ErrorInfo>
     where
         Self: Engine,
     {
-        let _ = (realm, v, max);
+        let _ = (realm, v, max, max_stack);
         None
     }
 

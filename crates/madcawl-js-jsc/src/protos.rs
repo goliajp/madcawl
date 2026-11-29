@@ -12,7 +12,8 @@ use crate::isolate::{Jsc, Realm};
 use crate::objects::{FnKind, FnRec, make_function, thunk};
 use crate::value::{UNDEFINED, Value};
 
-pub(crate) use crate::helpers::{HELPERS, Helper};
+pub(crate) use crate::helper_order::Helper;
+use crate::helpers::{HELPERS, HELPERS_URL};
 use crate::window_helpers::WINDOW_HELPERS;
 
 pub(crate) struct RealmData {
@@ -65,9 +66,10 @@ impl Jsc {
     /// pushed onto `out`.
     fn make_helpers(&mut self, ctx: JSGlobalContextRef, src: &str, n: u32, out: &mut Vec<Value>) {
         let src = self.js_str_utf8(src);
+        let url = self.js_str_utf8(HELPERS_URL);
         let mut exc: JSValueRef = std::ptr::null();
         // SAFETY: the helper script on a live context
-        let arr = unsafe { ffi::JSEvaluateScript(ctx, src.s, std::ptr::null_mut(), std::ptr::null_mut(), 1, &mut exc) };
+        let arr = unsafe { ffi::JSEvaluateScript(ctx, src.s, std::ptr::null_mut(), url.s, 1, &mut exc) };
         assert!(exc.is_null(), "the realm helpers compile");
         for i in 0..n {
             // SAFETY: the array the script returned
