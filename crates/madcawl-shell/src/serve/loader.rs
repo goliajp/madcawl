@@ -4,12 +4,10 @@
 //! flight for this page" is decided by; reading stops at a deadline with
 //! what has arrived kept, so a wait that runs out can be taken up again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use madcawl_css::style::{SheetSource, sheet_sources};
-use madcawl_net::Url;
 use madcawl_net::wire::{Frame, kind, tag};
 
 use super::cookies::{Cookies, NetCookies};
@@ -17,7 +15,7 @@ use super::doc::{self, Parsed};
 use super::net::{Net, NetConn};
 use super::reqlog::{Entry, RequestLog};
 use super::live::TURN;
-use super::scripts::{Start, subresource};
+use super::scripts::Start;
 use crate::fetch::charset_of;
 use crate::load::MAX_FILE;
 
@@ -35,7 +33,8 @@ pub(crate) struct Pending {
     head_at: Option<Instant>,
     pub(super) status: Option<u16>,
     pub(super) reason: String,
-    pub(super) final_url: Option<String>,
+    /// The URLs of its hops, the last the one it ended at
+    pub(super) urls: Vec<String>,
     /// The response headers, kept for a request script made, and whether it passed the CORS check
     pub(super) headers: Vec<(String, Vec<u8>)>,
     pub(super) cors: bool,
@@ -57,7 +56,7 @@ impl Pending {
             head_at: None,
             status: None,
             reason: String::new(),
-            final_url: None,
+            urls: Vec::new(),
             headers: Vec::new(),
             cors: false,
             content_type: String::new(),
@@ -73,7 +72,7 @@ impl Pending {
             kind::HEAD => {
                 self.head_at = Some(Instant::now());
                 self.status = f.get_num(tag::STATUS).map(|s| s as u16);
-                self.final_url = f.all(tag::URL).last().map(|u| String::from_utf8_lossy(u).into_owned());
+                self.urls = f.all(tag::URL).map(|u| String::from_utf8_lossy(u).into_owned()).collect();
                 let ct = f.headers().into_iter().find(|(n, _)| n.eq_ignore_ascii_case("content-type"));
                 self.content_type = ct.map(|(_, v)| String::from_utf8_lossy(&v).into_owned()).unwrap_or_default();
                 self.keep_head(f);
@@ -117,7 +116,7 @@ impl Pending {
 
     /// The URL the request ended at, after redirects.
     pub fn final_url(&self) -> &str {
-        self.final_url.as_deref().unwrap_or(&self.url)
+        self.urls.last().unwrap_or(&self.url)
     }
 
     pub fn is_done(&self) -> bool {
@@ -151,7 +150,8 @@ pub(crate) enum Stage {
 pub(crate) enum Loaded {
     /// Still in flight, or nothing was
     Pending,
-    Committed(Box<Parsed>, HashMap<String, Vec<u8>>),
+    /// With the linked stylesheets by `href`, and those whose response was opaque
+    Committed(Box<Parsed>, HashMap<String, Vec<u8>>, HashSet<String>),
     Downloaded { file: String, bytes: u64 },
     Failed(String),
 }
@@ -160,8 +160,8 @@ pub(crate) enum Loaded {
 pub(crate) struct Loader {
     pub stage: Stage,
     pub inflight: Vec<(u64, Pending)>,
-    /// `href` as written, to the bytes
-    sheets: HashMap<String, u64>,
+    /// `href` as written, to the request of its bytes
+    pub(super) sheets: HashMap<String, u64>,
     /// What the scripts stage noted for the request log (`scripts.rs`)
     pub(crate) script_notes: Vec<String>,
     /// The network and agent session a document's `document.cookie` uses
@@ -250,7 +250,7 @@ impl Loader {
             Stage::Document(id, limit) if self.done(*id) => {
                 let (id, limit) = (*id, *limit);
                 let i = self.inflight.iter().position(|(x, _)| *x == id).expect("the document request");
-                let (_, p) = self.inflight.remove(i);
+                let (_, mut p) = self.inflight.remove(i);
                 self.stage = Stage::Idle;
                 if let Some(why) = p.failed {
                     return Ok(Some(Loaded::Failed(why)));
@@ -258,7 +258,7 @@ impl Loader {
                 if let Some((file, bytes)) = p.download {
                     return Ok(Some(Loaded::Downloaded { file, bytes }));
                 }
-                let url = p.final_url.map_or(p.url, |u| super::submit::masked(&u, &p.mask));
+                let url = p.urls.pop().map_or(p.url, |u| super::submit::masked(&u, &p.mask));
                 let (masked, status) = (super::submit::is_masked(&url), p.status.unwrap_or(0));
                 let cookies = self.cookies.clone().map(|(net, session)| Box::new(NetCookies::new(net, session)) as Box<dyn Cookies>);
                 let commit = (url.clone(), masked, status);
@@ -275,39 +275,21 @@ impl Loader {
             Stage::Scripts(_) => self.scripts_step(conn, start),
             Stage::Sheets(_) if self.sheets.values().all(|id| self.done(*id)) => {
                 let Stage::Sheets(parsed) = std::mem::take(&mut self.stage) else { unreachable!() };
-                let mut got = HashMap::new();
+                let (mut got, mut opaque) = (HashMap::new(), HashSet::new());
                 for (href, id) in self.sheets.drain() {
                     if let Some(i) = self.inflight.iter().position(|(x, _)| *x == id) {
                         let (_, p) = self.inflight.remove(i);
                         if p.failed.is_none() && p.status.is_some_and(|s| s < 400) {
+                            if super::sheet_fetch::opaque(&p, &parsed.url) {
+                                opaque.insert(href.clone());
+                            }
                             got.insert(href, p.body);
                         }
                     }
                 }
-                Ok(Some(Loaded::Committed(parsed, got)))
+                Ok(Some(Loaded::Committed(parsed, got, opaque)))
             }
             _ => Ok(None),
         }
-    }
-
-    /// Asks for the document's linked stylesheets over the network, as
-    /// requests of the document's URL without its query or fragment.
-    pub(crate) fn request_sheets(&mut self, conn: &mut NetConn, parsed: &Parsed) -> std::io::Result<()> {
-        let Ok(base) = Url::parse(&parsed.url) else { return Ok(()) };
-        for s in sheet_sources(&parsed.dom) {
-            let SheetSource::Link { href, .. } = s else { continue };
-            if self.sheets.len() == MAX_SHEETS || self.sheets.contains_key(&href) {
-                continue;
-            }
-            let Ok(u) = base.join(href.trim()) else { continue };
-            if !matches!(u.scheme(), "http" | "https") {
-                continue;
-            }
-            let f = subresource(u.as_str(), base.as_str());
-            let id = conn.fetch(f)?;
-            self.inflight.push((id, Pending::new("stylesheet", "GET", u.as_str().to_owned())));
-            self.sheets.insert(href, id);
-        }
-        Ok(())
     }
 }

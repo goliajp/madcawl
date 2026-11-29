@@ -195,13 +195,13 @@ impl Page {
             Loaded::Pending => None,
             Loaded::Failed(why) => Some(format!("the load failed: {why}")),
             Loaded::Downloaded { file, bytes } => Some(super::download::place(&file, bytes, env)),
-            Loaded::Committed(p, sheets) => {
+            Loaded::Committed(p, sheets, opaque) => {
                 let size = (self.width, self.height);
                 let mut links = HeldSheets(&sheets);
                 let mut doc = Doc::new(p.dom, p.encoding, size, (self.owner, &p.url), &mut links);
                 if let Some(s) = self.loader.live.as_mut() {
-                    s.page.linked_sheets(&sheets);
-                    doc.keep_sheets(sheets);
+                    s.page.linked_sheets(&sheets, &opaque);
+                    doc.keep_sheets(sheets, opaque);
                 }
                 let status = p.status;
                 self.commit(doc, p.url, p.masked);

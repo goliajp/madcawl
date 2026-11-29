@@ -70,19 +70,20 @@ pub(crate) struct ScriptFetches {
 
 impl Pending {
     /// What a request script made keeps of its response's head: the
-    /// reason phrase and the headers.
+    /// reason phrase and the headers; and any request whether its
+    /// response passed the CORS check.
     pub(super) fn keep_head(&mut self, head: &Frame) {
         if matches!(self.what, "xhr" | "worker" | "fetch" | "module") {
             self.reason = head.get_str(tag::REASON).unwrap_or("").to_owned();
             self.headers = head.headers();
-            self.cors = head.get_num(tag::CORS) == Some(1);
         }
+        self.cors = head.get_num(tag::CORS) == Some(1);
     }
 
     /// The response of a request that did not fail, of any status.
-    pub fn into_response(self) -> Option<ScriptResponse> {
+    pub fn into_response(mut self) -> Option<ScriptResponse> {
         let status = self.status.filter(|_| self.failed.is_none())?;
-        let url = self.final_url.unwrap_or(self.url);
+        let url = self.urls.pop().unwrap_or(self.url);
         Some(ScriptResponse { status, status_text: self.reason, url, headers: self.headers, body: self.body, cors: self.cors })
     }
 }

@@ -12,7 +12,7 @@
 //! running on it (`live.rs`): the DOM goes back to the script for each
 //! turn of its event loop and returns to the page after it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -88,8 +88,9 @@ pub trait ScriptPage {
     /// evaluated against.
     fn resize(&mut self, _size: (f32, f32)) {}
     /// The document's linked stylesheets, by `href` as written, which
-    /// computed styles script reads take from now on.
-    fn linked_sheets(&mut self, _sheets: &HashMap<String, Vec<u8>>) {}
+    /// computed styles script reads take from now on, and those of them
+    /// whose response was opaque, whose rules script may not read.
+    fn linked_sheets(&mut self, _sheets: &HashMap<String, Vec<u8>>, _opaque: &HashSet<String>) {}
     /// Stylesheets script linked came (`true`) or failed, by `href` as
     /// written: their links' `load` or `error` fire in the next turn.
     fn sheets_loaded(&mut self, _done: &[(String, bool)]) {}
@@ -275,8 +276,8 @@ pub(crate) fn initiator(doc: &str) -> String {
     doc[..doc.find(['?', '#']).unwrap_or(doc.len())].to_owned()
 }
 
-/// The FETCH of a script or stylesheet of the document at `doc`: no-cors
-/// and with credentials, as an element's own load is; the network service
+/// The FETCH of a classic script of the document at `doc`: no-cors and
+/// with credentials, as an element's own load is; the network service
 /// sends no cookies with one to another site.
 pub(crate) fn subresource(url: &str, doc: &str) -> Frame {
     Frame::new(kind::FETCH).str(tag::URL, url).str(tag::INITIATOR, &initiator(doc)).num(tag::CREDENTIALS, 1).num(tag::MODE, 0)

@@ -23,10 +23,9 @@
 //! Not done: `<link rel="alternate stylesheet">` has no sheet, as the
 //! embedder fetches none; `<style>` in a shadow tree is not looked at.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use alt_url::Url;
 use madcawl_css::Stylesheet;
 use madcawl_css::style::{Scope, SheetCache, SheetOwner, SheetSource, sheet_owner, sheet_source, source_sheet_cached};
 use madcawl_dom::NodeId;
@@ -58,9 +57,9 @@ pub(crate) struct Snap {
     pub href: Option<DomString>,
     pub title: Option<DomString>,
     pub media: String,
-    /// A link to another origin than its document's: its rules are not
-    /// script's to read
-    pub cross_origin: bool,
+    /// A link whose response was opaque: its rules are not script's to
+    /// read
+    pub opaque: bool,
     /// `Dom::times_left` of the element, and the tree and text versions
     /// last checked
     left: u32,
@@ -137,6 +136,8 @@ pub(crate) struct SheetsState {
     /// The version of the bytes handed over for each `href`, and the last
     /// one given
     pub links: (HashMap<String, u64>, u64),
+    /// The `href`s whose response was opaque (`DomHost::set_opaque_sheets`)
+    pub opaque: HashSet<String>,
     /// The elements with a sheet, and the tree, attribute and hand-over
     /// versions they were found at
     pub list: Option<((u64, u64, u64), Vec<NodeId>)>,
@@ -237,26 +238,18 @@ impl<E: Engine> DomHost<E> {
     /// What `el` names now, parsed.
     fn snapshot(&mut self, el: NodeId) -> Option<Snap> {
         let source = sheet_source(&self.dom, el)?;
-        let (link, href, cross_origin) = match &source {
+        let (link, href, opaque) = match &source {
             SheetSource::Inline { .. } => (None, None, false),
             SheetSource::Link { href, .. } => {
                 let resolved = crate::impls::reflect::url(self, el, atom!("href"));
-                let mut b = Vec::new();
-                resolved.write_wtf8(&mut b);
-                // the shell fetches a sheet no-cors: one fetched over http
-                // from another origin is not readable (a data: one is); a
-                // redirect to another origin is not seen here
-                let doc = self.base_url(self.dom.owner_document(el)).origin().ascii_serialization();
-                let other = Url::parse(&String::from_utf8_lossy(&b))
-                    .is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.origin().ascii_serialization() != doc);
                 let version = self.css.cssom.links.0.get(href).copied().unwrap_or(0);
-                (Some((href.clone(), version)), Some(resolved), other)
+                (Some((href.clone(), version)), Some(resolved), self.css.cssom.opaque.contains(href))
             }
         };
         let (title, media) = self.title_and_media(el);
         let (left, stamp) = (self.dom.times_left(el), self.stamp());
         let sheet = self.parse_sheet_source(source)?;
-        Some(Snap { sheet, link, href, title, media, cross_origin, left, stamp })
+        Some(Snap { sheet, link, href, title, media, opaque, left, stamp })
     }
 
     /// The `title`, when not empty, and `media` of `el`.
