@@ -143,7 +143,7 @@ fn a_storage_is_described_by_its_items_without_a_trap_on_its_prototypes() {
 }
 
 #[test]
-fn the_first_console_note_outlives_the_oldest_of_later_notes() {
+fn past_the_limit_old_exceptions_go_and_a_later_error_takes_the_first_notes_place() {
     // past the limit the oldest exception goes; a console note below every
     // other kept is dropped as it comes, but for an error, which takes the
     // first note's place
