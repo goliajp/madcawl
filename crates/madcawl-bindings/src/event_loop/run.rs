@@ -80,7 +80,7 @@ impl<E: Engine> DomHost<E> {
                     resolve.release(e);
                     value.release(e);
                 }
-                Task::Script(_) | Task::Fetched(_) => {}
+                Task::Script(_) | Task::Fetched(_) | Task::Media => {}
                 Task::Worker(t) => t.release(e),
             }
         }

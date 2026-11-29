@@ -123,7 +123,7 @@ pub use generated::{AspectRatio, Content, ContentItem};
 pub use self::{block::Declarations, known_names::{canonical, property_names}};
 pub use kw::*;
 pub use length::{Form, Lp, to_fixed};
-pub use media::matches_media;
+pub use media::{matches_media, serialize_media};
 pub use props::Prop;
 pub use query::{closest, matches, query};
 pub use restyle::{Change, Restyled};

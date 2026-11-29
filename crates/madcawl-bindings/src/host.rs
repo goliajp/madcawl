@@ -4,9 +4,7 @@
 use std::collections::HashMap;
 
 use madcawl_dom::{Dom, NodeId, NodeKind};
-use madcawl_js::{
-    ClassDef, Engine, ErrorKind, Host, HostRef, Member, ModuleRequest, Owned,
-};
+use madcawl_js::{ClassDef, Engine, ErrorKind, Host, HostRef, Member, ModuleRequest, Owned};
 use madcawl_str::{DomString, HeldAtoms};
 
 use crate::event_loop::EventLoop;
@@ -95,6 +93,8 @@ pub struct DomHost<E: Engine> {
     pub(crate) timeline: crate::user_timing::Timeline<E>,
     /// The module map and the graphs being fetched (`modules.rs`).
     pub(crate) modules: crate::modules::Modules<E>,
+    /// The viewport and the media query lists with listeners (`media.rs`).
+    pub(crate) media: crate::media::MediaLists<E>,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -148,6 +148,7 @@ impl<E: Engine> DomHost<E> {
             streams: crate::streams::Streams::new(),
             timeline: crate::user_timing::Timeline::new(),
             modules: crate::modules::Modules::new(),
+            media: Default::default(),
             time_origin_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_secs_f64() * 1e3,
         };
         if E::PLACES_WRAPPERS {

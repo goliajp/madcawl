@@ -178,6 +178,17 @@ impl Page {
         }
     }
 
+    /// The viewport changed to `size`: the script, and that of a document
+    /// still loading, evaluate media queries against it.
+    pub(crate) fn resize_scripts(&mut self, size: (f32, f32)) {
+        if let Stage::Scripts(s) = &mut self.loader.stage {
+            s.page.resize(size);
+        }
+        if let Some(s) = self.loader.live.as_mut() {
+            s.page.resize(size);
+        }
+    }
+
     /// Mark the document stale once a turn ran tasks on it.
     pub(crate) fn after_scripts(&mut self) {
         if std::mem::take(&mut self.loader.live_ran) {

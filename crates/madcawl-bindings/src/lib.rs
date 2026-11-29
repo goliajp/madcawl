@@ -40,6 +40,7 @@ mod illegal;
 mod impls;
 mod listeners;
 mod lists;
+mod media;
 mod module_lex;
 mod module_link;
 mod module_lower;
@@ -88,6 +89,7 @@ mod xhr_http;
 mod generated;
 
 pub use convert::Thrown;
+pub use madcawl_css::style::Device;
 pub use cookie::CookieStore;
 pub use event_loop::{Clock, EventLoop};
 pub use fetches::{Credentials, FetchRequest, FetchResponse, Mode, Redirect};

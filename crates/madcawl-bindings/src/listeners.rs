@@ -126,6 +126,7 @@ impl<E: Engine> DomHost<E> {
         let id = self.next_listener;
         let l = Listener { ty, capture: o.capture, once: o.once, passive, id, handler: false, callback };
         self.list_mut(t).push(l);
+        self.listeners_changed(e, t);
         Some(id)
     }
 
@@ -202,6 +203,7 @@ impl<E: Engine> DomHost<E> {
                 Target::Side(r) => drop(self.side_listeners.remove(&r)),
                 Target::Window(_) => {}
             }
+            self.listeners_changed(e, t);
         }
         l.callback.clear(e);
     }
@@ -232,6 +234,7 @@ impl<E: Engine> DomHost<E> {
         let passive = self.passive_by_default(t, ty);
         let l = Listener { ty, capture: false, once: false, passive, id, handler: true, callback: m };
         self.list_mut(t).push(l);
+        self.listeners_changed(e, t);
     }
 }
 

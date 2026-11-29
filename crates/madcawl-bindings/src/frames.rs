@@ -258,6 +258,7 @@ impl<E: Engine> DomHost<E> {
         self.frames.by_doc.remove(&f.doc.id().index());
         self.frames.requests.retain(|&(id, _)| id != w);
         self.blob_urls.drop_window(w);
+        self.forget_media(e, w);
         self.drop_window_workers(e, w);
         self.drop_window_fetches(e, w);
         for mut l in f.listeners {

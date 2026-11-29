@@ -10,14 +10,19 @@ use super::calc::media_length;
 use super::device::{Device, length_px};
 use super::tokens;
 
+mod text;
+pub use text::serialize_media;
+
 /// Whether the media query list `src[span]` matches; an empty list does.
 pub fn matches_media(src: &str, span: Span, device: &Device) -> bool {
     let toks = tokens(src, span);
-    if toks.is_empty() {
-        return true;
-    }
+    toks.is_empty() || queries(&toks).any(|q| query(src, q, device) == (true, true))
+}
+
+/// The queries of a list's tokens, split at its top-level commas.
+fn queries(toks: &[Token]) -> impl Iterator<Item = &[Token]> {
     let mut depth = 0u32;
-    let top_comma = |t: &Token| {
+    toks.split(move |t| {
         match t.kind {
             Kind::Function | Kind::OpenParen | Kind::OpenSquare | Kind::OpenCurly => depth += 1,
             Kind::CloseParen | Kind::CloseSquare | Kind::CloseCurly => {
@@ -26,16 +31,15 @@ pub fn matches_media(src: &str, span: Span, device: &Device) -> bool {
             _ => {}
         }
         t.kind == Kind::Comma && depth == 0
-    };
-    toks.split(top_comma).any(|q| {
-        let mut e = Eval {
-            src,
-            t: q,
-            i: 0,
-            d: device,
-        };
-        e.query() == Some(true) && e.i == q.len()
     })
+}
+
+/// Whether query `q` parses, and whether it matches on `d`.
+fn query(src: &str, q: &[Token], d: &Device) -> (bool, bool) {
+    let mut e = Eval { src, t: q, i: 0, d };
+    let r = e.query();
+    let parsed = !q.is_empty() && e.i == q.len();
+    (parsed, parsed && r == Some(true))
 }
 
 struct Eval<'a> {
@@ -389,20 +393,8 @@ impl Eval<'_> {
     fn discrete(&self, name: &str) -> Option<&'static str> {
         let d = self.d;
         Some(match name {
-            "orientation" => {
-                if d.height >= d.width {
-                    "portrait"
-                } else {
-                    "landscape"
-                }
-            }
-            "prefers-color-scheme" => {
-                if d.dark {
-                    "dark"
-                } else {
-                    "light"
-                }
-            }
+            "orientation" => if d.height >= d.width { "portrait" } else { "landscape" },
+            "prefers-color-scheme" => if d.dark { "dark" } else { "light" },
             "prefers-reduced-motion"
             | "prefers-contrast"
             | "prefers-reduced-transparency"
@@ -417,13 +409,7 @@ impl Eval<'_> {
             "overflow-block" => "scroll",
             "overflow-inline" => "scroll",
             "scan" => "progressive",
-            "scripting" => {
-                if d.scripting {
-                    "enabled"
-                } else {
-                    "none"
-                }
-            }
+            "scripting" => if d.scripting { "enabled" } else { "none" },
             _ => return None,
         })
     }

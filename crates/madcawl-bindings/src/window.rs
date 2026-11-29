@@ -3,10 +3,10 @@
 //! `opener`, `frameElement`, `length` (`frame_window.rs`), `document`,
 //! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
-//! functions (`event_loop/frames.rs`), `atob` and `btoa`, and the
-//! window's EventTarget members (`window_events.rs`): plain properties,
-//! but for the accessors of `objects.rs`, and the functions host
-//! functions made at run time.
+//! functions (`event_loop/frames.rs`), `atob` and `btoa`, `matchMedia`
+//! (`media.rs`), and the window's EventTarget members
+//! (`window_events.rs`): plain properties, but for the accessors of
+//! `objects.rs`, and the functions host functions made at run time.
 
 use madcawl_js::{Bound, ClassDef, Ctx, Engine, ErrorKind, Halt, HostFn, Key, Owned, Root};
 use madcawl_str::{Atom, DomString};
@@ -90,6 +90,7 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::WorkerClass::<E>::DEF,
         &crate::generated::MessageEventClass::<E>::DEF,
         &crate::generated::ErrorEventClass::<E>::DEF,
+        &g::MediaQueryListClass::<E>::DEF, &g::MediaQueryListEventClass::<E>::DEF,
         &crate::generated::ReadableStreamClass::<E>::DEF,
         &crate::generated::ReadableStreamDefaultReaderClass::<E>::DEF,
         &crate::generated::ReadableStreamDefaultControllerClass::<E>::DEF,
@@ -125,7 +126,7 @@ impl<E: Engine> DomHost<E> {
     /// The functions of window `w` (`frames.rs`), whose global of
     /// `realm` is `global`: each gets `w` as its data word.
     pub(crate) fn install_functions(&mut self, e: &mut E, realm: E::Realm, global: Value<E>, w: u64) {
-        let functions: [(&'static str, u8, HostFn); 13] = [
+        let functions: [(&'static str, u8, HostFn); 14] = [
             ("addEventListener", 2, crate::window_events::add_listener_abi::<E>),
             ("removeEventListener", 2, crate::window_events::remove_listener_abi::<E>),
             ("dispatchEvent", 1, crate::window_events::dispatch_abi::<E>),
@@ -139,6 +140,7 @@ impl<E: Engine> DomHost<E> {
             ("fetch", 1, crate::fetch_call::fetch_abi::<E>),
             ("atob", 1, crate::base64::atob_abi::<E>),
             ("btoa", 1, crate::base64::btoa_abi::<E>),
+            ("matchMedia", 1, crate::media::match_media_abi::<E>),
         ];
         for (name, length, f) in functions {
             // SAFETY: every function here reads its context as E and DomHost<E>
@@ -182,6 +184,7 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn close_window(&mut self, e: &mut E) {
         self.close_nav(e);
         self.close_timeline(e);
+        self.close_media(e);
         for mut l in std::mem::take(&mut self.window_listeners) {
             l.callback.clear(e);
         }

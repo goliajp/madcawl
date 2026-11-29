@@ -29,6 +29,8 @@ pub(crate) mod html_script_element;
 pub(crate) mod location;
 mod markup;
 pub(crate) use markup::mark_started;
+pub(crate) mod media_query_list;
+pub(crate) mod media_query_list_event;
 pub(crate) mod message_event;
 pub(crate) mod named_node_map;
 pub(crate) mod navigator;

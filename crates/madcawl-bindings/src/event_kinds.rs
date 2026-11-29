@@ -1,7 +1,8 @@
 //! What the event interfaces besides Event and CustomEvent carry: a
 //! ProgressEvent's counts, a MessageEvent's origin (its data, like a
 //! CustomEvent's detail, is a member in the host's `details`), and an
-//! ErrorEvent's message and place (its error is in `details` too).
+//! ErrorEvent's message and place (its error is in `details` too), and a
+//! MediaQueryListEvent's list and result.
 
 use madcawl_js::{ClassDef, Engine};
 use madcawl_str::DomString;
@@ -14,6 +15,7 @@ pub(crate) enum Extra {
     Progress { computable: bool, loaded: f64, total: f64 },
     Message { origin: DomString },
     Error(Box<ErrorPlace>),
+    Media { media: DomString, matches: bool },
 }
 
 #[derive(Clone)]
@@ -33,6 +35,7 @@ impl EventState {
             Extra::Progress { .. } => &g::ProgressEventClass::<E>::DEF,
             Extra::Message { .. } => &g::MessageEventClass::<E>::DEF,
             Extra::Error(_) => &g::ErrorEventClass::<E>::DEF,
+            Extra::Media { .. } => &g::MediaQueryListEventClass::<E>::DEF,
             Extra::None => &g::EventClass::<E>::DEF,
         }
     }

@@ -179,7 +179,8 @@ impl Page {
             return None;
         };
         super::watch::stage("network");
-        let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom, self.frames_stopped);
+        let start = super::scripts::Start { frames_stopped: self.frames_stopped, viewport: (self.width, self.height) };
+        let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom, start);
         self.after_scripts();
         let loaded = match pumped {
             Ok(l) => l,

@@ -62,7 +62,7 @@ fn run_after(page: &mut dyn madcawl_shell::serve::scripts::ScriptPage, wait: Dur
 
 #[test]
 fn stopped_frames_leave_nothing_to_wake_the_page_for() {
-    let mut page = madcawl_content::open(LOOP.as_bytes(), "https://a.test/raf", None, None);
+    let mut page = madcawl_content::open(LOOP.as_bytes(), "https://a.test/raf", None, None, (1280.0, 800.0));
     let (loaded, _) = page.run(1000, Instant::now() + Duration::from_millis(50));
     assert!(loaded);
     assert!(run_after(&mut *page, Duration::from_millis(150)) > 0, "frames run");
