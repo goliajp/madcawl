@@ -51,6 +51,8 @@ fn route(s: &mut TcpStream, path: &str, cookie: &str) -> bool {
             respond(s, "200 OK", HTML, if path == "/bank-mid" { b"<iframe src=/bank-inner></iframe>" } else { b"<p>inner</p>" });
         }
         "/many" => respond(s, "200 OK", HTML, MANY.get().unwrap().as_bytes()),
+        // not `/other`: the tests run in parallel and this one must not write its cookie
+        "/plain" => respond(s, "200 OK", HTML, b"<p>plain</p>"),
         "/after" => respond(s, "200 OK", "Content-Type: text/plain\r\n", b"after"),
         _ => return false,
     }
@@ -101,7 +103,7 @@ fn a_site_s_document_below_another_site_s_gets_no_cookies_of_its_own_site() {
 #[test]
 fn many_iframes_of_other_origins_leave_the_page_its_own_requests() {
     let origin = site(route);
-    let frames: String = (0..20).map(|_| format!("<iframe src='{}/other'></iframe>", site(route))).collect();
+    let frames: String = (0..20).map(|_| format!("<iframe src='{}/plain'></iframe>", site(route))).collect();
     let page = format!(r#"<!doctype html><title>Many</title><p id=out>log:</p>{frames}<script>
 function log(s) {{ document.getElementById('out').appendChild(document.createTextNode('|' + s)); }}
 addEventListener('load', () => fetch('/after').then(r => r.text()).then(log, x => log(x.name)));</script>"#);
