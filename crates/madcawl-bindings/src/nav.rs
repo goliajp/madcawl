@@ -62,6 +62,11 @@ pub(crate) struct Nav<E: Engine> {
     /// The window's Location, History, Crypto, Performance and Navigator,
     /// each held by a count from install to the host's end
     pub objects: Option<[SideRef; 5]>,
+    /// The User-Agent string the embedder's requests carry, which
+    /// Navigator reads: empty until the embedder sets it
+    pub user_agent: Box<str>,
+    /// `navigator.languages`, the same frozen array from its first read
+    pub languages: Option<Root<E>>,
 }
 
 impl<E: Engine> Nav<E> {
@@ -73,6 +78,8 @@ impl<E: Engine> Nav<E> {
             index: 0,
             state: None,
             objects: None,
+            user_agent: Box::default(),
+            languages: None,
         }
     }
 }
@@ -179,6 +186,9 @@ impl<E: Engine> DomHost<E> {
 
     pub(crate) fn close_nav(&mut self, e: &mut E) {
         self.set_state(e, None);
+        if let Some(l) = self.nav.languages.take() {
+            l.release(e);
+        }
     }
 }
 

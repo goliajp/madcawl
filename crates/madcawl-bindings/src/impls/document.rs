@@ -11,7 +11,7 @@ pub(crate) use super::collections::{
     last_element_child,
 };
 pub(crate) use super::document_state::{default_view, ready_state, set_title, title};
-pub(crate) use super::parent::{query_selector, query_selector_all};
+pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
 
 pub(crate) fn document_element<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<NodeId>, Thrown> {
     Ok(h.dom.children(this).find(|&c| h.dom.kind(c) == NodeKind::Element))

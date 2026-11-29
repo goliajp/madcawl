@@ -52,6 +52,7 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     // a URL the network service fetched always parses
     let parsed = h.set_url(url);
     debug_assert!(parsed, "a document URL that does not parse");
+    h.set_user_agent(madcawl_net::USER_AGENT);
     if let Some(c) = cookies {
         h.set_cookie_store(Box::new(Jar(c)));
     }

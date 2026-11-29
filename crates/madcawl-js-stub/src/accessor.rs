@@ -119,4 +119,11 @@ impl Builtins for Stub {
         }
         true
     }
+
+    fn freeze(&mut self, _: Realm, obj: Value) -> bool {
+        // SAFETY: a live cell
+        let c = unsafe { Cell::at(obj) };
+        (c.extensible, c.frozen) = (false, true);
+        true
+    }
 }

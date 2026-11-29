@@ -212,6 +212,10 @@ interface Element : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
+  // (Node or DOMString) is given as any: a node, or anything else as
+  // its string
+  [CEReactions, RunsScript] undefined prepend(any... nodes);
+  [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);
   [NewObject] NodeList querySelectorAll(DOMString selectors);
 };
@@ -255,6 +259,10 @@ interface Document : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
+  // (Node or DOMString) is given as any: a node, or anything else as
+  // its string
+  [CEReactions, RunsScript] undefined prepend(any... nodes);
+  [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);
   [NewObject] NodeList querySelectorAll(DOMString selectors);
 
@@ -273,6 +281,10 @@ interface DocumentFragment : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
+  // (Node or DOMString) is given as any: a node, or anything else as
+  // its string
+  [CEReactions, RunsScript] undefined prepend(any... nodes);
+  [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);
   [NewObject] NodeList querySelectorAll(DOMString selectors);
 };

@@ -1,7 +1,8 @@
 //! The helpers for buffer sources, records and host-made iterators each
 //! realm makes once, after those of `window_helpers.rs`:
 //! `Helper::ViewRange`, `Helper::OwnEntries`, `Helper::ArrayValues`,
-//! `Helper::Clone`, `Helper::Json` and `Helper::React`, in that order.
+//! `Helper::Clone`, `Helper::Json`, `Helper::React` and `Helper::Freeze`, in
+//! that order.
 
 // Taken before any page script, as in `HELPERS`.
 pub(crate) const DATA_HELPERS: &str = r#"(function () {
@@ -19,6 +20,7 @@ pub(crate) const DATA_HELPERS: &str = r#"(function () {
   const values = Array.prototype.values;
   const parse = JSON.parse;
   const isArray = Array.isArray;
+  const freeze = Object.freeze;
   const A = Array;
   const M = Map;
   const S = Set;
@@ -163,5 +165,7 @@ pub(crate) const DATA_HELPERS: &str = r#"(function () {
         ok(r);
       })();
     },
+    // `o` frozen
+    (o) => { freeze(o); },
   ];
 })()"#;

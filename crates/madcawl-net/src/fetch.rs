@@ -27,6 +27,10 @@ use alt_url::Url;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+/// The User-Agent every request carries, which a document's
+/// `navigator.userAgent` reads too.
+pub const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) madcawl/0.0.1";
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub dns_timeout: Duration,
@@ -65,7 +69,7 @@ impl Default for Config {
             partitions: 32,
             partition_jar: JarLimits { per_domain: 180, total: 500 },
             trust: TrustSource::System,
-            user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) madcawl/0.0.1".into(),
+            user_agent: USER_AGENT.into(),
         }
     }
 }
