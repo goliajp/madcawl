@@ -27,7 +27,7 @@ pub const MAX_SCRIPT_FETCHES: usize = 1024;
 /// The longest request body sent, in bytes: a frame carries it whole.
 pub const MAX_BODY: usize = 8 << 20;
 /// The initiator of a request made by a document whose origin is opaque.
-const OPAQUE: &str = "about:blank";
+pub(crate) const OPAQUE: &str = "about:blank";
 
 /// A request a document's script made.
 pub struct ScriptFetch {

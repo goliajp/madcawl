@@ -45,6 +45,7 @@ dependencies = [
  "madcawl-js",
  "madcawl-js-jsc",
  "madcawl-mcp",
+ "madcawl-net",
  "madcawl-shell",
  "madcawl-str",
  "madcawl-wire",

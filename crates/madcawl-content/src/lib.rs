@@ -12,7 +12,7 @@ use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
 use madcawl_shell::serve::cookies::Cookies;
 use madcawl_shell::serve::script_fetch::{self, ScriptFetch, ScriptResponse};
-use madcawl_shell::serve::scripts::{ScriptNavigation, ScriptPage};
+use madcawl_shell::serve::scripts::{FrameFetch, ScriptNavigation, ScriptPage};
 use madcawl_str::DomString;
 
 pub struct JscPage {
@@ -92,9 +92,10 @@ impl ScriptPage for JscPage {
         h.script_fetched(id, source.map(|s| DomString::from_wtf8(s.as_bytes())));
     }
 
-    fn frame_requests(&mut self) -> Vec<(u64, String)> {
+    fn frame_requests(&mut self) -> Vec<FrameFetch> {
         let (_, h) = self.host();
-        h.take_frame_requests()
+        let asked = h.take_frame_requests(madcawl_net::cookie::site_of);
+        asked.into_iter().map(|r| FrameFetch { id: r.id, url: r.url, site_for_cookies: r.site_for_cookies }).collect()
     }
 
     fn frame_fetched(&mut self, id: u64, response: Option<(&str, &str)>) {

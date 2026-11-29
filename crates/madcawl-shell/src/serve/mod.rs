@@ -22,6 +22,7 @@ pub mod cookies;
 mod display;
 mod doc;
 mod download;
+mod frame_docs;
 mod limit;
 pub mod link;
 mod live;

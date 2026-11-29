@@ -20,6 +20,8 @@ madcawl-bindings = { path = "../madcawl-bindings" }
 madcawl-dom = { path = "../madcawl-dom" }
 madcawl-js = { path = "../madcawl-js" }
 madcawl-js-jsc = { path = "../madcawl-js-jsc" }
+# the registrable domains an iframe's site for cookies is decided by
+madcawl-net = { path = "../madcawl-net" }
 madcawl-shell = { path = "../madcawl-shell" }
 madcawl-str = { path = "../madcawl-str" }
 

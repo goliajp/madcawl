@@ -79,6 +79,7 @@ pub use convert::Thrown;
 pub use cookie::CookieStore;
 pub use event_loop::{Clock, EventLoop};
 pub use fetches::{Credentials, FetchRequest, FetchResponse, Mode, Redirect};
+pub use frames::FrameRequest;
 pub use gc::NodeOps;
 pub use generated::{DOMExceptionClass, DocumentClass, ElementClass, EventClass, EventTargetClass, NodeClass};
 pub use side::SideRef;

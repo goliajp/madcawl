@@ -9,17 +9,22 @@
 //! navigates within a host, so it is its global everywhere.
 //!
 //! A navigable shows `about:blank` at once, `load` fired at the iframe
-//! as it is inserted; `srcdoc` loads in a task, and a `src` of the
-//! parent's origin through the embedder ([`DomHost::take_frame_requests`],
-//! [`DomHost::frame_fetched`]). A document of another origin (a `src`
-//! elsewhere, `sandbox` without `allow-same-origin`, a redirect to
-//! another origin) is not loaded or fetched: `contentDocument` is null
-//! and `contentWindow` a stand-in with the members the standard lets
-//! other origins reach (`frame_window.rs`), and `load` fires at the
-//! iframe in a task, delaying its document's own, as when such a
-//! document loads.
-//! The first document loaded keeps the window of the initial
-//! `about:blank`, as the standard does for one of the same origin. A
+//! as it is inserted; `srcdoc` loads in a task, and a `src` through the
+//! embedder ([`DomHost::take_frame_requests`],
+//! [`DomHost::frame_fetched`]), which fetches it as a navigation, not as
+//! a subresource, its cookies those of the top-level document's site
+//! unless a document between the two is of another site. A document of
+//! another origin than its parent's (a `src` elsewhere, a redirect to
+//! another origin) loads with that origin, and one in a sandbox without
+//! `allow-same-origin` (its iframe's or one above it, whose navigables
+//! inherit it) with an opaque one; its own requests are made with its
+//! origin. Script of the parent does not reach either: `contentDocument`
+//! is null and `contentWindow` a stand-in with the members the standard
+//! lets other origins reach (`frame_window.rs`), from the time the `src`
+//! is read, so while that document loads its `about:blank` has an opaque
+//! origin. The first document loaded keeps the window of the initial
+//! `about:blank`, as the standard does for one of the same origin; one of
+//! another origin may too, since the parent never reached that window. A
 //! navigable loading `srcdoc` or `src` delays the `load` of the document
 //! its iframe is in until its own iframe's `load`, which waits in turn
 //! for the navigables of its document.
@@ -29,8 +34,11 @@
 //! `history`, `crypto` and `performance`, navigating again when `src` or
 //! `srcdoc` changes, `frames[i]`, `name`
 //! and `postMessage` (a window of another origin takes a message and
-//! delivers nothing). A navigable whose iframe moves within its document
-//! during one host call is kept, not made anew.
+//! delivers nothing). A window of another origin still gets its parent's
+//! and the top-level window's own objects as `parent` and `top`, not
+//! stand-ins, which its script, once it runs, must not. A navigable whose
+//! iframe moves within its document during one host call is kept, not
+//! made anew.
 //!
 //! The navigable goes once its iframe is out of that document, checked
 //! after every host call: its documents are emptied, its windows'
@@ -60,9 +68,17 @@ pub(crate) enum Load {
     Fetched(Url, Vec<u8>),
     /// In place; its iframe's `load` waits for the navigables below.
     Parsed,
-    /// A document of another origin, which is not loaded here: its
-    /// iframe's `load` comes in a task, as the document's would.
-    Elsewhere,
+}
+
+/// A `src` document for the embedder to fetch, as a navigation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrameRequest {
+    pub id: u64,
+    pub url: String,
+    /// The URL whose site the navigation's cookies are read for, the
+    /// top-level document's; `None`, an opaque one, when a document
+    /// between it and the iframe is of another site
+    pub site_for_cookies: Option<String>,
 }
 
 pub(crate) struct Frame<E: Engine> {
@@ -77,8 +93,11 @@ pub(crate) struct Frame<E: Engine> {
     /// The window of the iframe's document, 0 being the top-level one.
     pub parent: u64,
     pub url: Url,
-    /// The document's origin is its parent's.
+    /// The document's origin is its parent's, so script there reaches it.
     pub same_origin: bool,
+    /// In a sandbox without `allow-same-origin`, its iframe's or one
+    /// above it: its documents' origin is opaque.
+    pub sandboxed: bool,
     pub listeners: Vec<Listener<E>>,
     pub load: Load,
     /// The initial `about:blank` once a loaded document replaced it,
@@ -197,7 +216,7 @@ impl<E: Engine> DomHost<E> {
         self.frames.by_doc.insert(doc.id().index(), w);
         let element = self.dom.hold(el);
         let proxy = Root::new(proxy);
-        let f = Frame { element, doc, realm, proxy, stub: None, parent, url: blank(), same_origin: true, listeners: Vec::new(), load: Load::Nothing, former: None };
+        let f = Frame { element, doc, realm, proxy, stub: None, parent, url: blank(), same_origin: true, sandboxed: false, listeners: Vec::new(), load: Load::Nothing, former: None };
         self.frames.live.insert(w, f);
         self.install_frame_window(e, w);
         Some(w)
