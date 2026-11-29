@@ -8,11 +8,15 @@
 //! origin did not allow never reaches the requester. In same-origin mode
 //! such a hop is refused.
 //!
-//! A request that is neither a navigation nor in CORS mode carries no
-//! cookies to another site than the initiator's (scheme and registrable
-//! domain): its response goes to the requester unchecked, so it must not
-//! be one only the user's cookies could get. Like Safari's default
-//! blocking of third-party cookies, the line is the site, not the
+//! A request that is neither a top-level navigation nor in CORS mode
+//! carries no cookies to another site than the initiator's (scheme and
+//! registrable domain): its response goes to the requester unchecked, so
+//! it must not be one only the user's cookies could get. An iframe's
+//! document is such a request, its initiator the site for cookies the
+//! requester worked out (the top-level document, or an opaque origin
+//! when a document between the two is of another site), so another
+//! site's cookies are a third party's. Like Safari's default blocking of
+//! third-party cookies, the line is the site, not the
 //! origin: a page's subresources from its own site's other hosts keep
 //! their cookies. In same-origin credentials mode cookies go only while
 //! every hop so far stayed on the initiator's origin, so none go on the
@@ -63,7 +67,7 @@ pub(super) fn site_context(req: &Request, url: &Url, method: &str) -> SiteContex
     let Some(init) = &req.initiator else { return SiteContext::SameSite };
     if init.scheme() == url.scheme() && site_of(host_of(init)) == site_of(host_of(url)) {
         SiteContext::SameSite
-    } else if req.navigation {
+    } else if req.navigation && !req.nested {
         SiteContext::CrossSiteNavigation { safe: matches!(method, "GET" | "HEAD") }
     } else {
         SiteContext::CrossSite
@@ -82,7 +86,7 @@ pub(super) fn with_cookies(req: &Request, url: &Url, left: bool) -> bool {
     let same_site = !host_of(init).is_empty() && init.scheme() == url.scheme() && site_of(host_of(init)) == site_of(host_of(url));
     match req.credentials {
         Credentials::Omit => false,
-        _ if !same_site && !req.navigation && req.mode != Mode::Cors => false,
+        _ if !same_site && (!req.navigation || req.nested) && req.mode != Mode::Cors => false,
         Credentials::SameOrigin => !left,
         Credentials::Include => true,
     }
@@ -223,6 +227,23 @@ mod tests {
         let mut opaque = req("https://www.example.com/", Credentials::Include, Mode::NoCors);
         opaque.initiator = Some(Url::parse("about:blank").unwrap());
         assert!(!with_cookies(&opaque, &opaque.url, true), "an opaque initiator has no site");
+    }
+
+    #[test]
+    fn an_iframe_document_carries_cookies_only_within_its_site_for_cookies() {
+        let mut nav = req("https://cdn.example.net/", Credentials::Include, Mode::NoCors);
+        (nav.navigation, nav.nested) = (true, true);
+        assert!(!with_cookies(&nav, &nav.url, true), "another site's iframe is a third party");
+        assert_eq!(site_context(&nav, &nav.url, "GET"), SiteContext::CrossSite, "not a top-level navigation's");
+        let own = Url::parse("https://cdn.example.com/").unwrap();
+        assert!(with_cookies(&nav, &own, true));
+        assert_eq!(site_context(&nav, &own, "GET"), SiteContext::SameSite, "strict ones too");
+        nav.initiator = Some(Url::parse("about:blank").unwrap());
+        assert!(!with_cookies(&nav, &own, true), "a document of another site between it and the top");
+        assert_eq!(site_context(&nav, &own, "GET"), SiteContext::CrossSite);
+        nav.nested = false;
+        nav.initiator = Some(Url::parse("https://www.example.com/").unwrap());
+        assert_eq!(site_context(&nav, &nav.url, "GET"), SiteContext::CrossSiteNavigation { safe: true });
     }
 
     #[test]

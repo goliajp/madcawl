@@ -31,7 +31,7 @@ impl Guard {
                 return error(id, &e.to_string());
             }
             let t = new_token();
-            docs.insert(t, Doc { url: if host { None } else { url }, origins: Vec::new(), partition: part, refused: 0, logged: 0 });
+            docs.insert(t, Doc { url: if host { None } else { url }, origins: Default::default(), partition: part, refused: 0, logged: 0 });
             return done(&t);
         };
         match docs.get_mut(&t) {

@@ -86,8 +86,11 @@ pub struct Request {
     /// headers from the requester; the forbidden ones are dropped
     pub headers: Vec<(String, Vec<u8>)>,
     pub body: Option<Vec<u8>>,
-    /// a top-level navigation
+    /// a navigation, a top-level one unless `nested`
     pub navigation: bool,
+    /// a navigation of an iframe: its cookies are those of a request of
+    /// its initiator's, never a top-level navigation's
+    pub nested: bool,
     /// the document that made the request, a URL of an opaque origin
     /// (`about:blank`) for one whose origin is opaque; `None` for the user
     pub initiator: Option<Url>,
@@ -112,6 +115,7 @@ impl Request {
             headers: Vec::new(),
             body: None,
             navigation: true,
+            nested: false,
             initiator: None,
             credentials: Credentials::Include,
             mode: Mode::NoCors,

@@ -11,7 +11,7 @@ use crate::modes::{credentials_of, mode_of};
 use madcawl_net::fetch::{Redirect, Request, Sink, is_forbidden_method};
 use madcawl_net::partition::PROFILE;
 use madcawl_net::sock::Cancel;
-use madcawl_net::wire::{BODY_CHUNK, Frame, kind, tag};
+use madcawl_net::wire::{BODY_CHUNK, Frame, NESTED_NAVIGATION, kind, tag};
 use madcawl_net::{Client, NetError, Response};
 use std::io;
 use std::sync::Arc;
@@ -27,7 +27,8 @@ fn request_of(mut frame: Frame) -> Result<Request, String> {
     }
     req.headers = frame.headers();
     req.body = frame.take(tag::BODY);
-    req.navigation = frame.get_num(tag::NAVIGATION).unwrap_or(0) != 0;
+    let navigation = frame.get_num(tag::NAVIGATION).unwrap_or(0);
+    (req.navigation, req.nested) = (navigation != 0, navigation == NESTED_NAVIGATION);
     req.initiator = parse_url(&frame, tag::INITIATOR);
     req.credentials = credentials_of(&frame)?;
     req.mode = mode_of(&frame, req.navigation)?;
@@ -114,10 +115,12 @@ pub(crate) fn run_fetch(
         Err(e) => return send(w, &error(id, &e)),
     };
     req.cancel = Some(cancel.clone());
-    let navigated = navigated.filter(|_| req.navigation);
+    let navigated = navigated.filter(|_| req.navigation).map(|n| n.nested(req.nested));
     let mut out = Frames { w, id, pending: Vec::new(), cancel: &cancel };
     let mut tee = Tee::new(&mut out, w, id, &cancel, downloads);
-    (tee.navigation, tee.forced, tee.navigated) = (req.navigation, forced, navigated.as_ref());
+    // an iframe's document is never saved for being an attachment or not
+    // a page: a page would save files unasked
+    (tee.navigation, tee.forced, tee.navigated) = (req.navigation && !req.nested, forced, navigated.as_ref());
     let r = client.fetch_into(&req, &mut tee);
     let downloaded = match tee.finish(r) {
         Ok(d) => d,
@@ -150,6 +153,8 @@ mod tests {
         let plain = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/")).unwrap();
         assert_eq!((plain.credentials, plain.mode), (Credentials::Omit, Mode::Cors));
         let nav = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::NAVIGATION, 1).num(tag::MODE, 1)).unwrap();
-        assert_eq!((nav.credentials, nav.mode), (Credentials::Omit, Mode::NoCors));
+        assert_eq!((nav.credentials, nav.mode, nav.nested), (Credentials::Omit, Mode::NoCors, false));
+        let framed = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::NAVIGATION, NESTED_NAVIGATION)).unwrap();
+        assert_eq!((framed.navigation, framed.nested, framed.mode), (true, true, Mode::NoCors));
     }
 }
