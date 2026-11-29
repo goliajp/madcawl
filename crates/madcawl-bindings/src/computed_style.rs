@@ -21,7 +21,7 @@ use std::sync::OnceLock;
 
 use madcawl_css::style::{
     Change, Declarations, Device, ElementStates, Fetched, KeptCascade, LinkedSheets, Prop, Scope, SheetCache, Styles, canonical,
-    document_sheets_cached, shorthand_longhands,
+    document_sheets_cached_except, shorthand_longhands,
 };
 use madcawl_dom::{Dom, NodeId, StyleChange};
 use madcawl_html::Encoding;
@@ -37,7 +37,7 @@ use crate::side::{SideData, SideRef};
 /// What the parsed stylesheets of computed styles may weigh, as the
 /// sheet cache estimates it; a sheet over a quarter of it is parsed
 /// again on each run
-const SHEET_WEIGHT: usize = 32 << 20;
+pub(crate) const SHEET_WEIGHT: usize = 32 << 20;
 
 /// The most attribute changes the DOM records between two reads; past
 /// it the next read runs the cascade in full.
@@ -65,11 +65,13 @@ pub(crate) struct CssState {
     /// The property attributes are defined (`css_props.rs`)
     pub properties: bool,
     /// The linked stylesheets' bytes by `href` as written, and a count
-    /// of the times they were handed over
-    linked: (HashMap<String, Vec<u8>>, u64),
+    /// of the times they or the sheets script disabled changed
+    pub linked: (HashMap<String, Vec<u8>>, u64),
     kept: Option<Kept>,
-    sheets: Option<SheetCache>,
+    pub sheets: Option<SheetCache>,
     states: Option<ElementStates>,
+    /// CSSOM's style sheets (`sheets.rs`)
+    pub cssom: crate::sheets::SheetsState,
 }
 
 /// The document's styles, the cascade that made them, and the linked
@@ -96,6 +98,7 @@ impl<E: Engine> DomHost<E> {
     /// The bytes of the document's linked stylesheets, by `href` as
     /// written, for computed styles from now on.
     pub fn set_linked_sheets(&mut self, sheets: HashMap<String, Vec<u8>>) {
+        self.note_handed_over(&sheets);
         let n = self.css.linked.1 + 1;
         self.css.linked = (sheets, n);
     }
@@ -139,9 +142,11 @@ impl<E: Engine> DomHost<E> {
                 }
             }
             _ => {
+                let off = self.disabled_sheet_nodes();
                 let cache = self.css.sheets.get_or_insert_with(|| SheetCache::new(SHEET_WEIGHT));
                 let scope = Scope { partition: 0, site: "" };
-                let sheets = document_sheets_cached(&self.dom, device, Encoding::Utf8, &mut Linked(&self.css.linked.0), cache, scope);
+                let links = &mut Linked(&self.css.linked.0);
+                let sheets = document_sheets_cached_except(&self.dom, device, Encoding::Utf8, links, cache, scope, &|n| off.contains(&n));
                 let cascade = match self.css.kept.take() {
                     Some(k) if k.cascade.is_over(device, &sheets) => k.cascade,
                     _ => KeptCascade::new(device, sheets),
@@ -177,7 +182,7 @@ impl<E: Engine> DomHost<E> {
     }
 }
 
-struct Linked<'a>(&'a HashMap<String, Vec<u8>>);
+pub(crate) struct Linked<'a>(pub &'a HashMap<String, Vec<u8>>);
 
 impl LinkedSheets for Linked<'_> {
     fn identity(&mut self, _: &str) -> Option<Vec<u8>> {

@@ -82,6 +82,8 @@ pub(crate) const QUIRKS_MASK: u32 = 0b11 << QUIRKS_SHIFT;
 /// A mutation observer of script is registered on the node, or was on an
 /// ancestor it left (`script_log.rs`).
 pub(crate) const OBSERVED: u32 = 1 << 18;
+/// A node watched for leaving the document is this one or below it (`leaves.rs`).
+pub(crate) const WATCHED_BELOW: u32 = 1 << 19;
 
 /// The quirks mode a document's `flags` hold.
 pub(crate) fn quirks(flags: u32) -> madcawl_html::QuirksMode {

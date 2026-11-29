@@ -19,7 +19,8 @@ A `USVString` argument reaches the implementation as a `String`, its
 lone surrogates replaced.
 
 The parser reads the subset of Web IDL the files use: interfaces with
-a parent, a constructor, constants, attributes, operations (static
+a parent, partial interfaces (their members are put on the interface,
+after its own), a constructor, constants, attributes, operations (static
 ones too) with optional arguments and defaults (boolean, string
 literals, and null for `any`; a string default of a
 `[LegacyNullToEmptyString] DOMString` argument too), a variadic last argument (the
@@ -63,7 +64,8 @@ import sys
 
 # the glue module is imported from tools/, which leaves no cache there
 sys.dont_write_bytecode = True
-from bindings_glue import forward, glue, ident, idl_type, interceptor_glue, interceptors, op_sig, setter_effects, snake  # noqa: E402
+from bindings_glue import (forward, glue, ident, idl_type, interceptor_glue, interceptors, merge_partials, op_sig,  # noqa: E402
+                           setter_effects, snake)
 
 # the conversion of an argument of each IDL type; interface types are
 # converted by `convert`
@@ -94,9 +96,9 @@ def strip(text):
 
 def parse(text):
     out = []
-    for m in re.finditer(r'(\[[^\]]*\])?\s*interface\s+(\w+)\s*(?::\s*(\w+))?\s*\{(.*?)\}\s*;', strip(text), re.S):
-        ext, name, parent, body = m.groups()
-        iface = {'name': name, 'parent': parent, 'host_ops': bool(ext and re.search(r'\bHostOps\b', ext)),
+    for m in re.finditer(r'(\[[^\]]*\])?\s*(partial\s+)?interface\s+(\w+)\s*(?::\s*(\w+))?\s*\{(.*?)\}\s*;', strip(text), re.S):
+        ext, partial, name, parent, body = m.groups()
+        iface = {'name': name, 'parent': parent, 'partial': bool(partial), 'host_ops': bool(ext and re.search(r'\bHostOps\b', ext)),
                  'side': bool(ext and re.search(r'\bSide\b', ext)),
                  'targets': bool(ext and re.search(r'\bTargets\b', ext)),
                  'override': bool(ext and re.search(r'\bLegacyOverrideBuiltIns\b', ext)),
@@ -284,7 +286,7 @@ def main(argv):
     ifaces = []
     for path in argv:
         ifaces += parse(open(path, encoding='utf-8').read())
-    text = emit(ifaces, argv)
+    text = emit(merge_partials(ifaces), argv)
     if check is None:
         sys.stdout.write(text)
         return 0

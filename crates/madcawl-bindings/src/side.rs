@@ -85,6 +85,8 @@ pub(crate) enum SideData {
     WritableWriter(Option<SideRef>),
     /// A `MutationObserver` or `MutationRecord` (`mutation.rs`).
     Mutation(Box<crate::mutation::MutationSide>),
+    /// A style sheet, a sheet list, a media list, a rule list or a rule (`sheets.rs`).
+    Sheet(Box<crate::sheets::SheetObj>),
 }
 
 impl SideData {
@@ -96,6 +98,7 @@ impl SideData {
             SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => f(s),
             SideData::Style(s) => f(&s.owner),
             SideData::Computed(c) => f(&c.owner),
+            SideData::Sheet(s) => s.held(f),
             SideData::Attr(a) => a.owner.iter().for_each(f),
             SideData::Url(u) => u.params.iter().for_each(f),
             SideData::SearchParams(p) => p.url.iter().for_each(f),
@@ -112,6 +115,7 @@ impl SideData {
             SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => out.push(std::mem::replace(s, Held::Window(0))),
             SideData::Style(s) => out.push(std::mem::replace(&mut s.owner, Held::Window(0))),
             SideData::Computed(c) => out.push(std::mem::replace(&mut c.owner, Held::Window(0))),
+            SideData::Sheet(s) => s.release(out),
             SideData::Attr(a) => out.extend(a.owner.take()),
             SideData::Url(u) => out.extend(u.params.take()),
             SideData::SearchParams(p) => out.extend(p.url.take()),
@@ -160,6 +164,7 @@ impl SideData {
             SideData::WritableController(_) => &g::WritableStreamDefaultControllerClass::<E>::DEF,
             SideData::WritableWriter(_) => &g::WritableStreamDefaultWriterClass::<E>::DEF,
             SideData::Mutation(m) => m.class::<E>(),
+            SideData::Sheet(s) => s.class::<E>(),
         }
     }
 }

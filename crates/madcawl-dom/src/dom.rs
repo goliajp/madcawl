@@ -55,7 +55,8 @@ pub struct Dom {
     /// The changes computed styles kept across them need (`style_log.rs`)
     pub(crate) style_log: Option<Box<crate::style_log::StyleLog>>,
     /// Counts insertions, removals and `class` changes (`tree.rs`).
-    pub(crate) versions: crate::tree::Versions,
+    pub(crate) versions: crate::versions::Versions,
+    pub(crate) leaves: crate::leaves::Leaves,
     /// The iframes the parser finished, while the bindings ask
     /// (`subdoc.rs`).
     pub(crate) parsed_frames: Option<Vec<u32>>,
@@ -108,7 +109,8 @@ impl Dom {
             script_log: None,
             moves: None,
             style_log: None,
-            versions: crate::tree::Versions::default(),
+            versions: crate::versions::Versions::default(),
+            leaves: crate::leaves::Leaves::default(),
             parsed_frames: None,
         };
         dom.doc = dom.new_document(false).expect("room for the document");

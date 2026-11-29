@@ -41,6 +41,8 @@ pub(crate) mod link {
 
     reflect!(href, set_href, "href", url);
     reflect!(rel, set_rel, "rel");
+
+    pub(crate) use super::super::style_sheets::sheet;
 }
 
 pub(crate) mod image {

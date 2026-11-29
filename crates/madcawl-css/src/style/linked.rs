@@ -6,7 +6,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use madcawl_dom::Dom;
+use madcawl_dom::{Dom, NodeId};
 use madcawl_html::Encoding;
 
 use crate::Span;
@@ -62,32 +62,59 @@ pub fn document_sheets_cached(
     cache: &SheetCache,
     scope: Scope,
 ) -> Vec<Arc<Stylesheet>> {
+    document_sheets_cached_except(dom, device, encoding, links, cache, scope, &|_| false)
+}
+
+/// [`document_sheets_cached`] without the sheets of the elements `off`
+/// names: those script disabled.
+pub fn document_sheets_cached_except(
+    dom: &Dom,
+    device: Device,
+    encoding: Encoding,
+    links: &mut dyn LinkedSheets,
+    cache: &SheetCache,
+    scope: Scope,
+    off: &dyn Fn(NodeId) -> bool,
+) -> Vec<Arc<Stylesheet>> {
     sheets_with(dom, device, &mut |source, applies| {
-        if !applies {
+        if !applies || off(source.node()) {
             return None;
         }
-        match source {
-            SheetSource::Inline { text, .. } => cache.get(scope, text).ok(),
-            SheetSource::Link { href, .. } => {
-                // the text depends on the fallback encoding as well as the bytes
-                let name = |mut id: Vec<u8>| {
-                    id.push(0);
-                    id.extend_from_slice(encoding.name().as_bytes());
-                    id
-                };
-                if let Some(s) = links
-                    .identity(&href)
-                    .and_then(|id| cache.get_known(scope, &name(id)))
-                {
-                    return Some(s);
-                }
-                let f = links.fetch(&href)?;
-                let (text, _) = decode_stylesheet_borrowed(&f.bytes, None, Some(encoding));
-                let id = f.identity.map(name);
-                cache.get_as(scope, text, id.as_deref()).ok()
-            }
-        }
+        source_sheet_cached(source, encoding, links, cache, scope)
     })
+}
+
+/// The parsed stylesheet of `source`, through `cache`: a linked one's
+/// bytes decoded with `encoding` as the fallback, found by the name its
+/// loader gives without reading them when the cache holds it.
+pub fn source_sheet_cached(
+    source: SheetSource,
+    encoding: Encoding,
+    links: &mut dyn LinkedSheets,
+    cache: &SheetCache,
+    scope: Scope,
+) -> Option<Arc<Stylesheet>> {
+    match source {
+        SheetSource::Inline { text, .. } => cache.get(scope, text).ok(),
+        SheetSource::Link { href, .. } => {
+            // the text depends on the fallback encoding as well as the bytes
+            let name = |mut id: Vec<u8>| {
+                id.push(0);
+                id.extend_from_slice(encoding.name().as_bytes());
+                id
+            };
+            if let Some(s) = links
+                .identity(&href)
+                .and_then(|id| cache.get_known(scope, &name(id)))
+            {
+                return Some(s);
+            }
+            let f = links.fetch(&href)?;
+            let (text, _) = decode_stylesheet_borrowed(&f.bytes, None, Some(encoding));
+            let id = f.identity.map(name);
+            cache.get_as(scope, text, id.as_deref()).ok()
+        }
+    }
 }
 
 /// The styles `style_document` gives, the stylesheets parsed once for
