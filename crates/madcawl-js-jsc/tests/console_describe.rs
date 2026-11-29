@@ -1,6 +1,6 @@
-//! What `console.warn` and `console.error` notes say of arguments that
-//! are no errors, read without running page code, and which calls a
-//! turn keeps, on JavaScriptCore.
+//! What console notes say of arguments that are no errors, read without
+//! running page code, and which calls and notes a turn keeps, on
+//! JavaScriptCore.
 
 use madcawl_bindings::{DomHost, Note};
 use madcawl_dom::Dom;
@@ -82,7 +82,18 @@ fn a_turn_keeps_its_first_console_calls_and_never_drops_an_error_for_a_warning()
     assert_eq!(notes[0], "console.warn: w0");
     assert_eq!(notes[14], "console.warn: w14");
     assert_eq!(notes[15], "console.error: late");
-    assert_eq!(notes[16], "console: 6 more calls dropped");
+    assert_eq!(notes[16], "notes: 6 more dropped");
+}
+
+#[test]
+fn past_the_cap_a_call_displaces_the_last_one_of_the_lowest_level_below_its_own() {
+    let src = "console.log('l0'); for (let i = 1; i < 12; i++) console.log('l' + i); console.info('i0');
+               for (let i = 0; i < 3; i++) console.warn('w' + i); console.warn('w3'); console.error('e0');
+               console.info('i1'); console.log('l12'); console.warn('w4'); console.error('e1');";
+    let mut want: Vec<String> = (0..9).map(|i| format!("console.log: l{i}")).collect();
+    want.extend(["warn: w0", "warn: w1", "warn: w2", "warn: w3", "error: e0", "warn: w4", "error: e1"].map(|n| format!("console.{n}")));
+    want.push("notes: 6 more dropped".to_owned());
+    assert_eq!(notes_of(src), want);
 }
 
 #[test]
@@ -116,7 +127,7 @@ fn the_dropped_count_never_takes_the_first_notes_place() {
     assert_eq!(notes.len(), 33, "{notes:?}");
     assert_eq!(notes[0], "console.warn: first");
     assert!(notes[31].contains("e15"), "{notes:?}");
-    assert_eq!(notes[32], "console: 5 more calls dropped");
+    assert_eq!(notes[32], "notes: 5 more dropped");
 }
 
 #[test]
@@ -133,13 +144,47 @@ fn a_storage_is_described_by_its_items_without_a_trap_on_its_prototypes() {
 
 #[test]
 fn the_first_console_note_outlives_the_oldest_of_later_notes() {
+    // past the limit the oldest exception goes; a console note below every
+    // other kept is dropped as it comes, but for an error, which takes the
+    // first note's place
     let src = "setTimeout(() => { throw new Error('before') }); setTimeout(() => console.warn('first'));
                for (let i = 0; i < 40; i++) setTimeout(() => { throw new Error('e' + i) });
                setTimeout(() => { for (let i = 0; i < 20; i++) console.warn('w' + i); console.error('late') });";
     let notes = notes_of(src);
     assert_eq!(notes.len(), 33, "{notes:?}");
-    assert_eq!(notes[0], "console.warn: first");
-    assert!(notes[1].contains("e24"), "{notes:?}");
+    assert!(notes[0].contains("e9") && notes[30].contains("e39"), "{notes:?}");
     assert_eq!(notes[31], "console.error: late");
-    assert_eq!(notes[32], "console: 6 more calls dropped");
+    assert_eq!(notes[32], "notes: 31 more dropped");
+}
+
+#[test]
+fn a_first_log_does_not_shield_itself_from_later_errors() {
+    let notes = notes_of("console.log('x'); for (let i = 0; i < 16; i++) console.error('e' + i);");
+    let mut want: Vec<String> = (0..16).map(|i| format!("console.error: e{i}")).collect();
+    want.push("notes: 1 more dropped".to_owned());
+    assert_eq!(notes, want);
+}
+
+#[test]
+fn a_higher_console_call_takes_the_protected_place_of_a_log() {
+    let src = "console.log('x'); for (let i = 0; i < 31; i++) setTimeout(() => { throw new Error('x' + i) });
+               setTimeout(() => console.error('later'));";
+    let notes = notes_of(src);
+    assert_eq!(notes.len(), 33, "{notes:?}");
+    assert!(notes[0].contains("x0") && notes[30].contains("x30"), "{notes:?}");
+    assert_eq!(notes[31], "console.error: later");
+    assert_eq!(notes[32], "notes: 1 more dropped");
+}
+
+#[test]
+fn past_the_limit_logs_and_warnings_go_before_errors_and_exceptions() {
+    let src = "console.log('l'); console.warn('w'); console.error('e');
+               for (let i = 0; i < 31; i++) setTimeout(() => { throw new Error('x' + i) });
+               setTimeout(() => console.log('late'));";
+    let notes = notes_of(src);
+    assert_eq!(notes.len(), 33, "{notes:?}");
+    assert_eq!(notes[0], "console.error: e");
+    assert!(notes[1].contains("x0") && notes[31].contains("x30"), "{notes:?}");
+    assert!(!notes.iter().any(|n| n.ends_with(": l") || n.ends_with(": w") || n.contains("late")), "{notes:?}");
+    assert_eq!(notes[32], "notes: 3 more dropped");
 }

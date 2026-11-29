@@ -1,8 +1,8 @@
-//! What a page says through `console.error` and `console.warn` shows in
-//! its request log beside the exceptions nothing caught, an Error
-//! argument with its name, message and stack; `console.log` does not,
-//! and of a page that keeps calling them a turn keeps its first few
-//! there and counts the rest.
+//! What a page says through `console.error`, `warn`, `info` and `log`
+//! shows in its request log beside the exceptions nothing caught, with
+//! its level, an Error argument with its name, message and stack; of a
+//! page that keeps calling them a turn keeps its first few there and
+//! counts the rest.
 
 mod common;
 
@@ -14,7 +14,8 @@ const PAGE: &str = r#"<!doctype html><title>Console</title><p>console</p><script
 function render() { throw new TypeError('boom in render') }
 try { render() } catch (x) { console.error('%o\n\nThe above error occurred in the <%s> component', x, 'App') }
 console.warn('slow %d ms', 120, { a: 1 });
-console.log('not kept');
+console.log('logged %s', 'here');
+console.info('info', 2);
 console.group('still there');
 console.groupEnd();
 </script>"#;
@@ -49,11 +50,13 @@ fn console_errors_and_warnings_show_in_the_request_log() {
     let error = log.lines().find(|l| l.starts_with("script: console.error: ")).unwrap_or_else(|| panic!("{log}"));
     assert!(error.contains("TypeError: boom in render  The above error occurred in the <App> component stack: render@"), "{error}");
     assert!(log.contains("script: console.warn: slow 120 ms {a: 1}"), "{log}");
-    assert!(!log.contains("not kept") && !log.contains("uncaught exception"), "{log}");
+    assert!(log.contains("script: console.log: logged here"), "{log}");
+    assert!(log.contains("script: console.info: info 2"), "{log}");
+    assert!(!log.contains("still there") && !log.contains("uncaught exception"), "{log}");
     let noisy = log_of(&mut h, &format!("{origin}/noisy"));
     let warns: Vec<&str> = noisy.lines().filter(|l| l.starts_with("script: console.warn: ")).collect();
     assert_eq!(warns.len(), 16, "{noisy}");
     assert!(warns[15].ends_with("warn 15") && warns[0].ends_with("warn 0"), "{noisy}");
-    assert!(noisy.contains("script: console: 24 more calls dropped"), "{noisy}");
+    assert!(noisy.contains("script: notes: 24 more dropped"), "{noisy}");
     assert!(noisy.contains("script: uncaught exception: Error: after the warnings"), "{noisy}");
 }
