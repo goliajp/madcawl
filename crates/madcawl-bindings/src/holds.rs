@@ -82,6 +82,11 @@ impl<E: Engine> DomHost<E> {
                 Some(el) => self.wrap(e, el),
                 None => return,
             },
+            SideData::Sheet(s) => match (s.detached, &s.sheet) {
+                (false, _) => s.owner.target().into_js(e, self),
+                (true, Some(sheet)) => sheet.target().into_js(e, self),
+                (true, None) => return,
+            },
             SideData::Event(ev) => match ev.target.as_ref().map(Held::target) {
                 Some(t @ (Target::Node(_) | Target::Side(_))) => t.into_js(e, self),
                 _ => return,

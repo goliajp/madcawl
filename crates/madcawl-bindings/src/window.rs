@@ -92,6 +92,8 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::MessageEventClass::<E>::DEF,
         &crate::generated::ErrorEventClass::<E>::DEF,
         &g::MediaQueryListClass::<E>::DEF, &g::MediaQueryListEventClass::<E>::DEF,
+        &g::StyleSheetListClass::<E>::DEF, &g::StyleSheetClass::<E>::DEF, &g::CSSStyleSheetClass::<E>::DEF, &g::MediaListClass::<E>::DEF,
+        &g::CSSRuleListClass::<E>::DEF, &g::CSSRuleClass::<E>::DEF, &g::CSSStyleRuleClass::<E>::DEF,
         &crate::generated::ReadableStreamClass::<E>::DEF,
         &crate::generated::ReadableStreamDefaultReaderClass::<E>::DEF,
         &crate::generated::ReadableStreamDefaultControllerClass::<E>::DEF,

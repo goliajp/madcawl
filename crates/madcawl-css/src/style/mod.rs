@@ -15,33 +15,8 @@
 //! agent stylesheet, then the page's `<style>` elements and the
 //! stylesheets its `<link>` elements name, as the caller loads them.
 
-/// A keyword-valued type: its variants, how each is written, and the
-/// one a lowercase keyword names.
-macro_rules! keywords {
-    ($(#[$m:meta])* $ty:ident { $($v:ident = $s:literal),* $(,)? }) => {
-        $(#[$m])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-        pub enum $ty {
-            $($v),*
-        }
-
-        impl $ty {
-            pub fn css(self) -> &'static str {
-                match self {
-                    $($ty::$v => $s),*
-                }
-            }
-
-            /// The one an ASCII-lowercase keyword names.
-            pub fn from_keyword(k: &str) -> Option<$ty> {
-                match k {
-                    $($s => Some($ty::$v),)*
-                    _ => None,
-                }
-            }
-        }
-    };
-}
+#[macro_use]
+mod keyword_types;
 
 mod ancestors;
 mod before_after;
@@ -88,6 +63,7 @@ mod resolve_box;
 mod resolve_grid;
 mod restyle;
 mod roots;
+mod rule_text;
 mod rules;
 mod seeded;
 mod shared;
@@ -129,10 +105,12 @@ pub use query::{closest, matches, query};
 pub use restyle::{Change, Restyled};
 pub use rules::Origin;
 pub use linked::{Fetched, KeptCascade, LinkedSheets, document_sheets_cached, style_document_cached, style_document_shared};
+pub use linked::{document_sheets_cached_except, source_sheet_cached};
 pub use shared::{Scope, SheetCache, SheetCacheStats};
-pub use sources::{SheetSource, sheet_sources};
+pub use sources::{SheetOwner, SheetSource, sheet_owner, sheet_source, sheet_sources};
 pub use states::ElementStates;
 pub use styles::{StyleStats, Styles};
+pub use rule_text::{rule_css, rule_type, selector_text};
 pub use supports::supports;
 pub use values::{ContentVisibility, Display, Float, Position, Visibility};
 

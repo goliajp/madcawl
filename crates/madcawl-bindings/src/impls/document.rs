@@ -11,6 +11,7 @@ pub(crate) use super::collections::{
     last_element_child,
 };
 pub(crate) use super::document_state::{compat_mode, default_view, has_focus, ready_state, set_title, title};
+pub(crate) use super::style_sheets::style_sheets;
 pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
 
 pub(crate) fn document_element<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<NodeId>, Thrown> {

@@ -46,10 +46,12 @@ pub(crate) mod progress_event;
 pub(crate) mod request;
 pub(crate) mod response;
 pub(crate) mod storage;
+mod style_sheets;
+pub(crate) use style_sheets::{css_rule, css_rule_list, css_style_rule, css_style_sheet, media_list, style_sheet, style_sheet_list};
 mod streams;
 mod text_content;
 pub(crate) use streams::{readable_stream, readable_stream_default_controller, readable_stream_default_reader};
-mod reflect;
+pub(crate) mod reflect;
 pub(crate) mod text_decoder;
 pub(crate) mod text_encoder;
 pub(crate) mod url;
@@ -67,6 +69,10 @@ pub(crate) use html_elements::link as html_link_element;
 
 pub(crate) mod text {
     pub(crate) use super::character_data::{new_text as constructor, split_text, whole_text};
+}
+
+pub(crate) mod html_style_element {
+    pub(crate) use super::style_sheets::sheet;
 }
 
 pub(crate) mod node_list {

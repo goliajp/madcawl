@@ -33,6 +33,7 @@ mod dom;
 mod edit;
 mod fragment;
 mod held;
+mod leaves;
 mod host;
 mod limits;
 mod moves;
@@ -52,6 +53,7 @@ mod subdoc;
 mod sys;
 mod text;
 mod tree;
+mod versions;
 
 pub use audit::Audit;
 pub use fragment::Parsed;

@@ -13,6 +13,7 @@
 mod abort;
 mod args;
 mod attr;
+mod attr_owned;
 mod base64;
 mod blob_urls;
 mod console;
@@ -69,6 +70,8 @@ mod report;
 mod script_api;
 mod script_run;
 mod scripts;
+mod sheet_parts;
+mod sheets;
 mod shell;
 mod side;
 mod side_members;

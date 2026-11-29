@@ -61,10 +61,14 @@ interface HTMLAnchorElement : HTMLElement {
 interface HTMLLinkElement : HTMLElement {
   [CEReactions] attribute DOMString href;
   [CEReactions] attribute DOMString rel;
+  // the LinkStyle mixin of CSSOM: null until its sheet has loaded
+  readonly attribute CSSStyleSheet? sheet;
 };
 
 [Exposed=Window]
 interface HTMLStyleElement : HTMLElement {
+  // the LinkStyle mixin of CSSOM: null while not in the document
+  readonly attribute CSSStyleSheet? sheet;
 };
 
 [Exposed=Window]

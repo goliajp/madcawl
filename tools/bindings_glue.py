@@ -205,3 +205,14 @@ def forward(ifaces):
             if a['forwards']:
                 target = next(t for t in by_name[a['type'].rstrip('?')]['attrs'] if t['name'] == a['forwards'])
                 a['set_type'] = target['type']
+
+
+def merge_partials(ifaces):
+    """A partial interface's members, put on the interface of its name."""
+    by_name = {i['name']: i for i in ifaces if not i['partial']}
+    for p in (i for i in ifaces if i['partial']):
+        if p['name'] not in by_name:
+            sys.exit(f"partial interface {p['name']}: no such interface")
+        for k in ('consts', 'attrs', 'ops', 'statics'):
+            by_name[p['name']][k] += p[k]
+    return [i for i in ifaces if not i['partial']]

@@ -52,29 +52,35 @@ pub(crate) enum PerElement {
     TokenList,
     Style,
     StringMap,
+    /// Its style sheet, its document's sheet list, and the parts of a
+    /// sheet by its generation (`sheets.rs`)
+    Sheet(u32, u32),
 }
 
 /// An attribute's key: element index, namespace, local name.
-type Key = (u32, u8, u32);
+pub(crate) type Key = (u32, u8, u32);
 
-fn key(el: NodeId, ns: AttrNamespace, local: Atom) -> Key {
+pub(crate) fn key(el: NodeId, ns: AttrNamespace, local: Atom) -> Key {
     (el.index(), ns as u8, local.index())
 }
 
 pub(crate) struct Attrs<E: Engine> {
-    by_attr: HashMap<Key, SideRef>,
+    pub(crate) by_attr: HashMap<Key, SideRef>,
     /// The `attributes` map, the `classList` and the `style` of each
     /// element that has one, by element index and which it is.
-    maps: HashMap<(u32, PerElement), SideRef>,
+    pub(crate) maps: HashMap<(u32, PerElement), SideRef>,
     /// The side objects whose wrappers are members of each element's
     /// wrapper, and those members.
-    owned: HashMap<u32, Vec<SideRef>>,
-    edges: HashMap<SideRef, Member<E>>,
+    pub(crate) owned: HashMap<u32, Vec<SideRef>>,
+    pub(crate) edges: HashMap<SideRef, Member<E>>,
+    /// The members of objects an element let go of, taken off its
+    /// wrapper when the host next settles
+    pub(crate) released: Vec<(NodeId, Member<E>)>,
 }
 
 impl<E: Engine> Default for Attrs<E> {
     fn default() -> Self {
-        Attrs { by_attr: HashMap::new(), maps: HashMap::new(), owned: HashMap::new(), edges: HashMap::new() }
+        Attrs { by_attr: HashMap::new(), maps: HashMap::new(), owned: HashMap::new(), edges: HashMap::new(), released: Vec::new() }
     }
 }
 
@@ -159,142 +165,12 @@ impl<E: Engine> DomHost<E> {
         Some(r)
     }
 
-    fn disown(&mut self, el: NodeId, r: SideRef) {
+    pub(crate) fn disown(&mut self, el: NodeId, r: SideRef) {
         if let Some(list) = self.attrs.owned.get_mut(&el.index()) {
             list.retain(|&x| x != r);
             if list.is_empty() {
                 self.attrs.owned.remove(&el.index());
             }
-        }
-    }
-
-    /// The `attributes` map of `el`: the same object while it lives.
-    pub(crate) fn attr_map(&mut self, el: NodeId) -> SideRef {
-        self.element_object(el, PerElement::Map)
-    }
-
-    /// The `classList` of `el`: the same object while it lives.
-    pub(crate) fn token_list(&mut self, el: NodeId) -> SideRef {
-        self.element_object(el, PerElement::TokenList)
-    }
-
-    /// The `dataset` of `el`: the same object while it lives.
-    pub(crate) fn string_map(&mut self, el: NodeId) -> SideRef {
-        self.element_object(el, PerElement::StringMap)
-    }
-
-    /// The `style` of `el`: the same object while it lives.
-    pub(crate) fn style_declaration(&mut self, el: NodeId) -> SideRef {
-        self.element_object(el, PerElement::Style)
-    }
-
-    fn element_object(&mut self, el: NodeId, kind: PerElement) -> SideRef {
-        if let Some(&r) = self.attrs.maps.get(&(el.index(), kind)) {
-            return r;
-        }
-        let held = self.hold_target(Target::Node(el));
-        let r = self.sides.add(match kind {
-            PerElement::Map => SideData::AttrMap(held),
-            PerElement::TokenList => SideData::TokenList(held),
-            PerElement::StringMap => SideData::StringMap(held),
-            PerElement::Style => SideData::Style(Box::new(crate::style_attr::StyleState::new(held))),
-        });
-        self.attrs.maps.insert((el.index(), kind), r);
-        self.attrs.owned.entry(el.index()).or_default().push(r);
-        r
-    }
-
-    /// The element an `Attr`, an `attributes` map, a `classList` or a
-    /// `style` belongs to.
-    pub(crate) fn owning_element(&self, r: SideRef) -> Option<NodeId> {
-        match &self.sides.get(r).data {
-            SideData::Attr(a) => a.element(),
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => Some(n.id()),
-            SideData::Style(s) => s.element(),
-            _ => None,
-        }
-    }
-
-    /// On an engine that places wrappers, the wrapper `v` just made for
-    /// `r`, an element's `Attr`, `attributes` map, `classList` or `style`, is a
-    /// member of the element's wrapper.
-    pub(crate) fn keep_owned(&mut self, e: &mut E, r: SideRef, v: E::Value) {
-        if !E::PLACES_WRAPPERS {
-            return;
-        }
-        let Some(el) = self.owning_element(r) else { return };
-        let owner = self.wrap(e, el);
-        let m = Member::of(e, owner.get(), v);
-        e.release(owner);
-        if let Some(mut old) = self.attrs.edges.insert(r, m) {
-            old.forget();
-        }
-    }
-
-    /// Side object `r` is being freed, or its wrapper died: it is no
-    /// longer an element's `Attr` or map, and the member its wrapper was
-    /// went with that wrapper.
-    pub(crate) fn forget_owned(&mut self, r: SideRef, freed: bool) {
-        if let Some(mut m) = self.attrs.edges.remove(&r) {
-            m.forget();
-        }
-        if !freed {
-            return;
-        }
-        let (el, k) = match &self.sides.get(r).data {
-            SideData::Attr(a) => match a.element() {
-                Some(el) => (el, Some(key(el, a.ns, a.local))),
-                None => return,
-            },
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => (n.id(), None),
-            SideData::Style(s) => match s.element() {
-                Some(el) => (el, None),
-                None => return,
-            },
-            _ => return,
-        };
-        match k {
-            Some(k) if self.attrs.by_attr.get(&k) == Some(&r) => drop(self.attrs.by_attr.remove(&k)),
-            Some(_) => {}
-            None => {
-                for k in [PerElement::Map, PerElement::TokenList, PerElement::Style, PerElement::StringMap].map(|o| (el.index(), o)) {
-                    if self.attrs.maps.get(&k) == Some(&r) {
-                        self.attrs.maps.remove(&k);
-                    }
-                }
-            }
-        }
-        self.disown(el, r);
-    }
-
-    /// `n`'s wrapper is gone, and the members it held with it.
-    pub(crate) fn drop_owned(&mut self, n: NodeId) {
-        for r in self.attrs.owned.get(&n.index()).into_iter().flatten() {
-            if let Some(mut m) = self.attrs.edges.remove(r) {
-                m.forget();
-            }
-        }
-    }
-
-    pub(crate) fn trace_owned(&self, n: NodeId, t: &mut E::Tracer) {
-        for r in self.attrs.owned.get(&n.index()).into_iter().flatten() {
-            if let Some(m) = self.attrs.edges.get(r) {
-                m.trace(t);
-            }
-        }
-    }
-
-    pub(crate) fn unlink_owned(&mut self, n: NodeId, u: &mut E::Unlinker) {
-        for r in self.attrs.owned.get(&n.index()).into_iter().flatten() {
-            if let Some(mut m) = self.attrs.edges.remove(r) {
-                m.unlink(u);
-            }
-        }
-    }
-
-    pub(crate) fn close_owned(&mut self, e: &mut E) {
-        for (_, mut m) in std::mem::take(&mut self.attrs.edges) {
-            m.close(e);
         }
     }
 }

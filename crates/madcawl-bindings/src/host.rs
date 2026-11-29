@@ -197,6 +197,8 @@ impl<E: Engine> DomHost<E> {
     /// after every call into the engine and every tree change.
     pub fn settle(&mut self, e: &mut E) {
         loop {
+            self.clear_released(e);
+            self.retarget_sheets(e);
             // a side object freed last round may have let go of a held node
             self.regroup(e);
             let delivered = e.drain_host(self);

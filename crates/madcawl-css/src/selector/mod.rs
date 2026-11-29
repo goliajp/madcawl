@@ -11,6 +11,7 @@ mod pseudo;
 mod serialize;
 
 pub use pseudo::{PseudoClass, PseudoElement};
+pub use serialize::{write_ident, write_string};
 
 use crate::Span;
 use crate::names::{Name, Names};
