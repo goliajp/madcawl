@@ -202,7 +202,9 @@ fn the_host_keeps_the_message_and_place_of_the_last_uncaught_exceptions() {
     for i in 0..MAX_NOTES + 8 {
         run(&mut p, &format!("throw new Error('e{i}')"));
     }
-    let errors = p.errors();
+    let mut notes = p.h.take_notes();
+    assert_eq!(notes.pop(), Some(Note::Dropped(8)), "the dropped are counted");
+    let errors: Vec<ScriptError> = notes.into_iter().map(|n| if let Note::Exception(x) = n { x } else { panic!("an exception, not {n}") }).collect();
     assert_eq!(errors.len(), MAX_NOTES);
     assert_eq!(errors[0].message, "Error: e8", "the oldest are dropped");
     run(&mut p, &format!("throw new Error('{}')", "x".repeat(2000)));

@@ -1,12 +1,18 @@
 //! What script did that the embedder is told of and the host did not
-//! act on: exceptions nothing caught, `console.error` and `console.warn`
-//! calls and navigations not followed, in the order they happened, the
-//! last [`MAX_NOTES`] of them. Of the console calls between two takes
-//! the first `MAX_CONSOLE_NOTES` are kept, as the first says most of
-//! what went wrong, an error in place of the last warning kept; the
-//! rest are counted in one note at the end. Kept for the
-//! embedder, which decides where they go: they may hold URLs, and so
-//! what a page put in them.
+//! act on: exceptions nothing caught, console calls and navigations not
+//! followed, in the order they happened, at most [`MAX_NOTES`] of them.
+//! Each note has a level: console log and info below warn below error
+//! below the rest. Of the console calls between two takes the first
+//! `MAX_CONSOLE_NOTES` are kept; past them a call takes the place of the
+//! last kept one of the lowest level below its own. Past `MAX_NOTES` the
+//! oldest note of the lowest level goes, or the new one when its level
+//! is lower than every other. The first console note of the highest
+//! level kept is displaced only by a console call of a higher level,
+//! which takes its place as the protected note, as it says most of what
+//! went wrong.
+//! Every call and note dropped is counted in one note at the end. Kept
+//! for the embedder, which decides where they go: they may hold URLs,
+//! and so what a page put in them.
 
 use std::collections::VecDeque;
 use std::fmt;
@@ -17,8 +23,8 @@ use crate::host::DomHost;
 use crate::nav::Navigation;
 use crate::report::ScriptError;
 
-/// Notes a host keeps; older ones are dropped. A take may give one more,
-/// the count of the console calls dropped.
+/// Notes a host keeps. A take may give one more, the count of the calls
+/// and notes dropped.
 pub const MAX_NOTES: usize = 32;
 /// Script stopped in a promise job the engine ran as a call returned.
 const JOB_STOPPED: &str = "script stopped: a promise job ran past the time limit; \
@@ -33,10 +39,10 @@ pub enum Note {
     NavigationTooLong,
     /// An iframe got no navigable: as many as a host keeps were alive.
     FrameLimit,
-    /// A `console.error` or `console.warn` call (`console.rs`).
+    /// A `console.error`, `warn`, `info` or `log` call (`console.rs`).
     Console(crate::console::ConsoleCall),
-    /// Console calls not kept since the last take, as more were.
-    ConsoleDropped(u32),
+    /// Console calls and notes not kept since the last take, as more were.
+    Dropped(u32),
 }
 
 impl fmt::Display for Note {
@@ -48,7 +54,7 @@ impl fmt::Display for Note {
             Note::FrameLimit => write!(f, "iframe left without a document: {} are alive", crate::frames::MAX_FRAMES),
             Note::Console(c) if c.stack.is_empty() => write!(f, "console.{}: {}", c.level, c.text),
             Note::Console(c) => write!(f, "console.{}: {} stack: {}", c.level, c.text, c.stack),
-            Note::ConsoleDropped(n) => write!(f, "console: {n} more calls dropped"),
+            Note::Dropped(n) => write!(f, "notes: {n} more dropped"),
         }
     }
 }
@@ -56,7 +62,7 @@ impl fmt::Display for Note {
 #[derive(Default)]
 pub(crate) struct Notes {
     kept: VecDeque<Note>,
-    /// Console calls not kept since the last take.
+    /// Console calls and notes not kept since the last take.
     dropped: u32,
 }
 
@@ -67,7 +73,7 @@ impl<E: Engine> DomHost<E> {
         // they are as many, so that it displaces none of them
         if self.notes.dropped > 0 {
             let n = std::mem::take(&mut self.notes.dropped);
-            self.notes.kept.push_back(Note::ConsoleDropped(n));
+            self.notes.kept.push_back(Note::Dropped(n));
         }
         self.notes.kept.drain(..).collect()
     }
@@ -96,35 +102,103 @@ impl<E: Engine> DomHost<E> {
         self.recover(e);
     }
 
-    /// Whether a console call of `level` (`error` or `warn`) is kept, decided
-    /// before its arguments are read: one that is not is only counted. A
-    /// kept error may take the place of the last warning kept, never of
-    /// the first console note.
+    /// Whether a console call of `level` is kept, decided before its
+    /// arguments are read: one that is not is only counted, as is one
+    /// `note` would drop at once. Past `MAX_CONSOLE_NOTES` a call takes
+    /// the place of the last kept call of the lowest level below its own,
+    /// of the protected note only when its level is higher.
     pub(crate) fn console_kept(&mut self, level: &str) -> bool {
         let kept = &mut self.notes.kept;
+        let own = rank(level);
+        let keep = protected(kept, Some(own));
         if kept.iter().filter(|n| matches!(n, Note::Console(_))).count() < crate::console::MAX_CONSOLE_NOTES {
-            return true;
+            // a call `note` would drop at once is not read either
+            let room = kept.len() < MAX_NOTES || kept.iter().enumerate().any(|(i, n)| Some(i) != keep && self::level(n) <= own);
+            if room {
+                return true;
+            }
+            self.notes.dropped = self.notes.dropped.saturating_add(1);
+            return false;
         }
         self.notes.dropped = self.notes.dropped.saturating_add(1);
-        let first = kept.iter().position(|n| matches!(n, Note::Console(_)));
-        let last_warn = kept.iter().rposition(|n| matches!(n, Note::Console(k) if k.level == "warn")).filter(|&i| Some(i) != first);
-        match last_warn {
-            Some(i) if level == "error" => {
+        let mut lowest: Option<(usize, u8)> = None;
+        for (i, n) in kept.iter().enumerate() {
+            if let Note::Console(k) = n
+                && Some(i) != keep
+                && rank(k.level) < own
+                && lowest.is_none_or(|(_, r)| rank(k.level) <= r)
+            {
+                lowest = Some((i, rank(k.level)));
+            }
+        }
+        match lowest {
+            Some((i, _)) => {
                 kept.remove(i);
                 true
             }
-            _ => false,
+            None => false,
         }
     }
 
-    /// Keep `n`, dropping the oldest note when they are `MAX_NOTES`, but
-    /// for the first console note, which says most of what went wrong.
+    /// Keep `n`; when they are `MAX_NOTES`, the oldest note of the lowest
+    /// level but the protected one goes, or `n` when its level is lower
+    /// than every one of those, and the drop is counted. A console note
+    /// of a higher level than the protected one may displace it.
     pub(crate) fn note(&mut self, n: Note) {
         let kept = &mut self.notes.kept;
-        if kept.len() == MAX_NOTES {
-            let first_is_console = matches!(kept.front(), Some(Note::Console(_)));
-            kept.remove(usize::from(first_is_console));
+        if kept.len() < MAX_NOTES {
+            kept.push_back(n);
+            return;
         }
-        kept.push_back(n);
+        self.notes.dropped = self.notes.dropped.saturating_add(1);
+        let by = match &n {
+            Note::Console(k) => Some(rank(k.level)),
+            _ => None,
+        };
+        let keep = protected(kept, by);
+        let mut lowest: Option<(usize, u8)> = None;
+        for (i, k) in kept.iter().enumerate() {
+            if Some(i) != keep && lowest.is_none_or(|(_, r)| level(k) < r) {
+                lowest = Some((i, level(k)));
+            }
+        }
+        match lowest {
+            Some((i, r)) if r <= level(&n) => {
+                kept.remove(i);
+                kept.push_back(n);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The first console note of the highest level kept, which nothing
+/// displaces but a console call of a higher level, of level `by`.
+fn protected(kept: &VecDeque<Note>, by: Option<u8>) -> Option<usize> {
+    let mut best: Option<(usize, u8)> = None;
+    for (i, n) in kept.iter().enumerate() {
+        if let Note::Console(k) = n
+            && best.is_none_or(|(_, r)| rank(k.level) > r)
+        {
+            best = Some((i, rank(k.level)));
+        }
+    }
+    best.filter(|&(_, r)| by.is_none_or(|b| b <= r)).map(|(i, _)| i)
+}
+
+/// The level of a note: a console call's, below every other kind.
+fn level(n: &Note) -> u8 {
+    match n {
+        Note::Console(k) => rank(k.level),
+        _ => 3,
+    }
+}
+
+/// How much a console call of `level` says of what went wrong.
+fn rank(level: &str) -> u8 {
+    match level {
+        "error" => 2,
+        "warn" => 1,
+        _ => 0,
     }
 }

@@ -1,17 +1,19 @@
-//! `console.error` and `console.warn` of the window: each call is kept as
-//! a note for the embedder (`notes.rs`), beside the exceptions nothing
-//! caught, since a page that catches an error itself (an error boundary)
-//! often says so only there. The arguments are read as an uncaught
-//! exception is, through the engine's builtins and without running page
-//! code: a string as it is, an Error object as its `name: message`, with
-//! its stack kept, any other object as `describe.rs` reads it. A
-//! first string's `%s`, `%o`, `%O`, `%d`, `%i`, `%f` take the arguments
-//! after it in turn and `%c` takes one and writes nothing, as the Console
-//! Standard formats; the rest follow, joined by spaces. Each note is at
-//! most `MAX_TEXT` long with one stack, the first argument's that has
-//! one. Whether a call is kept (`DomHost::console_kept`) is decided before
-//! its arguments are read, so that a call past `MAX_CONSOLE_NOTES` costs a
-//! count. The console's other methods are the engine's.
+//! `console.error`, `console.warn`, `console.info` and `console.log` of
+//! the window: each call is kept as a note for the embedder (`notes.rs`),
+//! with its level, beside the exceptions nothing caught, since a page that
+//! catches an error itself (an error boundary) often says so only there.
+//! The arguments are read as an uncaught exception is, through the
+//! engine's builtins and without running page code: a string as it is,
+//! an Error object as its `name: message`, with its stack kept, any other
+//! object as `describe.rs` reads it. A first string's `%s`, `%o`, `%O`,
+//! `%d`, `%i`, `%f` take the arguments after it in turn and `%c` takes one
+//! and writes nothing, as the Console Standard formats; the rest follow,
+//! joined by spaces. Each note is at most `MAX_TEXT` long with one stack,
+//! the first argument's that has one. Whether a call is kept
+//! (`DomHost::console_kept`) is decided before its arguments are read, so
+//! that a call past `MAX_CONSOLE_NOTES` costs a count. The console's other
+//! methods (`debug`, `trace`, `dir`, `table`, `group` and the rest) are
+//! the engine's and leave no note.
 
 use madcawl_js::{Bound, Ctx, Engine, HostFn, Key, Owned, ValueKind};
 use madcawl_str::DomString;
@@ -28,10 +30,10 @@ const MAX_ARGS: usize = 16;
 /// The most console notes among the notes at once.
 pub(crate) const MAX_CONSOLE_NOTES: usize = 16;
 
-/// A `console.error` or `console.warn` call.
+/// A `console.error`, `console.warn`, `console.info` or `console.log` call.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConsoleCall {
-    /// `error` or `warn`
+    /// `error`, `warn`, `info` or `log`
     pub level: &'static str,
     pub text: String,
     /// The stack of the first Error argument that has one; empty when none
@@ -39,8 +41,8 @@ pub struct ConsoleCall {
 }
 
 impl<E: Engine> DomHost<E> {
-    /// Puts `error` and `warn` on the window's `console`, made when the
-    /// engine has none.
+    /// Puts `error`, `warn`, `info` and `log` on the window's `console`,
+    /// made when the engine has none.
     pub(crate) fn install_console(&mut self, e: &mut E, global: E::Value) {
         let key = DomString::from_wtf8(b"console");
         let mut console = e.get(self, global, Key::Str(&key));
@@ -49,9 +51,10 @@ impl<E: Engine> DomHost<E> {
             console = e.new_object(self.realm);
             assert!(e.set(self, global, Key::Str(&key), console.get()), "setting console on the global object");
         }
-        let methods: [(&'static str, HostFn); 2] = [("error", error_abi::<E>), ("warn", warn_abi::<E>)];
+        let methods: [(&'static str, HostFn); 4] =
+            [("error", error_abi::<E>), ("warn", warn_abi::<E>), ("info", info_abi::<E>), ("log", log_abi::<E>)];
         for (name, f) in methods {
-            // SAFETY: both read their context as E and DomHost<E>
+            // SAFETY: each reads its context as E and DomHost<E>
             let bound = unsafe { Bound::<HostFn, E, DomHost<E>>::host_fn(f) };
             let v = e.new_function(self.realm, name, 0, bound, 0);
             assert!(e.set(self, console.get(), Key::Str(&DomString::from_wtf8(name.as_bytes())), v.get()), "setting console.{name}");
@@ -120,6 +123,16 @@ fn warn<E: Engine>(e: &mut E, h: &mut DomHost<E>, _: u64, _: E::Value, args: &[E
     crate::convert::plain::<E>(E::undefined())
 }
 
+fn info<E: Engine>(e: &mut E, h: &mut DomHost<E>, _: u64, _: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    h.console_call(e, "info", args);
+    crate::convert::plain::<E>(E::undefined())
+}
+
+fn log<E: Engine>(e: &mut E, h: &mut DomHost<E>, _: u64, _: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    h.console_call(e, "log", args);
+    crate::convert::plain::<E>(E::undefined())
+}
+
 // SAFETY: called as a host function made for E and DomHost<E>
 unsafe extern "C" fn error_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 {
     unsafe { shell::op_data(ctx, this, argv, argc, error::<E>) }
@@ -128,6 +141,16 @@ unsafe extern "C" fn error_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const
 // SAFETY: called as a host function made for E and DomHost<E>
 unsafe extern "C" fn warn_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 {
     unsafe { shell::op_data(ctx, this, argv, argc, warn::<E>) }
+}
+
+// SAFETY: called as a host function made for E and DomHost<E>
+unsafe extern "C" fn info_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 {
+    unsafe { shell::op_data(ctx, this, argv, argc, info::<E>) }
+}
+
+// SAFETY: called as a host function made for E and DomHost<E>
+unsafe extern "C" fn log_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 {
+    unsafe { shell::op_data(ctx, this, argv, argc, log::<E>) }
 }
 
 #[cfg(test)]
