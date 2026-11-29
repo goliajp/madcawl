@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use madcawl_css::style::{
-    Change, Declarations, Device, ElementStates, Fetched, KeptCascade, LinkedSheets, Prop, Scope, SheetCache, Styles, canonical,
+    Change, Declarations, Device, ElementStates, Fetched, KeptCascade, LinkKey, LinkedSheets, Prop, Scope, SheetCache, Styles, canonical,
     document_sheets_cached_except, shorthand_longhands,
 };
 use madcawl_dom::{Dom, NodeId, StyleChange};
@@ -64,14 +64,16 @@ pub(crate) struct ComputedState {
 pub(crate) struct CssState {
     /// The property attributes are defined (`css_props.rs`)
     pub properties: bool,
-    /// The linked stylesheets' bytes by `href` as written, and a count
-    /// of the times they or the sheets script disabled changed
-    pub linked: (HashMap<String, Vec<u8>>, u64),
+    /// The linked stylesheets' bytes by `href` as written and CORS
+    /// mode, and a count of the times they or the sheets script disabled
+    /// changed
+    pub linked: (HashMap<LinkKey, Vec<u8>>, u64),
     kept: Option<Kept>,
     pub sheets: Option<SheetCache>,
     states: Option<ElementStates>,
     /// CSSOM's style sheets (`sheets.rs`)
     pub cssom: crate::sheets::SheetsState,
+    pub markup: crate::markup_sheets::MarkupSheets,
 }
 
 /// The document's styles, the cascade that made them, and the linked
@@ -96,8 +98,8 @@ fn longhands() -> &'static [&'static str] {
 
 impl<E: Engine> DomHost<E> {
     /// The bytes of the document's linked stylesheets, by `href` as
-    /// written, for computed styles from now on.
-    pub fn set_linked_sheets(&mut self, sheets: HashMap<String, Vec<u8>>) {
+    /// written and CORS mode, for computed styles from now on.
+    pub fn set_linked_sheets(&mut self, sheets: HashMap<LinkKey, Vec<u8>>) {
         self.note_handed_over(&sheets);
         let n = self.css.linked.1 + 1;
         self.css.linked = (sheets, n);
@@ -182,15 +184,15 @@ impl<E: Engine> DomHost<E> {
     }
 }
 
-pub(crate) struct Linked<'a>(pub &'a HashMap<String, Vec<u8>>);
+pub(crate) struct Linked<'a>(pub &'a HashMap<LinkKey, Vec<u8>>);
 
 impl LinkedSheets for Linked<'_> {
-    fn identity(&mut self, _: &str) -> Option<Vec<u8>> {
+    fn identity(&mut self, _: &LinkKey) -> Option<Vec<u8>> {
         None
     }
 
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>> {
-        Some(Fetched { bytes: self.0.get(href)?.as_slice().into(), identity: None })
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>> {
+        Some(Fetched { bytes: self.0.get(link)?.as_slice().into(), identity: None })
     }
 }
 

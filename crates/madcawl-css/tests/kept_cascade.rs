@@ -9,19 +9,19 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use madcawl_css::Encoding;
-use madcawl_css::style::{Device, ElementStates, Fetched, KeptCascade, LinkedSheets, Scope, SheetCache, document_sheets_cached};
+use madcawl_css::style::{Device, ElementStates, Fetched, KeptCascade, LinkKey, LinkedSheets, Scope, SheetCache, document_sheets_cached};
 use madcawl_html::atom;
 use style::{by_id, differences, parse, set};
 
 struct Links(HashMap<String, Vec<u8>>);
 
 impl LinkedSheets for Links {
-    fn identity(&mut self, _: &str) -> Option<Vec<u8>> {
+    fn identity(&mut self, _: &LinkKey) -> Option<Vec<u8>> {
         None
     }
 
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>> {
-        Some(Fetched { bytes: self.0.get(href)?.as_slice().into(), identity: None })
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>> {
+        Some(Fetched { bytes: self.0.get(&link.href)?.as_slice().into(), identity: None })
     }
 }
 

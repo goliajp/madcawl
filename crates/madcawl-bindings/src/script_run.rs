@@ -186,10 +186,11 @@ impl<E: Engine> DomHost<E> {
     }
 
     /// Queue `load` once `DOMContentLoaded` fired, no script that runs
-    /// as soon as possible is awaited and no iframe is loading.
+    /// as soon as possible is awaited, no iframe is loading and no
+    /// stylesheet of the markup (`markup_sheets.rs`).
     pub(crate) fn check_load(&mut self) {
-        let s = &self.scripts;
-        if s.phase == Phase::ContentLoaded && s.soon == 0 && s.in_order.is_empty() && !self.frame_delays(0) {
+        let (s, sheets) = (&self.scripts, self.css.markup.delays_load());
+        if s.phase == Phase::ContentLoaded && s.soon == 0 && s.in_order.is_empty() && !self.frame_delays(0) && !sheets {
             self.scripts.phase = Phase::LoadQueued;
             self.event_loop.tasks.push_back(Task::Script(ScriptTask::Load));
         }

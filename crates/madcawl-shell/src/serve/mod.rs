@@ -41,6 +41,7 @@ mod proxy;
 mod reqlog;
 pub mod script_fetch;
 mod script_nav;
+mod script_sheets;
 pub mod scripts;
 mod sheet_fetch;
 mod shot;

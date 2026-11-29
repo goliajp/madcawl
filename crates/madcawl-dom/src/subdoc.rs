@@ -139,11 +139,18 @@ impl Dom {
         made
     }
 
-    /// From now on (`on`) record the HTML `iframe` elements the parser
-    /// finishes, for [`Dom::take_parsed_frames`]; or stop, dropping what
-    /// is recorded.
+    /// From now on (`on`) record the HTML `iframe` and `link` elements
+    /// the parser finishes, for [`Dom::take_parsed_frames`] and
+    /// [`Dom::take_parsed_links`]; or stop, dropping what is recorded.
     pub fn record_parsed_frames(&mut self, on: bool) {
         self.parsed_frames = on.then(Vec::new);
+        self.parsed_links.clear();
+    }
+
+    /// The `link` elements recorded since the last call, in the order
+    /// the parser finished them.
+    pub fn take_parsed_links(&mut self, out: &mut Vec<NodeId>) {
+        out.extend(self.parsed_links.drain(..).map(NodeId::at));
     }
 
     /// The iframes recorded since the last call, in the order the parser
@@ -155,6 +162,9 @@ impl Dom {
     }
 
     pub(crate) fn frame_finished(&mut self, i: u32) {
+        if self.parsed_frames.is_some() && self.is_html(i, atom!("link")) {
+            self.parsed_links.push(i);
+        }
         let iframe = self.parsed_frames.is_some() && self.is_html(i, atom!("iframe"));
         if let Some(r) = self.parsed_frames.as_mut().filter(|_| iframe) {
             r.push(i);

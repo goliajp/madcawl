@@ -45,6 +45,7 @@ mod impls;
 mod listeners;
 mod link_load;
 mod lists;
+mod markup_sheets;
 mod media;
 mod module_lex;
 mod module_link;
@@ -102,7 +103,7 @@ mod generated;
 
 pub use console::ConsoleCall;
 pub use convert::Thrown;
-pub use madcawl_css::style::Device;
+pub use madcawl_css::style::{Cors, Device, LinkKey};
 pub use cookie::CookieStore;
 pub use event_loop::{Clock, EventLoop};
 pub use fetches::{Credentials, FetchRequest, FetchResponse, Mode, Redirect};

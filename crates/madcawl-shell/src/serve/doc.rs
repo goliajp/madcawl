@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use madcawl_agent::{Frame, Geometry, Inputs, kind, tag};
 use madcawl_css::style::{
-    Device, Fetched, LinkedSheets, Scope, SheetCache, SheetCacheStats, Styles,
+    Device, Fetched, LinkKey, LinkedSheets, Scope, SheetCache, SheetCacheStats, Styles,
     style_document_cached,
 };
 use madcawl_dom::Dom;
@@ -80,16 +80,17 @@ pub(crate) fn forget_session(session: u32) {
     SHEETS.forget(partition_of(session));
 }
 
-/// Linked stylesheets a load already holds the bytes of, by `href`.
-pub struct HeldSheets<'a>(pub &'a HashMap<String, Vec<u8>>);
+/// Linked stylesheets a load already holds the bytes of, by `href` and
+/// CORS mode.
+pub struct HeldSheets<'a>(pub &'a HashMap<LinkKey, Vec<u8>>);
 
 impl LinkedSheets for HeldSheets<'_> {
-    fn identity(&mut self, _: &str) -> Option<Vec<u8>> {
+    fn identity(&mut self, _: &LinkKey) -> Option<Vec<u8>> {
         None
     }
 
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>> {
-        let bytes = Cow::Borrowed(self.0.get(href)?.as_slice());
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>> {
+        let bytes = Cow::Borrowed(self.0.get(link)?.as_slice());
         Some(Fetched { bytes, identity: None })
     }
 }
@@ -113,11 +114,12 @@ pub struct Doc {
     encoding: Encoding,
     /// The agent session and the URL its stylesheets are cached for
     scope: (u32, String),
-    /// The linked stylesheets by `href`, kept while its script runs,
-    /// and those its script linked that were asked for (`late_sheets.rs`)
-    pub(crate) sheets: HashMap<String, Vec<u8>>,
+    /// The linked stylesheets by `href` and CORS mode, kept while its
+    /// script runs, and those its script linked that were asked for
+    /// (`late_sheets.rs`)
+    pub(crate) sheets: HashMap<LinkKey, Vec<u8>>,
     /// Those of them whose response was opaque (`sheet_fetch.rs`)
-    pub(crate) opaque: HashSet<String>,
+    pub(crate) opaque: HashSet<LinkKey>,
     pub(crate) late: super::late_sheets::LateSheets,
     /// Script changed what the styles and geometry were made from
     stale: bool,
@@ -186,9 +188,11 @@ impl Doc {
     }
 
     /// Keep `sheets`, the linked stylesheets, and which were `opaque`, to
-    /// style the document again as its script changes it.
-    pub(crate) fn keep_sheets(&mut self, sheets: HashMap<String, Vec<u8>>, opaque: HashSet<String>) {
+    /// style the document again as its script changes it; those of its
+    /// markup that `failed` are not asked for again.
+    pub(crate) fn keep_sheets(&mut self, sheets: HashMap<LinkKey, Vec<u8>>, opaque: HashSet<LinkKey>, failed: Vec<LinkKey>) {
         (self.sheets, self.opaque) = (sheets, opaque);
+        self.late.settled(failed);
     }
 
     /// Script ran on the DOM: style and lay out again when next read.

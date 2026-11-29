@@ -109,9 +109,12 @@ impl<E: Engine> DomHost<E> {
         // script it stops for, and of script after it
         self.queue_mutation_records(e);
         // the iframes it finished are inserted before the script it stops for
-        let mut iframes = Vec::new();
+        let (mut iframes, mut links) = (Vec::new(), Vec::new());
         self.dom.take_parsed_frames(&mut iframes);
+        self.dom.take_parsed_links(&mut links);
         self.dom.record_parsed_frames(false);
+        // the stylesheets it inserted are asked for before the script runs
+        self.links_parsed(&links);
         if !iframes.is_empty() {
             self.frames_connected(e, iframes);
         }

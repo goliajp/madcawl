@@ -23,7 +23,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use madcawl_css::style::{Fetched, LinkedSheets};
+use madcawl_css::style::{Fetched, LinkKey, LinkedSheets};
 
 use crate::load::{MAX_FILE, open_regular, read_open, sheet_path};
 
@@ -180,16 +180,16 @@ impl<'a> FileSheets<'a> {
 }
 
 impl LinkedSheets for FileSheets<'_> {
-    fn identity(&mut self, href: &str) -> Option<Vec<u8>> {
-        let p = self.path(href)?;
+    fn identity(&mut self, link: &LinkKey) -> Option<Vec<u8>> {
+        let p = self.path(&link.href)?;
         let m = std::fs::metadata(&p)
             .ok()
             .filter(std::fs::Metadata::is_file)?;
         Some(file_identity(&p, &m))
     }
 
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>> {
-        let p = self.path(href)?;
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>> {
+        let p = self.path(&link.href)?;
         self.reads += 1;
         let (bytes, identity) = read_known(&p, MAX_FILE, self.settle).ok()?;
         Some(Fetched {
@@ -204,7 +204,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use madcawl_css::style::{
-        Device, Scope, SheetCache, Styles, style_document, style_document_cached,
+        Cors, Device, LinkKey, Scope, SheetCache, Styles, style_document, style_document_cached,
     };
     use madcawl_dom::{Dom, NodeKind};
     use madcawl_html::Encoding;
@@ -372,7 +372,7 @@ mod tests {
         std::fs::write(d.0.join("a.css"), "p { color: red }").unwrap();
         let allow = [other.0.clone()];
         let mut links = FileSheets::settling(Some(&d.0), Some(&allow), Duration::ZERO);
-        assert!(links.identity("a.css").is_none());
-        assert!(links.fetch("a.css").is_none());
+        assert!(links.identity(&LinkKey::new("a.css", Cors::None)).is_none());
+        assert!(links.fetch(&LinkKey::new("a.css", Cors::None)).is_none());
     }
 }

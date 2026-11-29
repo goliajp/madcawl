@@ -107,7 +107,7 @@ pub use rules::Origin;
 pub use linked::{Fetched, KeptCascade, LinkedSheets, document_sheets_cached, style_document_cached, style_document_shared};
 pub use linked::{document_sheets_cached_except, source_sheet_cached};
 pub use shared::{Scope, SheetCache, SheetCacheStats};
-pub use sources::{SheetOwner, SheetSource, sheet_owner, sheet_source, sheet_sources};
+pub use sources::{Cors, LinkKey, SheetOwner, SheetSource, sheet_owner, sheet_source, sheet_sources};
 pub use states::ElementStates;
 pub use styles::{StyleStats, Styles};
 pub use rule_text::{rule_css, rule_type, selector_text};

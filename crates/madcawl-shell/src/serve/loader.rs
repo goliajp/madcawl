@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use madcawl_css::style::LinkKey;
 use madcawl_net::wire::{Frame, kind, tag};
 
 use super::cookies::{Cookies, NetCookies};
@@ -150,8 +151,8 @@ pub(crate) enum Stage {
 pub(crate) enum Loaded {
     /// Still in flight, or nothing was
     Pending,
-    /// With the linked stylesheets by `href`, and those whose response was opaque
-    Committed(Box<Parsed>, HashMap<String, Vec<u8>>, HashSet<String>),
+    /// With the linked stylesheets by `href` and CORS mode, and those whose response was opaque
+    Committed(Box<Parsed>, HashMap<LinkKey, Vec<u8>>, HashSet<LinkKey>),
     Downloaded { file: String, bytes: u64 },
     Failed(String),
 }
@@ -160,8 +161,8 @@ pub(crate) enum Loaded {
 pub(crate) struct Loader {
     pub stage: Stage,
     pub inflight: Vec<(u64, Pending)>,
-    /// `href` as written, to the request of its bytes
-    pub(super) sheets: HashMap<String, u64>,
+    /// `href` as written and CORS mode, to the request of its bytes
+    pub(super) sheets: HashMap<LinkKey, u64>,
     /// What the scripts stage noted for the request log (`scripts.rs`)
     pub(crate) script_notes: Vec<String>,
     /// The network and agent session a document's `document.cookie` uses
@@ -272,7 +273,7 @@ impl Loader {
                 self.stage = Stage::Sheets(Box::new(parsed));
                 self.advance(conn, start)
             }
-            Stage::Scripts(_) => self.scripts_step(conn, start),
+            Stage::Scripts(_) => self.scripts_step(conn),
             Stage::Sheets(_) if self.sheets.values().all(|id| self.done(*id)) => {
                 let Stage::Sheets(parsed) = std::mem::take(&mut self.stage) else { unreachable!() };
                 let (mut got, mut opaque) = (HashMap::new(), HashSet::new());

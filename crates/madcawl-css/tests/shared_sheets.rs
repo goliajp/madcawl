@@ -7,7 +7,7 @@ mod style;
 use std::borrow::Cow;
 
 use madcawl_css::style::{
-    Device, Fetched, LinkedSheets, Scope, SheetCache, style_document, style_document_cached,
+    Device, Fetched, LinkKey, LinkedSheets, Scope, SheetCache, style_document, style_document_cached,
     style_document_shared,
 };
 use madcawl_html::Encoding;
@@ -139,11 +139,12 @@ impl Files {
 }
 
 impl LinkedSheets for Files {
-    fn identity(&mut self, href: &str) -> Option<Vec<u8>> {
-        self.name(href)
+    fn identity(&mut self, link: &LinkKey) -> Option<Vec<u8>> {
+        self.name(&link.href)
     }
 
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>> {
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>> {
+        let href = link.href.as_str();
         self.fetches += 1;
         let identity = self.name(href);
         let f = self.files.iter().find(|f| f.0 == href)?;

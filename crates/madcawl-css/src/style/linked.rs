@@ -14,19 +14,19 @@ use crate::bytes::decode_stylesheet_borrowed;
 use crate::sheet::Stylesheet;
 
 use super::{
-    Cascade, Change, Device, ElementStates, Origin, Restyled, Scope, SheetCache, SheetSource, Styles,
+    Cascade, Change, Device, ElementStates, LinkKey, Origin, Restyled, Scope, SheetCache, SheetSource, Styles,
     matches_media, sheet_sources, ua_sheet,
 };
 
 /// Where a page's linked stylesheets come from.
 pub trait LinkedSheets {
-    /// A name for the bytes `fetch(href)` would give now, told without
+    /// A name for the bytes `fetch(link)` would give now, told without
     /// reading them: two equal names stand for equal bytes. `None` when
     /// the loader cannot tell.
-    fn identity(&mut self, href: &str) -> Option<Vec<u8>>;
+    fn identity(&mut self, link: &LinkKey) -> Option<Vec<u8>>;
 
-    /// The bytes of the stylesheet `href` names.
-    fn fetch(&mut self, href: &str) -> Option<Fetched<'_>>;
+    /// The bytes of the stylesheet `link` names.
+    fn fetch(&mut self, link: &LinkKey) -> Option<Fetched<'_>>;
 }
 
 /// A linked stylesheet's bytes, and the name (`identity`) they were read
@@ -96,7 +96,7 @@ pub fn source_sheet_cached(
 ) -> Option<Arc<Stylesheet>> {
     match source {
         SheetSource::Inline { text, .. } => cache.get(scope, text).ok(),
-        SheetSource::Link { href, .. } => {
+        SheetSource::Link { key, .. } => {
             // the text depends on the fallback encoding as well as the bytes
             let name = |mut id: Vec<u8>| {
                 id.push(0);
@@ -104,12 +104,12 @@ pub fn source_sheet_cached(
                 id
             };
             if let Some(s) = links
-                .identity(&href)
+                .identity(&key)
                 .and_then(|id| cache.get_known(scope, &name(id)))
             {
                 return Some(s);
             }
-            let f = links.fetch(&href)?;
+            let f = links.fetch(&key)?;
             let (text, _) = decode_stylesheet_borrowed(&f.bytes, None, Some(encoding));
             let id = f.identity.map(name);
             cache.get_as(scope, text, id.as_deref()).ok()
@@ -138,7 +138,7 @@ pub(super) fn style_parsed_by(
     style_with(dom, device, &mut |source, applies| {
         let text = match source {
             SheetSource::Inline { text, .. } => Some(text),
-            SheetSource::Link { href, .. } => load(&href),
+            SheetSource::Link { key, .. } => load(&key.href),
         };
         text.filter(|_| applies).and_then(&mut *parse)
     })

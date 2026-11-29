@@ -7,11 +7,16 @@
 
 use std::collections::{HashMap, HashSet};
 
-use madcawl_bindings::DomHost;
+use madcawl_bindings::{Cors, DomHost, LinkKey};
 use madcawl_dom::Dom;
 use madcawl_js::{Deadline, Engine, ScriptOrigin, Step};
 use madcawl_js_jsc::Jsc;
 use madcawl_str::DomString;
+
+/// A link's key without `crossorigin`.
+fn key(href: &str) -> LinkKey {
+    LinkKey::new(href, Cors::None)
+}
 
 fn page(html: &str) -> (Jsc, DomHost<Jsc>) {
     let mut e = Jsc::new();
@@ -53,7 +58,7 @@ fn a_link_has_a_sheet_once_it_is_handed_over() {
     let src = "var l = document.querySelector('link'), i = document.querySelector('link[rel=icon]');
 return [String(l.sheet), String(i.sheet), document.styleSheets.length, document.styleSheets[0] === document.getElementById('s').sheet].join('|');";
     assert_eq!(eval(&mut e, &mut h, src), "null|null|1|true");
-    h.set_linked_sheets(HashMap::from([("a.css".to_owned(), b"#p { color: rgb(0, 0, 255) }".to_vec())]));
+    h.set_linked_sheets(HashMap::from([(key("a.css"), b"#p { color: rgb(0, 0, 255) }".to_vec())]));
     let src = "var l = document.querySelector('link'), list = document.styleSheets;
 return [l.sheet instanceof CSSStyleSheet, l.sheet instanceof StyleSheet, l.sheet === l.sheet, list === document.styleSheets,
   list.length, list[0] === l.sheet, list.item(1) === document.getElementById('s').sheet, String(list[2]), String(list.item(2)),
@@ -82,7 +87,7 @@ return out.join('|');";
 #[test]
 fn media_and_rules_read_as_cssom_gives_them() {
     let (mut e, mut h) = page(PAGE);
-    h.set_linked_sheets(HashMap::from([("a.css".to_owned(), b"@import url(b.css);\n#p { color: blue }".to_vec())]));
+    h.set_linked_sheets(HashMap::from([(key("a.css"), b"@import url(b.css);\n#p { color: blue }".to_vec())]));
     let src = "var l = document.querySelector('link').sheet, s = document.getElementById('s').sheet, m = l.media, r = s.cssRules;
 return [m === l.media, m.mediaText, m.length, m[0], m.item(1), String(m.item(2)), String(m), s.media.length, s.media.mediaText === '',
   r === s.cssRules, r.length, r[0] instanceof CSSStyleRule, r[0] === r.item(0), r[0].selectorText, r[0].cssText, r[0].type,
@@ -111,7 +116,7 @@ return out.join('|');";
 #[test]
 fn a_disabled_sheet_leaves_the_cascade() {
     let (mut e, mut h) = page("<style id=s>#p { color: rgb(1, 2, 3) }</style><link rel=stylesheet href=a.css><p id=p>x</p>");
-    h.set_linked_sheets(HashMap::from([("a.css".to_owned(), b"#p { margin-top: 7px }".to_vec())]));
+    h.set_linked_sheets(HashMap::from([(key("a.css"), b"#p { margin-top: 7px }".to_vec())]));
     let src = "var s = document.getElementById('s').sheet, l = document.querySelector('link').sheet, c = getComputedStyle(document.getElementById('p'));
 var out = [s.disabled, c.color, c.marginTop];
 s.disabled = true; l.disabled = 1; out.push(s.disabled, l.disabled, c.color, c.marginTop, document.styleSheets.length);
@@ -170,8 +175,8 @@ return [s.tag, s.cssRules[1].tag, s.media.tag, document.styleSheets.tag, s.disab
 #[test]
 fn an_opaque_sheet_keeps_its_rules_from_script() {
     let (mut e, mut h) = page("<link rel=stylesheet href=https://cdn.test/x.css media='(min-width: 1px) and (max-width: 9px), print'>");
-    h.set_opaque_sheets(HashSet::from(["https://cdn.test/x.css".to_owned()]));
-    h.set_linked_sheets(HashMap::from([("https://cdn.test/x.css".to_owned(), b"p { color: red }".to_vec())]));
+    h.set_opaque_sheets(HashSet::from([key("https://cdn.test/x.css")]));
+    h.set_linked_sheets(HashMap::from([(key("https://cdn.test/x.css"), b"p { color: red }".to_vec())]));
     let src = "var l = document.querySelector('link').sheet, out = [l.href, l.media.length, l.media[0]];
 try { l.cssRules; out.push('read') } catch (x) { out.push(x.name, x instanceof DOMException) }
 return out.join('|');";
@@ -182,12 +187,13 @@ return out.join('|');";
 #[test]
 fn a_sheet_whose_cors_check_passed_is_readable_and_a_change_of_opacity_makes_a_new_sheet() {
     let (mut e, mut h) = page("<link rel=stylesheet crossorigin href=https://cdn.test/x.css><link rel=stylesheet href='data:text/css,d{}'>");
-    let sheets = [("https://cdn.test/x.css", "p { } q { }"), ("data:text/css,d{}", "d { }")];
-    h.set_linked_sheets(sheets.iter().map(|(k, v)| (k.to_string(), v.as_bytes().to_vec())).collect::<HashMap<_, _>>());
+    let x = LinkKey::new("https://cdn.test/x.css", Cors::Anonymous);
+    let sheets = [(x.clone(), "p { } q { }"), (key("data:text/css,d{}"), "d { }")];
+    h.set_linked_sheets(sheets.iter().map(|(k, v)| (k.clone(), v.as_bytes().to_vec())).collect::<HashMap<_, _>>());
     let src = "var l = document.querySelector('link'); globalThis.a = l.sheet;
 return [a.cssRules.length, document.querySelectorAll('link')[1].sheet.cssRules[0].cssText].join('|');";
     assert_eq!(eval(&mut e, &mut h, src), "2|d { }");
-    h.set_opaque_sheets(HashSet::from(["https://cdn.test/x.css".to_owned()]));
+    h.set_opaque_sheets(HashSet::from([x]));
     let src = "var b = document.querySelector('link').sheet, out = [b === a, a.cssRules.length];
 try { b.cssRules; out.push('read') } catch (x) { out.push(x.name) }
 return out.join('|');";
@@ -221,7 +227,7 @@ return out.join('|');";
 fn a_link_pointed_at_another_delivered_sheet_has_a_new_sheet() {
     let (mut e, mut h) = page("<link rel=stylesheet href=a.css title=t media=print>");
     let sheets = [("a.css", "a { }"), ("b.css", "b { } c { }"), ("data:text/css,d{}", "d { }")];
-    h.set_linked_sheets(sheets.iter().map(|(k, v)| (k.to_string(), v.as_bytes().to_vec())).collect::<HashMap<_, _>>());
+    h.set_linked_sheets(sheets.iter().map(|(k, v)| (key(k), v.as_bytes().to_vec())).collect::<HashMap<_, _>>());
     let src = "var l = document.querySelector('link'), a = l.sheet, out = [a.cssRules.length, a.title, a.media.mediaText];
 l.title = 'u'; l.setAttribute('media', 'screen'); out.push(l.sheet === a, a.title, a.media.mediaText);
 l.href = 'b.css'; var b = l.sheet; out.push(b === a, b.cssRules.length, String(a.ownerNode), a.cssRules.length, a.title, a.media.mediaText);
