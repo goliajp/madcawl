@@ -4,8 +4,9 @@
 //! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
 //! functions (`event_loop/frames.rs`), `atob` and `btoa`, and the
-//! window's listeners: plain properties, but for the accessors of
-//! `objects.rs`, and the functions host functions made at run time.
+//! window's EventTarget members (`window_events.rs`): plain properties,
+//! but for the accessors of `objects.rs`, and the functions host
+//! functions made at run time.
 
 use madcawl_js::{Bound, ClassDef, Ctx, Engine, ErrorKind, Halt, HostFn, Key, Owned, Root};
 use madcawl_str::{Atom, DomString};
@@ -20,7 +21,6 @@ use crate::generated::{
     HTMLUnknownElementClass, HistoryClass, LocationClass, NamedNodeMapClass, NodeClass, NodeListClass, PerformanceClass,
     PerformanceObserverClass, TextClass, BlobClass, TextDecoderClass, TextEncoderClass, URLClass, URLSearchParamsClass,
 };
-use crate::event::Target;
 use crate::generated as g;
 use crate::event_loop::frames::{cancel_frame_abi, request_frame_abi};
 use crate::host::DomHost;
@@ -125,9 +125,10 @@ impl<E: Engine> DomHost<E> {
     /// The functions of window `w` (`frames.rs`), whose global of
     /// `realm` is `global`: each gets `w` as its data word.
     pub(crate) fn install_functions(&mut self, e: &mut E, realm: E::Realm, global: Value<E>, w: u64) {
-        let functions: [(&'static str, u8, HostFn); 12] = [
-            ("addEventListener", 2, add_listener_abi::<E>),
-            ("removeEventListener", 2, remove_listener_abi::<E>),
+        let functions: [(&'static str, u8, HostFn); 13] = [
+            ("addEventListener", 2, crate::window_events::add_listener_abi::<E>),
+            ("removeEventListener", 2, crate::window_events::remove_listener_abi::<E>),
+            ("dispatchEvent", 1, crate::window_events::dispatch_abi::<E>),
             ("setTimeout", 1, set_timeout_abi::<E>),
             ("setInterval", 1, set_interval_abi::<E>),
             ("clearTimeout", 0, clear_timer_abi::<E>),
@@ -185,31 +186,6 @@ impl<E: Engine> DomHost<E> {
             l.callback.clear(e);
         }
     }
-}
-
-/// A window's listener list: a window that is gone keeps none.
-fn listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, args: &[Value<E>], add: bool) -> Result<(), Thrown> {
-    let ty = crate::convert::atom(e, h, arg::<E>(args, 0))?;
-    let cb = crate::convert::callback_or_null(e, arg::<E>(args, 1))?;
-    let o = crate::listeners::options(e, h, arg::<E>(args, 2), add)?;
-    let Some(cb) = cb else { return Ok(()) };
-    if !h.window_alive(w) {
-        return Ok(());
-    }
-    if add {
-        crate::listeners::add(e, h, Target::Window(w), ty, cb, &o);
-    } else {
-        h.remove_listener(e, Target::Window(w), ty, o.capture, cb);
-    }
-    Ok(())
-}
-
-fn add_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: Value<E>, args: &[Value<E>]) -> Owned<Value<E>> {
-    run(e, h, |e, h| listener(e, h, w, args, true))
-}
-
-fn remove_listener<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: Value<E>, args: &[Value<E>]) -> Owned<Value<E>> {
-    run(e, h, |e, h| listener(e, h, w, args, false))
 }
 
 /// A timer of window `w`; one of a window that is gone never runs, and
@@ -291,8 +267,6 @@ macro_rules! abi {
 }
 
 abi!(
-    add_listener_abi => add_listener,
-    remove_listener_abi => remove_listener,
     set_timeout_abi => set_timeout,
     set_interval_abi => set_interval,
     clear_timer_abi => clear_timer,

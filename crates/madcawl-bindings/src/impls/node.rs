@@ -207,6 +207,10 @@ fn pre_insert_check(dom: &Dom, parent: NodeId, node: NodeId, child: Option<NodeI
             }
         };
         let has = dom.children(parent).any(|c| c != node && dom.kind(c) == NodeKind::Element);
+        let text = nk == NodeKind::Fragment && dom.children(node).any(|c| dom.kind(c) == NodeKind::Text);
+        if text {
+            return hierarchy("a document has no text child");
+        }
         if elements(node) > 1 || (elements(node) == 1 && has) {
             return hierarchy("a document has one element child");
         }

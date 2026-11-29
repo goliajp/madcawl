@@ -109,3 +109,17 @@ fn the_fragment_append_makes_is_freed() {
     assert_eq!(p.h.dom.audit().mismatches(), 0);
     p.close();
 }
+
+#[test]
+fn a_fragment_of_text_whose_insertion_is_refused_is_freed() {
+    let mut p = Page::new();
+    p.collect();
+    let before = p.h.dom.node_count();
+    let src = "var r = []; for (let i = 0; i < 50; i++) { try { document.append('a', 'b') } catch (x) { r.push(x.name) } }
+               [r.length, r[0], document.childNodes.length].join()";
+    assert_eq!(p.eval(src), "50,HierarchyRequestError,2", "a document takes no text, also from a fragment");
+    p.collect();
+    assert_eq!(p.h.dom.node_count(), before, "the fragment and its text nodes");
+    assert_eq!(p.h.dom.audit().mismatches(), 0);
+    p.close();
+}
