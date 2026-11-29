@@ -7,7 +7,7 @@ use crate::error::NetError;
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 /// A cancellation shared by any number of requests; once cancelled it
@@ -18,6 +18,13 @@ pub struct Cancel {
     next: AtomicU64,
     /// duplicates of the sockets in use, by attachment
     socks: Mutex<Vec<(u64, TcpStream)>>,
+    /// what else to wake, such as a wait for a pool slot
+    wakers: Mutex<Vec<(u64, Weak<dyn Wake>)>>,
+}
+
+/// Something a request may be blocked in apart from a socket.
+pub trait Wake: Send + Sync {
+    fn wake(&self);
 }
 
 impl Cancel {
@@ -33,6 +40,15 @@ impl Cancel {
         let mut socks = self.socks.lock().unwrap_or_else(PoisonError::into_inner);
         for (_, s) in socks.drain(..) {
             let _ = s.shutdown(Shutdown::Both);
+        }
+        drop(socks);
+        // woken outside the lock: a waker may take locks of its own
+        let wakers: Vec<_> = {
+            let held = self.wakers.lock().unwrap_or_else(PoisonError::into_inner);
+            held.iter().filter_map(|(_, w)| w.upgrade()).collect()
+        };
+        for w in wakers {
+            w.wake();
         }
     }
 
@@ -52,6 +68,25 @@ impl Cancel {
         }
         socks.push((id, dup));
         Ok(Attached { cancel: self, id })
+    }
+
+    /// Wakes `w` on a cancellation until the returned guard drops; the
+    /// woken side checks `is_cancelled` itself.
+    pub fn wake_on_cancel(&self, w: Weak<dyn Wake>) -> Waking<'_> {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        self.wakers.lock().unwrap_or_else(PoisonError::into_inner).push((id, w));
+        Waking { cancel: self, id }
+    }
+}
+
+pub struct Waking<'a> {
+    cancel: &'a Cancel,
+    id: u64,
+}
+
+impl Drop for Waking<'_> {
+    fn drop(&mut self) {
+        self.cancel.wakers.lock().unwrap_or_else(PoisonError::into_inner).retain(|(i, _)| *i != self.id);
     }
 }
 

@@ -97,7 +97,7 @@ impl Client {
         let target = target(url);
         let limits = ReadLimits { max_body: self.config.max_body };
         let bounds = Bounds { io: self.config.io_timeout, deadline: Some(extra.deadline), cancel: extra.cancel.cloned() };
-        let (slot, idle) = self.pool.checkout(&key, within(self.config.connect_timeout, extra.deadline)?)?;
+        let (slot, idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
         let mut reused = idle.is_some();
         let mut stream = match idle {
             Some(s) => s,

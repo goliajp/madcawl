@@ -34,6 +34,8 @@ pub const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Ap
 #[derive(Clone, Debug)]
 pub struct Config {
     pub dns_timeout: Duration,
+    /// the TCP connect of a new connection; a wait for a pool slot is
+    /// bounded only by `request_timeout`
     pub connect_timeout: Duration,
     /// how long one read or write may block
     pub io_timeout: Duration,
