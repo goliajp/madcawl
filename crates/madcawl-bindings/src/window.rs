@@ -101,7 +101,7 @@ impl<E: Engine> DomHost<E> {
     ];
 
     /// Put the window's members on the global object of this host's
-    /// realm.
+    /// realm, and make its module loader.
     pub fn install_window(&mut self, e: &mut E) {
         let global = e.global(self.realm);
         for name in ["window", "self", "frames", "parent", "top"] {
@@ -109,8 +109,7 @@ impl<E: Engine> DomHost<E> {
         }
         put(e, self, global.get(), "opener", E::null());
         put(e, self, global.get(), "frameElement", E::null());
-        let doc = self.dom.document();
-        let d = self.wrap(e, doc);
+        let d = self.wrap(e, self.dom.document());
         put(e, self, global.get(), "document", d.get());
         e.release(d);
         let ok = e.define_interfaces(self, self.realm, global.get(), Self::INTERFACES);
@@ -118,6 +117,7 @@ impl<E: Engine> DomHost<E> {
         self.install_functions(e, self.realm, global.get(), 0);
         self.install_length(e, self.realm, global.get(), 0);
         self.install_objects(e, global.get());
+        self.install_module_loader(e);
         e.release(global);
         self.settle(e);
     }

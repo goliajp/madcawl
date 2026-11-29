@@ -93,6 +93,8 @@ pub struct DomHost<E: Engine> {
     pub(crate) streams: crate::streams::Streams<E>,
     /// The marks and measures of the performance timeline (`user_timing.rs`).
     pub(crate) timeline: crate::user_timing::Timeline<E>,
+    /// The module map and the graphs being fetched (`modules.rs`).
+    pub(crate) modules: crate::modules::Modules<E>,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -145,6 +147,7 @@ impl<E: Engine> DomHost<E> {
             workers: crate::workers::Workers { live: HashMap::new(), current: None },
             streams: crate::streams::Streams::new(),
             timeline: crate::user_timing::Timeline::new(),
+            modules: crate::modules::Modules::new(),
             time_origin_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_secs_f64() * 1e3,
         };
         if E::PLACES_WRAPPERS {
