@@ -105,6 +105,9 @@ impl<E: Engine> DomHost<E> {
         let Parser { b, held, .. } = &mut **p;
         b.for_each_node(|n| held.push(self.dom.hold(n)));
         let script = if step == Step::Paused { p.b.take_script() } else { None };
+        // the records of what it inserted come before the jobs of the
+        // script it stops for, and of script after it
+        self.queue_mutation_records(e);
         // the iframes it finished are inserted before the script it stops for
         let mut iframes = Vec::new();
         self.dom.take_parsed_frames(&mut iframes);

@@ -2,15 +2,16 @@
 //! protocol.
 //!
 //! The counted edges out of a node are the DOM's (parent, children,
-//! node document, template contents, inert document), its listeners
-//! and the wrappers of its `childNodes`, `children`, `attributes` and
-//! `Attr`s (member handles), and its wrapper when preserved. Each is
+//! node document, template contents, inert document), its listeners,
+//! the wrappers of its `childNodes`, `children`, `attributes` and
+//! `Attr`s and of the observers registered on it (member handles), and
+//! its wrapper when preserved. Each is
 //! reported once. A node in a document is never entered; leaving a
 //! document makes it a candidate.
 
 use std::marker::PhantomData;
 
-use madcawl_dom::Edge;
+use madcawl_dom::{Edge, NodeId};
 use madcawl_js::{Deadline, Engine, HostOps, HostRef, Owned, Step, Tracer, Unlinker};
 
 use crate::host::DomHost;
@@ -43,6 +44,9 @@ fn traverse<E: Engine>(h: &DomHost<E>, obj: HostRef, t: &mut E::Tracer) {
         }
     }
     h.trace_owned(n, t);
+    for r in h.mutations.regs.get(&n.index()).into_iter().flatten() {
+        r.keep.trace(t);
+    }
     let w = h.dom.wrapper(n);
     if w & 1 != 0 {
         t.value(E::wrapper_value(w & !1));
@@ -60,6 +64,9 @@ fn unlink<E: Engine>(h: &mut DomHost<E>, obj: HostRef, u: &mut E::Unlinker) {
         }
     }
     h.unlink_owned(n, u);
+    for r in h.mutations.regs.get_mut(&n.index()).into_iter().flatten() {
+        r.keep.unlink(u);
+    }
     let w = h.dom.wrapper(n);
     if w & 1 != 0 {
         h.dom.set_wrapper_preserved(n, false);
@@ -85,6 +92,22 @@ fn died<E: Engine>(h: &mut DomHost<E>, obj: HostRef) {
 }
 
 impl<E: Engine> DomHost<E> {
+    /// What the host keeps of node `n`, freed, let go of.
+    pub(crate) fn forget_node(&mut self, e: &mut E, n: NodeId) {
+        self.forget_script(n);
+        self.forget_observed(e, n);
+        if !self.nonces.is_empty() {
+            self.nonces.remove(&n.index());
+        }
+        if !self.frames.wrapped.is_empty() {
+            self.frames.wrapped.remove(&n.index());
+        }
+        for mut l in self.take_listeners(n) {
+            l.callback.clear(e);
+        }
+        e.forget(self.host_ref(n));
+    }
+
     /// Run the cycle collector until `deadline`.
     pub fn collect(&mut self, e: &mut E, deadline: Deadline) -> Step {
         self.settle(e);

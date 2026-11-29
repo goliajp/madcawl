@@ -220,6 +220,7 @@ impl Dom {
         self.dec(c);
         self.dec(parent);
         self.notify(Change::Removed { parent, child: c });
+        self.log_removed(parent, c, prev, next);
         parent
     }
 
@@ -258,6 +259,7 @@ impl Dom {
         }
         self.select_inserted(p, c);
         self.notify(Change::Inserted(c));
+        self.log_added(p, c, prev, before);
     }
 
     /// Make `doc` the node document of `root` and everything below it.

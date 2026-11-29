@@ -6,6 +6,7 @@ use crate::convert::{Thrown, throw_dom};
 use crate::host::DomHost;
 
 pub(crate) use super::collections::child_nodes;
+pub(crate) use super::text_content::{set_text_content, text_content};
 
 pub(crate) fn node_type<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<u16, Thrown> {
     Ok(match h.dom.kind(this) {
@@ -68,51 +69,6 @@ pub(crate) fn next_sibling<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeI
     Ok(h.dom.next_sibling(this))
 }
 
-pub(crate) fn text_content<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<DomString>, Thrown> {
-    let dom = &h.dom;
-    Ok(match dom.kind(this) {
-        NodeKind::Document | NodeKind::Doctype => None,
-        k if k.is_char_data() => dom.text(this).cloned(),
-        _ => {
-            let mut b = Vec::new();
-            for n in dom.descendants(this) {
-                if dom.kind(n) == NodeKind::Text {
-                    dom.text(n).expect("a text node").write_wtf8(&mut b);
-                }
-            }
-            Some(DomString::from_wtf8(&b))
-        }
-    })
-}
-
-pub(crate) fn set_text_content<E: Engine>(
-    e: &mut E,
-    h: &mut DomHost<E>,
-    this: NodeId,
-    value: Option<DomString>,
-) -> Result<(), Thrown> {
-    let value = value.unwrap_or_else(DomString::empty);
-    let dom = &mut h.dom;
-    match dom.kind(this) {
-        NodeKind::Document | NodeKind::Doctype => Ok(()),
-        k if k.is_char_data() => {
-            if dom.set_text(this, value) { Ok(()) } else { Err(full(e, h)) }
-        }
-        _ => {
-            while let Some(c) = dom.first_child(this) {
-                dom.remove_node(c);
-            }
-            if value.is_empty() {
-                return Ok(());
-            }
-            let Some(t) = dom.new_text(value) else { return Err(full(e, h)) };
-            dom.insert_node(this, t, None);
-            h.nodes_inserted(e, this, &[]);
-            Ok(())
-        }
-    }
-}
-
 pub(crate) fn contains<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId, other: Option<NodeId>) -> Result<bool, Thrown> {
     Ok(other.is_some_and(|o| h.dom.is_inclusive_ancestor_of(this, o)))
 }
@@ -131,9 +87,12 @@ pub(crate) fn insert_before<E: Engine>(
     let before = if child == Some(node) { dom.next_sibling(node) } else { child };
     if dom.kind(node) == NodeKind::Fragment {
         let children: Vec<NodeId> = dom.children(node).collect();
+        // one record of the fragment's children at each of the two parents
+        dom.begin_script_op();
         for &c in &children {
             dom.insert_node(this, c, before);
         }
+        dom.end_script_op();
         h.nodes_inserted(e, this, &children);
     } else {
         dom.insert_node(this, node, before);
@@ -166,14 +125,17 @@ pub(crate) fn replace_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Node
         Some(n) if n == node => dom.next_sibling(node),
         n => n,
     };
+    // node leaves its parent first, a record of its own; then one record
+    // of the child removed and node added
+    if node != child && dom.parent(node).is_some() {
+        dom.remove_node(node);
+    }
+    dom.begin_script_op();
     dom.remove_node(child);
     dom.insert_node(this, node, before);
+    dom.end_script_op();
     h.nodes_inserted(e, this, &[node]);
     Ok(child)
-}
-
-fn full<E: Engine>(e: &mut E, h: &mut DomHost<E>) -> Thrown {
-    throw_dom(e, h, "QuotaExceededError", "the document holds all the nodes it may")
 }
 
 /// The DOM Standard's pre-insertion validity, for the node kinds there

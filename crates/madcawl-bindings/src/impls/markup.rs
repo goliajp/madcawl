@@ -78,10 +78,13 @@ fn insert_all<E: Engine>(h: &mut DomHost<E>, f: HeldNode, parent: NodeId, before
 pub(crate) fn set_inner_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, markup: DomString) -> Result<(), Thrown> {
     let f = parse(e, h, this, &markup)?;
     let target = h.dom.contents(this).unwrap_or(this);
+    // the standard's replace all: one record of every node removed and added
+    h.dom.begin_script_op();
     while let Some(c) = h.dom.first_child(target) {
         h.dom.remove_node(c);
     }
     let nodes = insert_all(h, f, target, None);
+    h.dom.end_script_op();
     // a script element given children may run, and the iframes get
     // navigables
     h.nodes_inserted(e, target, &nodes);
@@ -110,8 +113,10 @@ pub(crate) fn set_outer_html<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Nod
     };
     // the element is still the parent's child: parsing runs no script
     let before = h.dom.next_sibling(this);
+    h.dom.begin_script_op();
     h.dom.remove_node(this);
     let nodes = insert_all(h, f, parent, before);
+    h.dom.end_script_op();
     h.nodes_inserted(e, parent, &nodes);
     Ok(())
 }

@@ -83,6 +83,8 @@ pub(crate) enum SideData {
     Writable(Box<crate::writable::WritableState>),
     WritableController(SideRef),
     WritableWriter(Option<SideRef>),
+    /// A `MutationObserver` or `MutationRecord` (`mutation.rs`).
+    Mutation(Box<crate::mutation::MutationSide>),
 }
 
 impl SideData {
@@ -97,6 +99,7 @@ impl SideData {
             SideData::Attr(a) => a.owner.iter().for_each(f),
             SideData::Url(u) => u.params.iter().for_each(f),
             SideData::SearchParams(p) => p.url.iter().for_each(f),
+            SideData::Mutation(m) => m.held(f),
             _ => {}
         }
     }
@@ -112,6 +115,7 @@ impl SideData {
             SideData::Attr(a) => out.extend(a.owner.take()),
             SideData::Url(u) => out.extend(u.params.take()),
             SideData::SearchParams(p) => out.extend(p.url.take()),
+            SideData::Mutation(m) => m.release(out),
             _ => {}
         }
     }
@@ -155,6 +159,7 @@ impl SideData {
             SideData::Writable(_) => &g::WritableStreamClass::<E>::DEF,
             SideData::WritableController(_) => &g::WritableStreamDefaultControllerClass::<E>::DEF,
             SideData::WritableWriter(_) => &g::WritableStreamDefaultWriterClass::<E>::DEF,
+            SideData::Mutation(m) => m.class::<E>(),
         }
     }
 }

@@ -92,7 +92,7 @@ impl<E: Engine> DomHost<E> {
 
     /// A microtask checkpoint, recovered from an abort in it.
     pub(crate) fn checkpoint(&mut self, e: &mut E) {
-        e.run_microtasks(self);
+        self.run_microtasks_and_records(e);
         self.recover(e);
     }
 

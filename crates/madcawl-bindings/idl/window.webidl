@@ -125,13 +125,13 @@ interface PerformanceMeasure : PerformanceEntry {
 
 // The Performance Timeline's observer. No entry type is observed yet,
 // marks and measures neither: its callback is never called and observe
-// only checks its options. The
-// callback and the PerformanceObserverInit dictionary are given as any;
+// only checks its options. The callback and the PerformanceObserverInit
+// dictionary are given as any, and reading the dictionary may run script;
 // the static supportedEntryTypes is bound by hand (performance_observer.rs)
 [Exposed=*, Side]
 interface PerformanceObserver {
   constructor(any callback);
-  undefined observe(optional any options);
+  [RunsScript] undefined observe(optional any options);
   undefined disconnect();
   any takeRecords();
 };

@@ -1,4 +1,4 @@
-// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
+// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/mutation.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
 //! The class tables of the bound interfaces, and the glue between
 //! script values and the implementations in `impls`.
 
@@ -6069,14 +6069,204 @@ fn dom_string_map_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 // SAFETY: called as the names of its table
 unsafe extern "C" fn dom_string_map_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, dom_string_map_names::<E>) } }
 
+pub struct MutationObserverClass<E>(PhantomData<E>);
+
+impl<E: Engine> MutationObserverClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "MutationObserver",
+        id: ClassId(51),
+        last: ClassId(51),
+        parent: None,
+        attributes: &[],
+        operations: &[
+            Operation { name: "observe", length: 1, call: unsafe { Bound::host_fn(mutation_observer_observe_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "disconnect", length: 0, call: unsafe { Bound::host_fn(mutation_observer_disconnect_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::NONE } },
+            Operation { name: "takeRecords", length: 0, call: unsafe { Bound::host_fn(mutation_observer_take_records_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(mutation_observer_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn mutation_observer_observe<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationObserverClass::<E>::DEF, "MutationObserver.observe")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &NodeClass::<E>::DEF)?;
+        let a1 = cv::arg::<E>(args, 1);
+        impls::mutation_observer::observe(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_observer_observe_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, mutation_observer_observe::<E>) } }
+
+fn mutation_observer_disconnect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationObserverClass::<E>::DEF, "MutationObserver.disconnect")?;
+        impls::mutation_observer::disconnect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_observer_disconnect_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, mutation_observer_disconnect::<E>) } }
+
+fn mutation_observer_take_records<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationObserverClass::<E>::DEF, "MutationObserver.takeRecords")?;
+        impls::mutation_observer::take_records(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_observer_take_records_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, mutation_observer_take_records::<E>) } }
+
+fn mutation_observer_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::mutation_observer::constructor(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_observer_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, mutation_observer_constructor::<E>) } }
+
+pub struct MutationRecordClass<E>(PhantomData<E>);
+
+impl<E: Engine> MutationRecordClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "MutationRecord",
+        id: ClassId(52),
+        last: ClassId(52),
+        parent: None,
+        attributes: &[
+            Attribute { name: "type", get: unsafe { Bound::host_fn(mutation_record_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "target", get: unsafe { Bound::host_fn(mutation_record_get_target_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "addedNodes", get: unsafe { Bound::host_fn(mutation_record_get_added_nodes_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "removedNodes", get: unsafe { Bound::host_fn(mutation_record_get_removed_nodes_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "previousSibling", get: unsafe { Bound::host_fn(mutation_record_get_previous_sibling_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "nextSibling", get: unsafe { Bound::host_fn(mutation_record_get_next_sibling_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "attributeName", get: unsafe { Bound::host_fn(mutation_record_get_attribute_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableString, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "attributeNamespace", get: unsafe { Bound::host_fn(mutation_record_get_attribute_namespace_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableString, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "oldValue", get: unsafe { Bound::host_fn(mutation_record_get_old_value_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableString, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn mutation_record_get_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.type getter")?;
+        impls::mutation_record::r#type(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_type::<E>) } }
+
+fn mutation_record_get_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.target getter")?;
+        impls::mutation_record::target(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_target_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_target::<E>) } }
+
+fn mutation_record_get_added_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.addedNodes getter")?;
+        impls::mutation_record::added_nodes(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_added_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_added_nodes::<E>) } }
+
+fn mutation_record_get_removed_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.removedNodes getter")?;
+        impls::mutation_record::removed_nodes(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_removed_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_removed_nodes::<E>) } }
+
+fn mutation_record_get_previous_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.previousSibling getter")?;
+        impls::mutation_record::previous_sibling(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_previous_sibling_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_previous_sibling::<E>) } }
+
+fn mutation_record_get_next_sibling<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.nextSibling getter")?;
+        impls::mutation_record::next_sibling(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_next_sibling_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_next_sibling::<E>) } }
+
+fn mutation_record_get_attribute_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.attributeName getter")?;
+        impls::mutation_record::attribute_name(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_attribute_name_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_attribute_name::<E>) } }
+
+fn mutation_record_get_attribute_namespace<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.attributeNamespace getter")?;
+        impls::mutation_record::attribute_namespace(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_attribute_namespace_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_attribute_namespace::<E>) } }
+
+fn mutation_record_get_old_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &MutationRecordClass::<E>::DEF, "MutationRecord.oldValue getter")?;
+        impls::mutation_record::old_value(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn mutation_record_get_old_value_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_old_value::<E>) } }
+
 pub struct ReadableStreamClass<E>(PhantomData<E>);
 
 impl<E: Engine> ReadableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStream",
-        id: ClassId(51),
-        last: ClassId(51),
+        id: ClassId(53),
+        last: ClassId(53),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -6172,8 +6362,8 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultReader",
-        id: ClassId(52),
-        last: ClassId(52),
+        id: ClassId(54),
+        last: ClassId(54),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6251,8 +6441,8 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultController",
-        id: ClassId(53),
-        last: ClassId(53),
+        id: ClassId(55),
+        last: ClassId(55),
         parent: None,
         attributes: &[
             Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6320,8 +6510,8 @@ impl<E: Engine> WritableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStream",
-        id: ClassId(54),
-        last: ClassId(54),
+        id: ClassId(56),
+        last: ClassId(56),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -6399,8 +6589,8 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultWriter",
-        id: ClassId(55),
-        last: ClassId(55),
+        id: ClassId(57),
+        last: ClassId(57),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6512,8 +6702,8 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultController",
-        id: ClassId(56),
-        last: ClassId(56),
+        id: ClassId(58),
+        last: ClassId(58),
         parent: None,
         attributes: &[],
         operations: &[
@@ -6546,8 +6736,8 @@ impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(57),
-        last: ClassId(57),
+        id: ClassId(59),
+        last: ClassId(59),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -6896,8 +7086,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(58),
-        last: ClassId(58),
+        id: ClassId(60),
+        last: ClassId(60),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7091,8 +7281,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(59),
-        last: ClassId(59),
+        id: ClassId(61),
+        last: ClassId(61),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -7283,8 +7473,8 @@ impl<E: Engine> NavigatorClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Navigator",
-        id: ClassId(60),
-        last: ClassId(60),
+        id: ClassId(62),
+        last: ClassId(62),
         parent: None,
         attributes: &[
             Attribute { name: "appCodeName", get: unsafe { Bound::host_fn(navigator_get_app_code_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -7504,8 +7694,8 @@ impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(61),
-        last: ClassId(61),
+        id: ClassId(63),
+        last: ClassId(63),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7613,8 +7803,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(62),
-        last: ClassId(62),
+        id: ClassId(64),
+        last: ClassId(64),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7659,8 +7849,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(63),
-        last: ClassId(63),
+        id: ClassId(65),
+        last: ClassId(65),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7795,8 +7985,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(64),
-        last: ClassId(66),
+        id: ClassId(66),
+        last: ClassId(68),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -7873,8 +8063,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(65),
-        last: ClassId(65),
+        id: ClassId(67),
+        last: ClassId(67),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7918,8 +8108,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(66),
-        last: ClassId(66),
+        id: ClassId(68),
+        last: ClassId(68),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7951,12 +8141,12 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(67),
-        last: ClassId(67),
+        id: ClassId(69),
+        last: ClassId(69),
         parent: None,
         attributes: &[],
         operations: &[
-            Operation { name: "observe", length: 0, call: unsafe { Bound::host_fn(performance_observer_observe_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "observe", length: 0, call: unsafe { Bound::host_fn(performance_observer_observe_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "disconnect", length: 0, call: unsafe { Bound::host_fn(performance_observer_disconnect_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::NONE } },
             Operation { name: "takeRecords", length: 0, call: unsafe { Bound::host_fn(performance_observer_take_records_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::NONE } },
         ],
@@ -8018,8 +8208,8 @@ impl<E: Engine> StorageClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Storage",
-        id: ClassId(68),
-        last: ClassId(68),
+        id: ClassId(70),
+        last: ClassId(70),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },

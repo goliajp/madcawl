@@ -124,6 +124,7 @@ pub(crate) fn run<E: Engine, T: IntoJs<E>>(
 ) -> Owned<E::Value> {
     let r = f(e, h);
     h.check_frames(e);
+    h.queue_mutation_records(e);
     // before script runs again: its collector may run at any allocation
     h.regroup(e);
     match r {

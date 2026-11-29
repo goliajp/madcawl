@@ -50,10 +50,12 @@ impl Dom {
         if self.style_log.is_some() {
             self.note_style_attr(i, AttrNamespace::None, local);
         }
+        let w = self.attr_watch(i, AttrNamespace::None, local);
         let cut = self.cut;
         let done = self.set_attr(i, local, value);
         self.cut = cut;
         self.notify(crate::tree::Change::Attributes(i));
+        self.log_watched(i, w);
         done
     }
 
@@ -66,10 +68,12 @@ impl Dom {
         if self.style_log.is_some() {
             self.note_style_attr(i, ns, local);
         }
+        let w = self.attr_watch(i, ns, local);
         let cut = self.cut;
         let done = self.add_attr(i, AttrRef { ns, local, prefix, value });
         self.cut = cut;
         self.notify(crate::tree::Change::Attributes(i));
+        self.log_watched(i, w);
         done
     }
 
@@ -80,10 +84,12 @@ impl Dom {
     pub fn set_attribute_at(&mut self, el: NodeId, k: usize, prefix: Option<Atom>, value: &[u8]) -> bool {
         let i = el.index();
         self.note_style_attr_at(el, k);
+        let w = self.attr_watch_at(i, k);
         let cut = self.cut;
         let done = self.replace_attr(i, k, prefix, value);
         self.cut = cut;
         self.notify(crate::tree::Change::Attributes(i));
+        self.log_watched(i, w);
         done
     }
 
@@ -93,6 +99,7 @@ impl Dom {
     pub fn remove_attribute(&mut self, el: NodeId, k: usize) {
         let i = el.index();
         self.note_style_attr_at(el, k);
+        let w = self.attr_watch_at(i, k);
         let b = self.n(i).attrs;
         let u = self.attrs.remove(b, k);
         self.refund(u.value());
@@ -118,6 +125,7 @@ impl Dom {
         }
         u.drop_value();
         self.notify(crate::tree::Change::Attributes(i));
+        self.log_watched(i, w);
     }
 
     /// Give the no-namespace attribute `local` of `el` the value `v`,

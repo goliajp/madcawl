@@ -95,6 +95,8 @@ pub struct DomHost<E: Engine> {
     pub(crate) modules: crate::modules::Modules<E>,
     /// The viewport and the media query lists with listeners (`media.rs`).
     pub(crate) media: crate::media::MediaLists<E>,
+    /// The mutation observers' registrations and records (`mutation.rs`).
+    pub(crate) mutations: crate::mutation::Mutations<E>,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -149,6 +151,7 @@ impl<E: Engine> DomHost<E> {
             timeline: crate::user_timing::Timeline::new(),
             modules: crate::modules::Modules::new(),
             media: Default::default(),
+            mutations: Default::default(),
             time_origin_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_secs_f64() * 1e3,
         };
         if E::PLACES_WRAPPERS {
@@ -200,17 +203,7 @@ impl<E: Engine> DomHost<E> {
             self.free_dead();
             let freed = std::mem::take(&mut self.freed);
             for &n in &freed {
-                self.forget_script(n);
-                if !self.nonces.is_empty() {
-                    self.nonces.remove(&n.index());
-                }
-                if !self.frames.wrapped.is_empty() {
-                    self.frames.wrapped.remove(&n.index());
-                }
-                for mut l in self.take_listeners(n) {
-                    l.callback.clear(e);
-                }
-                e.forget(self.host_ref(n));
+                self.forget_node(e, n);
             }
             self.dom.take_suspects(&mut self.suspects);
             self.collect_due |= !self.suspects.is_empty();
@@ -244,6 +237,7 @@ impl<E: Engine> DomHost<E> {
         self.close_loop(e);
         self.close_scripts(e);
         self.close_window(e);
+        self.close_mutations(e);
         for (_, list) in std::mem::take(&mut self.listeners) {
             for mut l in list {
                 l.callback.close(e);

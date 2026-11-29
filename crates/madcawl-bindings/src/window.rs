@@ -101,6 +101,7 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::NavigatorClass::<E>::DEF,
         &g::StorageClass::<E>::DEF,
         &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
+        &g::MutationObserverClass::<E>::DEF, &g::MutationRecordClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's
