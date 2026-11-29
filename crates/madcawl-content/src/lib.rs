@@ -172,6 +172,11 @@ impl ScriptPage for JscPage {
         h.fire_key(e, target);
     }
 
+    fn set_frames_stopped(&mut self, stopped: bool) {
+        let (e, h) = self.host();
+        h.set_frames_stopped(e, stopped);
+    }
+
     fn close(mut self: Box<Self>, dom: &mut Dom) {
         let mut h = self.h.take().expect("a host until the page closes");
         std::mem::swap(&mut h.dom, dom);

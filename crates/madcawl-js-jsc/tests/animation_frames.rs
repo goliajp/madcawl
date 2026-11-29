@@ -174,3 +174,19 @@ fn closing_the_page_gives_back_the_callbacks_waiting() {
     assert_eq!(h.event_loop().pending(), 1, "the frame clock's timer");
     h.close(&mut e);
 }
+
+#[test]
+fn stopped_frames_past_the_bound_coalesce_instead_of_throwing() {
+    let (mut e, mut h) = page("<p>");
+    h.set_frames_stopped(&mut e, true);
+    let src = "window.log = []; for (let i = 0; i < 4096; i++) requestAnimationFrame(() => log.push(i));
+const f = () => log.push('f');
+const a = requestAnimationFrame(() => log.push('new')), b = requestAnimationFrame(f), c = requestAnimationFrame(f);
+return [a > 0, b === a + 1, c === b].join();";
+    assert_eq!(eval(&mut e, &mut h, src), "true,true,true", "no TypeError while stopped");
+    h.set_frames_stopped(&mut e, false);
+    assert_eq!(h.run_tasks(&mut e, 1), 1, "one frame");
+    let src = "return [log.length, log[0], log[4093], log[4094], log[4095]].join();";
+    assert_eq!(eval(&mut e, &mut h, src), "4096,2,4095,new,f", "the two oldest gave way and f ran once");
+    h.close(&mut e);
+}

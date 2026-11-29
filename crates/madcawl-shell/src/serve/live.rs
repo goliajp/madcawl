@@ -163,6 +163,21 @@ impl Page {
         }
     }
 
+    /// The page's pane was shown or hidden: hidden, the animation frames
+    /// of its script, and of a document still loading, stop.
+    pub(crate) fn set_shown(&mut self, shown: bool) {
+        if self.frames_stopped == !shown {
+            return;
+        }
+        self.frames_stopped = !shown;
+        if let Stage::Scripts(s) = &mut self.loader.stage {
+            s.page.set_frames_stopped(!shown);
+        }
+        if let Some(s) = self.loader.live.as_mut() {
+            s.page.set_frames_stopped(!shown);
+        }
+    }
+
     /// Mark the document stale once a turn ran tasks on it.
     pub(crate) fn after_scripts(&mut self) {
         if std::mem::take(&mut self.loader.live_ran) {

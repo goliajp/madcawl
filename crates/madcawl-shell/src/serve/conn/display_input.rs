@@ -7,7 +7,9 @@
 //! pointer's shape goes back when what it is over changes it. A frame
 //! that does not decode breaks the protocol and closes the channel, as
 //! any other does. A navigation a click or a key starts is followed
-//! without blocking the channel: the pane is drawn once it ends.
+//! without blocking the channel: the pane is drawn once it ends. While
+//! the pane is hidden its page's animation frames stop, on a page that
+//! comes later too, until it is shown or the channel closes.
 
 use std::os::fd::RawFd;
 use std::time::{Duration, Instant};
@@ -65,6 +67,25 @@ impl Conn<'_> {
         d.input = frames;
         d.input.clear();
         r
+    }
+}
+
+impl Conn<'_> {
+    /// Draws what is owed, the page's animation frames stopped while the
+    /// pane is hidden, also on a page that came after the channel said so.
+    pub(super) fn draw_owed(&mut self) -> Result<(), String> {
+        let (Some(d), Some(p)) = (self.display.as_mut(), self.pages.first_mut()) else { return Ok(()) };
+        p.set_shown(!d.hidden);
+        d.draw(p)
+    }
+
+    /// The display channel is gone: nothing will hide the pane again.
+    pub(super) fn close_display(&mut self, why: &str) {
+        eprintln!("madcawl-shell: session {}: the display channel closed: {why}", self.id);
+        self.display = None;
+        if let Some(p) = self.pages.first_mut() {
+            p.set_shown(true);
+        }
     }
 }
 
