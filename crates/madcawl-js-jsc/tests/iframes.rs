@@ -8,6 +8,7 @@ use madcawl_bindings::DomHost;
 use madcawl_dom::Dom;
 use madcawl_js::{Engine, ScriptOrigin};
 use madcawl_js_jsc::Jsc;
+use madcawl_net::cookie::site_of;
 use madcawl_str::DomString;
 
 fn page(html: &str) -> (Jsc, DomHost<Jsc>) {
@@ -114,11 +115,11 @@ fn a_src_of_the_same_origin_is_fetched_through_the_embedder() {
 document.body.appendChild(f); var g = document.createElement('iframe'); g.src = 'https://a.test/gone'; g.onload = () => log.push('gone'); document.body.appendChild(g);
 return log.join() + '|' + f.contentDocument.body.childNodes.length;";
     assert_eq!(eval(&mut e, &mut h, src), "|0");
-    let requests = h.take_frame_requests();
-    let urls: Vec<&str> = requests.iter().map(|(_, u)| u.as_str()).collect();
+    let requests = h.take_frame_requests(site_of);
+    let urls: Vec<&str> = requests.iter().map(|r| r.url.as_str()).collect();
     assert_eq!(urls, ["https://a.test/dir/sub/doc?q", "https://a.test/gone"]);
-    h.frame_fetched(requests[0].0, Some(("https://a.test/dir/sub/doc?q", b"<p>fetched</p><a href=z>z</a>")));
-    h.frame_fetched(requests[1].0, None);
+    h.frame_fetched(requests[0].id, Some(("https://a.test/dir/sub/doc?q", b"<p>fetched</p><a href=z>z</a>")));
+    h.frame_fetched(requests[1].id, None);
     settle_tasks(&mut e, &mut h);
     let src = "var [f, g] = document.querySelectorAll('iframe');
 return [log.join(), f.contentDocument.body.innerHTML.slice(0, 14), f.contentDocument.querySelector('a').href, g.contentDocument.body.childNodes.length].join();";
@@ -138,7 +139,8 @@ return [f.contentDocument, w === f.contentWindow, w.window === w, w.self === w, 
   t.contentDocument !== null, t.contentWindow.document === t.contentDocument, log.join()].join();";
     let keys = "window self frames parent top opener closed length postMessage";
     assert_eq!(eval(&mut e, &mut h, src), format!(",true,true,true,true,true,true,,false,0,{keys},,true,true,true,"));
-    assert!(h.take_frame_requests().is_empty(), "another origin is not fetched");
+    let urls: Vec<String> = h.take_frame_requests(site_of).into_iter().map(|r| r.url).collect();
+    assert_eq!(urls, ["https://b.test/"], "fetched, but not reached");
     let src = "var w = document.querySelector('iframe').contentWindow; document.querySelector('iframe').remove();
 return [w.closed, w.parent, w.top].join();";
     assert_eq!(eval(&mut e, &mut h, src), "true,,");
@@ -146,12 +148,13 @@ return [w.closed, w.parent, w.top].join();";
 }
 
 #[test]
-fn a_redirect_to_another_origin_leaves_the_document_unloaded() {
+fn a_redirect_to_another_origin_loads_a_document_the_parent_does_not_reach() {
     let (mut e, mut h) = page("<body>");
     let src = "window.log = []; var f = document.createElement('iframe'); f.src = '/r'; f.onload = () => log.push('load');
 document.body.appendChild(f); return '';";
     eval(&mut e, &mut h, src);
-    let (id, url) = h.take_frame_requests().remove(0);
+    let r = h.take_frame_requests(site_of).remove(0);
+    let (id, url) = (r.id, r.url);
     assert_eq!(url, "https://a.test/r");
     h.frame_fetched(id, Some(("https://c.test/landed", b"<p>elsewhere")));
     assert_eq!(eval(&mut e, &mut h, "return log.join();"), "", "load comes in a task");
@@ -161,20 +164,24 @@ document.body.appendChild(f); return '';";
     h.close(&mut e);
 }
 
-/// An iframe whose document is of another origin, which is not loaded
-/// here, still fires `load` in a task, and the document it is in waits
-/// for it, as when that document loads in a browser.
+/// An iframe whose document is of another origin, or sandboxed, fires
+/// `load` once that document has loaded, and the document it is in waits
+/// for it.
 #[test]
 fn an_iframe_of_another_origin_fires_load_and_delays_its_document_s() {
     let html = "<iframe src='https://b.test/'></iframe><iframe sandbox src=same></iframe><iframe src=r></iframe>
 <script>window.log = []; addEventListener('load', () => log.push('window'));
 document.querySelectorAll('iframe').forEach((f, i) => f.onload = () => log.push(i + ':' + f.contentDocument));</script>";
     let (mut e, mut h) = page(html);
-    let requests = h.take_frame_requests();
-    let urls: Vec<&str> = requests.iter().map(|(_, u)| u.as_str()).collect();
-    assert_eq!(urls, ["https://a.test/dir/r"], "only the same origin's is fetched");
+    let requests = h.take_frame_requests(site_of);
+    let urls: Vec<&str> = requests.iter().map(|r| r.url.as_str()).collect();
+    assert_eq!(urls, ["https://b.test/", "https://a.test/dir/same", "https://a.test/dir/r"], "each is fetched");
+    assert_eq!(eval(&mut e, &mut h, "return log.join() + ',' + document.readyState;"), ",interactive");
+    h.frame_fetched(requests[0].id, Some(("https://b.test/", b"<p>b")));
+    h.frame_fetched(requests[1].id, Some(("https://a.test/dir/same", b"<p>same")));
+    settle_tasks(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return log.join() + ',' + document.readyState;"), "0:null,1:null,interactive");
-    h.frame_fetched(requests[0].0, Some(("https://c.test/landed", b"<p>elsewhere")));
+    h.frame_fetched(requests[2].id, Some(("https://c.test/landed", b"<p>elsewhere")));
     settle_tasks(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return log.join() + ',' + document.readyState;"), "0:null,1:null,2:null,window,complete");
     h.close(&mut e);
@@ -224,15 +231,15 @@ fn an_iframe_removed_before_its_document_came_asks_for_nothing_more() {
 window.log = []; var g = document.createElement('iframe'); g.src = 'kept'; g.onload = () => log.push(g.contentDocument.body.textContent);
 document.body.appendChild(g); var late = document.createElement('iframe'); late.src = 'late'; document.body.appendChild(late); return '';";
     eval(&mut e, &mut h, src);
-    let requests = h.take_frame_requests();
-    let urls: Vec<&str> = requests.iter().map(|(_, u)| u.as_str()).collect();
+    let requests = h.take_frame_requests(site_of);
+    let urls: Vec<&str> = requests.iter().map(|r| r.url.as_str()).collect();
     assert_eq!(urls, ["https://a.test/dir/kept", "https://a.test/dir/late"]);
     eval(&mut e, &mut h, "document.querySelectorAll('iframe')[1].remove(); return '';");
-    h.frame_fetched(requests[1].0, Some(("https://a.test/dir/late", b"<p>late")));
-    h.frame_fetched(requests[0].0, Some(("https://a.test/dir/kept", b"<p>kept")));
+    h.frame_fetched(requests[1].id, Some(("https://a.test/dir/late", b"<p>late")));
+    h.frame_fetched(requests[0].id, Some(("https://a.test/dir/kept", b"<p>kept")));
     settle_tasks(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return [log.join(), window.length].join();"), "kept,1");
-    assert!(h.take_frame_requests().is_empty());
+    assert!(h.take_frame_requests(site_of).is_empty());
     h.close(&mut e);
 }
 
@@ -244,15 +251,16 @@ fn an_iframe_loading_delays_the_load_of_the_document_it_is_in() {
     let html = "<iframe src=a></iframe><iframe src=gone></iframe><script>window.log = []; addEventListener('load', () => log.push('load'));
 document.querySelector('iframe').onload = function () { log.push('a:' + this.contentDocument.querySelectorAll('iframe')[1].contentDocument.body.textContent); };</script>";
     let (mut e, mut h) = page(html);
-    let requests = h.take_frame_requests();
+    let requests = h.take_frame_requests(site_of);
     assert_eq!(requests.len(), 2);
     let src = "document.querySelectorAll('iframe')[1].remove(); return log.join() + document.readyState;";
     assert_eq!(eval(&mut e, &mut h, src), "interactive");
     settle_tasks(&mut e, &mut h);
-    h.frame_fetched(requests[0].0, Some(("https://a.test/dir/a", b"<iframe srcdoc='<i>s</i>'></iframe><iframe src=b></iframe>")));
+    h.frame_fetched(requests[0].id, Some(("https://a.test/dir/a", b"<iframe srcdoc='<i>s</i>'></iframe><iframe src=b></iframe>")));
     settle_tasks(&mut e, &mut h);
     assert_eq!(eval(&mut e, &mut h, "return log.join() + document.readyState;"), "interactive");
-    let (id, url) = h.take_frame_requests().remove(0);
+    let r = h.take_frame_requests(site_of).remove(0);
+    let (id, url) = (r.id, r.url);
     assert_eq!(url, "https://a.test/dir/b");
     h.frame_fetched(id, Some(("https://a.test/dir/b", b"<b>inner</b>")));
     settle_tasks(&mut e, &mut h);

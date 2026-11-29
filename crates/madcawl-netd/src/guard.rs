@@ -76,8 +76,8 @@ const LOG_INTERVAL: Duration = Duration::from_secs(1);
 struct Doc {
     /// `None` for the host's own connection
     url: Option<Url>,
-    /// on the host's own, the origins navigations went to
-    origins: Vec<String>,
+    /// on the host's own, the origins navigations went to (`fetch`)
+    origins: fetch::Origins,
     partition: PartitionId,
     refused: u64,
     /// when a refusal for it was last logged, as `Guard::now` gives it

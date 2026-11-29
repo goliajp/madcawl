@@ -2,7 +2,10 @@
 //! an origin the registration speaks for: a document's own, or, on a
 //! registration the host made for a process that loads whole pages, one
 //! the network process itself fetched a navigation to on it; an opaque
-//! one is always allowed, being the least a request can claim. Its
+//! one is always allowed, being the least a request can claim. The
+//! origins iframes' navigations went to are kept apart from the
+//! top-level ones, each set bounded, so that many iframes cannot push
+//! out the origin of the page they are in. Its
 //! credentials and mode are written back as one value each, the
 //! strictest it asked for (`modes`). Besides those, a download: like a
 //! link with a `download` attribute, it may ask for a response of its
@@ -16,13 +19,41 @@
 use super::{Binding, Doc, Guard, Token, flag_of, same_site};
 use crate::modes::{credentials_of, credentials_value, mode_of, mode_value};
 use madcawl_net::Url;
-use madcawl_net::wire::{Frame, kind, tag};
+use madcawl_net::wire::{Frame, NESTED_NAVIGATION, kind, tag};
 use std::sync::Arc;
 
 /// the FETCH `REDIRECT` value that fails the fetch on a redirect
 const REDIRECT_ERROR: u64 = 2;
-/// origins remembered per registration, the most recently navigated kept
+/// top-level origins remembered per registration, the most recently
+/// navigated kept
 const MAX_ORIGINS: usize = 16;
+/// iframes' origins remembered per registration, as many as one host has
+/// navigables, the most recently navigated kept
+const MAX_FRAME_ORIGINS: usize = 128;
+
+/// Where the navigations on a page loader's registration went.
+#[derive(Default)]
+pub(super) struct Origins {
+    top: Vec<String>,
+    frames: Vec<String>,
+}
+
+impl Origins {
+    fn allows(&self, u: &Url) -> bool {
+        let o = u.origin().ascii_serialization();
+        self.top.contains(&o) || self.frames.contains(&o)
+    }
+
+    /// Remember `origin`, the oldest of its set going past the bound.
+    fn record(&mut self, origin: String, nested: bool) {
+        let (set, max) = if nested { (&mut self.frames, MAX_FRAME_ORIGINS) } else { (&mut self.top, MAX_ORIGINS) };
+        set.retain(|o| *o != origin);
+        if set.len() == max {
+            set.remove(0);
+        }
+        set.push(origin);
+    }
+}
 
 fn same_origin(a: &Url, b: &Url) -> bool {
     a.scheme() == b.scheme() && a.host_str().is_some() && a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()
@@ -84,15 +115,22 @@ fn for_document(doc: &Url, frame: Frame) -> Result<Frame, &'static str> {
 }
 
 /// A FETCH on a registration the host made for a page loader: a
-/// navigation goes as sent, unchecked, to any origin and with
-/// credentials; any other request names an initiator of an origin a
-/// navigation on the registration went to.
-fn for_pages(origins: &[String], mut frame: Frame) -> Result<Frame, &'static str> {
-    if frame.all(tag::NAVIGATION).any(|v| v != [0]) {
+/// top-level navigation goes as sent, unchecked, to any origin and with
+/// credentials. An iframe's, when any value says so, also goes to any
+/// origin, but names an initiator as any other request does, and is never
+/// saved as a download; any other request names an initiator of an origin
+/// a navigation on the registration went to.
+fn for_pages(origins: &Origins, mut frame: Frame) -> Result<Frame, &'static str> {
+    let nested = frame.all(tag::NAVIGATION).any(|v| v == [NESTED_NAVIGATION as u8]);
+    if !nested && frame.all(tag::NAVIGATION).any(|v| v != [0]) {
         frame.fields.retain(|(t, _)| *t != tag::NAVIGATION);
         return Ok(frame.num(tag::NAVIGATION, 1));
     }
-    let initiator = initiator_of(&frame, |u| origins.contains(&u.origin().ascii_serialization()), None)?;
+    let initiator = initiator_of(&frame, |u| origins.allows(u), None)?;
+    if nested {
+        frame.fields.retain(|(t, _)| !matches!(*t, tag::INITIATOR | tag::NAVIGATION | tag::DOWNLOAD));
+        return Ok(frame.str(tag::INITIATOR, initiator.as_str()).num(tag::NAVIGATION, NESTED_NAVIGATION));
+    }
     rewrite(frame, &initiator, false)
 }
 
@@ -111,23 +149,24 @@ pub(super) fn screen(doc: &Doc, frame: Frame) -> Result<Frame, &'static str> {
 }
 
 /// Where the response of a navigation on a registration went, so that the
-/// registration may name that origin as an initiator.
-pub(crate) struct Navigated(Arc<Guard>, Token);
+/// registration may name that origin as an initiator; whether it is an
+/// iframe's.
+pub(crate) struct Navigated(Arc<Guard>, Token, bool);
 
 impl Navigated {
+    /// The same, for an iframe's navigation when `nested`.
+    pub(crate) fn nested(self, nested: bool) -> Navigated {
+        Navigated(self.0, self.1, nested)
+    }
+
     pub(crate) fn record(&self, url: &Url) {
         let origin = url.origin();
         if !origin.is_tuple() {
             return;
         }
-        let origin = origin.ascii_serialization();
         let mut docs = self.0.lock();
         let Some(doc) = docs.get_mut(&self.1) else { return };
-        doc.origins.retain(|o| *o != origin);
-        if doc.origins.len() == MAX_ORIGINS {
-            doc.origins.remove(0);
-        }
-        doc.origins.push(origin);
+        doc.origins.record(origin.ascii_serialization(), self.2);
     }
 }
 
@@ -135,7 +174,7 @@ impl Binding {
     /// What records the navigations of a connection bound to a
     /// registration of `guard`.
     pub(crate) fn navigations(&self, guard: &Arc<Guard>) -> Option<Navigated> {
-        self.token.map(|t| Navigated(guard.clone(), t))
+        self.token.map(|t| Navigated(guard.clone(), t, false))
     }
 }
 
@@ -156,16 +195,55 @@ mod tests {
         for other in ["https://cdn.example.com/", "http://www.example.com/", "https://www.example.com:8443/", "bad"] {
             assert!(claim(other).is_err(), "{other}");
         }
-        let pages = |origins: &[String], i: Option<&str>| {
+        let pages = |origins: &Origins, i: Option<&str>| {
             let f = Frame::new(kind::FETCH).str(tag::URL, "https://x.test/");
             for_pages(origins, i.map_or(f.clone(), |i| f.str(tag::INITIATOR, i)))
         };
-        let known = ["https://www.example.com".to_owned()];
-        assert!(pages(&known, Some("https://www.example.com/a")).is_ok() && pages(&[], Some("about:blank")).is_ok());
-        assert!(pages(&[], Some("https://www.example.com/a")).is_err(), "no navigation went there");
+        let (none, known) = (Origins::default(), origins(&["https://www.example.com"], &[]));
+        assert!(pages(&known, Some("https://www.example.com/a")).is_ok() && pages(&none, Some("about:blank")).is_ok());
+        assert!(pages(&none, Some("https://www.example.com/a")).is_err(), "no navigation went there");
         assert!(pages(&known, None).is_err(), "a request without an initiator would be the user's");
         let f = pages(&known, Some("https://www.example.com/a")).unwrap();
         assert_eq!((f.get_num(tag::CREDENTIALS), f.get_num(tag::MODE), f.get_num(tag::NAVIGATION)), (Some(0), Some(1), Some(0)));
+    }
+
+    /// What navigations to `top` and iframes' to `frames` leave.
+    fn origins(top: &[&str], frames: &[&str]) -> Origins {
+        let mut o = Origins::default();
+        top.iter().for_each(|u| o.record((*u).to_owned(), false));
+        frames.iter().for_each(|u| o.record((*u).to_owned(), true));
+        o
+    }
+
+    #[test]
+    fn an_iframe_s_navigation_stays_one_and_names_an_initiator_on_a_page_loader() {
+        let known = origins(&["https://a.test"], &["https://f.test"]);
+        let nav = |values: &[u64], initiator: &str| {
+            let f = values.iter().fold(Frame::new(kind::FETCH).str(tag::URL, "https://b.test/"), |f, &v| f.num(tag::NAVIGATION, v));
+            let f = for_pages(&known, f.str(tag::INITIATOR, initiator).num(tag::DOWNLOAD, 1))?;
+            Ok::<_, &str>((f.all(tag::NAVIGATION).map(<[u8]>::to_vec).collect::<Vec<_>>(), f.get_str(tag::INITIATOR).map(str::to_owned), f.field(tag::DOWNLOAD).is_some()))
+        };
+        let top = Some("https://a.test/page".to_owned());
+        assert_eq!(nav(&[NESTED_NAVIGATION], "https://a.test/page"), Ok((vec![vec![2]], top.clone(), false)), "never saved");
+        assert_eq!(nav(&[1, NESTED_NAVIGATION], "https://a.test/page"), Ok((vec![vec![2]], top, false)), "the narrower holds");
+        assert!(nav(&[NESTED_NAVIGATION], "https://f.test/").is_ok() && nav(&[NESTED_NAVIGATION], "about:blank").is_ok());
+        assert!(nav(&[NESTED_NAVIGATION], "https://b.test/").is_err(), "an initiator no navigation went to");
+        assert_eq!(nav(&[1, 1], "https://b.test/").map(|(n, _, _)| n), Ok(vec![vec![1]]), "a top-level one is not checked");
+        let doc = Url::parse("https://www.example.com/page").unwrap();
+        assert!(for_document(&doc, Frame::new(kind::FETCH).str(tag::URL, "https://b.test/").num(tag::NAVIGATION, NESTED_NAVIGATION)).is_err());
+    }
+
+    #[test]
+    fn iframes_navigating_never_push_out_the_top_level_origins() {
+        let frames: Vec<String> = (0..MAX_FRAME_ORIGINS + 20).map(|i| format!("https://f{i}.test")).collect();
+        let frames: Vec<&str> = frames.iter().map(String::as_str).collect();
+        let o = origins(&["https://a.test"], &frames);
+        let allows = |u: &str| o.allows(&Url::parse(u).unwrap());
+        assert!(allows("https://a.test/sub"), "the page's own origin stays");
+        assert!(allows(&format!("https://f{}.test/", MAX_FRAME_ORIGINS + 19)) && !allows("https://f19.test/"), "the oldest iframes' go");
+        let tops: Vec<String> = (0..MAX_ORIGINS + 1).map(|i| format!("https://t{i}.test")).collect();
+        let o = origins(&tops.iter().map(String::as_str).collect::<Vec<_>>(), &["https://f.test"]);
+        assert!(!o.allows(&Url::parse("https://t0.test/").unwrap()) && o.allows(&Url::parse("https://f.test/").unwrap()));
     }
 
     #[test]

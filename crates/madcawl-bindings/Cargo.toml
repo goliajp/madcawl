@@ -11,6 +11,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+# test-support: hooks for other crates' tests (the realm of a child
+# navigable's window); no shipped build turns it on
+[features]
+test-support = []
+
 [dependencies]
 # the document's URL, which Location and History read and change, with
 # the parser the network stack uses

@@ -25,7 +25,7 @@ madcawl-str = { path = "../madcawl-str" }
 # parsing cases with it
 [dev-dependencies]
 madcawl-js-jsc = { path = ".", features = ["collect-now"] }
-madcawl-bindings = { path = "../madcawl-bindings" }
+madcawl-bindings = { path = "../madcawl-bindings", features = ["test-support"] }
 madcawl-dom = { path = "../madcawl-dom" }
 madcawl-html = { path = "../madcawl-html" }
 # document.cookie is tested against the network stack's own jar

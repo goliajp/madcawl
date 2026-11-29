@@ -9,7 +9,7 @@ use madcawl_str::atom;
 
 use crate::event::Target;
 use crate::event_loop::Task;
-use crate::frames::{Load, blank, same_origin};
+use crate::frames::{FrameRequest, Load, blank, same_origin};
 use crate::host::DomHost;
 use crate::scripts::ScriptTask;
 
@@ -17,12 +17,14 @@ impl<E: Engine> DomHost<E> {
     /// The standard's "process the iframe attributes" on insertion.
     pub(crate) fn process_frame_attributes(&mut self, e: &mut E, w: u64) {
         let f = &self.frames.live[&w];
-        let el = f.element.id();
-        let sandboxed = self.dom.attribute(el, atom!("sandbox")).is_some_and(|s| {
+        let (el, parent) = (f.element.id(), f.parent);
+        let own = self.dom.attribute(el, atom!("sandbox")).is_some_and(|s| {
             let s = crate::scripts::text(s);
             !s.split_ascii_whitespace().any(|t| t.eq_ignore_ascii_case("allow-same-origin"))
         });
-        let parent_origin = self.origin_of(f.parent);
+        let sandboxed = own || self.frames.live.get(&parent).is_some_and(|p| p.sandboxed);
+        let parent_origin = self.origin_of(parent);
+        self.frames.live.get_mut(&w).expect("just made").sandboxed = sandboxed;
         if let Some(srcdoc) = self.dom.attribute(el, atom!("srcdoc")) {
             let mut b = Vec::new();
             srcdoc.write_wtf8(&mut b);
@@ -41,28 +43,25 @@ impl<E: Engine> DomHost<E> {
                 self.fire_simple(e, Target::Node(el), atom!("load"), false);
             }
             Some(u) => {
-                f.same_origin = !sandboxed && same_origin(&parent_origin, &u.origin());
-                if f.same_origin {
-                    f.load = Load::Fetching;
-                    self.frames.requests.push((w, u.as_str().to_owned()));
-                } else {
-                    f.load = Load::Elsewhere;
-                    self.event_loop.tasks.push_back(Task::Script(ScriptTask::Frame(w)));
-                }
+                (f.same_origin, f.load) = (!sandboxed && same_origin(&parent_origin, &u.origin()), Load::Fetching);
+                self.frames.requests.push((w, u.as_str().to_owned()));
             }
         }
     }
 
-    /// The documents of `src` to fetch since the last call: a request id
-    /// and the URL, resolved and of the parent's origin.
-    pub fn take_frame_requests(&mut self) -> Vec<(u64, String)> {
-        std::mem::take(&mut self.frames.requests)
+    /// The documents of `src` to fetch since the last call, each with a
+    /// request id, the URL, resolved, and its site for cookies, which
+    /// `site_of` (a host's registrable domain) decides.
+    pub fn take_frame_requests(&mut self, site_of: fn(&str) -> &str) -> Vec<FrameRequest> {
+        let asked = std::mem::take(&mut self.frames.requests);
+        let site = |(id, url): (u64, String)| FrameRequest { id, url, site_for_cookies: self.site_for_cookies(self.frames.live[&id].parent, site_of) };
+        asked.into_iter().map(site).collect()
     }
 
     /// Request `id` ended: the URL it ended at after redirects and the
     /// document (WTF-8), or `None` when the fetch failed, which leaves
-    /// `about:blank`. A document that ended at another origin is not
-    /// loaded. Either way its iframe's `load` follows in a task.
+    /// `about:blank`. The document is of the origin it ended at, unless
+    /// sandboxed; either way its iframe's `load` follows in a task.
     pub fn frame_fetched(&mut self, id: u64, response: Option<(&str, &[u8])>) {
         let parent = match self.frames.live.get(&id) {
             Some(f) if matches!(f.load, Load::Fetching) => f.parent,
@@ -71,10 +70,9 @@ impl<E: Engine> DomHost<E> {
         let parent_origin = self.origin_of(parent);
         let f = self.frames.live.get_mut(&id).expect("looked up");
         f.load = match response.and_then(|(u, b)| Some((Url::parse(u).ok()?, b))) {
-            Some((u, b)) if same_origin(&parent_origin, &u.origin()) => Load::Fetched(u, b.to_vec()),
-            Some(_) => {
-                f.same_origin = false;
-                Load::Elsewhere
+            Some((u, b)) => {
+                f.same_origin = !f.sandboxed && same_origin(&parent_origin, &u.origin());
+                Load::Fetched(u, b.to_vec())
             }
             None => Load::Fetched(blank(), b"<html><head></head><body></body></html>".to_vec()),
         };
@@ -93,7 +91,7 @@ impl<E: Engine> DomHost<E> {
                 Load::Fetched(u, b) => (u, b),
                 _ => unreachable!("matched above"),
             },
-            Load::Parsed | Load::Elsewhere => return self.frame_complete(e, w),
+            Load::Parsed => return self.frame_complete(e, w),
             Load::Nothing | Load::Fetching => return,
         };
         if let Some(new) = self.dom.new_active_document(false) {
@@ -134,9 +132,9 @@ impl<E: Engine> DomHost<E> {
     }
 
     /// A navigable whose iframe is in window `w`'s document stopped
-    /// loading (loaded, went, or ended at another origin): `w`'s own
-    /// `load` follows once no other one delays it, the top-level
-    /// window's as its scripts let it, a child's in a task.
+    /// loading (loaded or went): `w`'s own `load` follows once no other
+    /// one delays it, the top-level window's as its scripts let it, a
+    /// child's in a task.
     pub(crate) fn frame_settled(&mut self, w: u64) {
         if w == 0 {
             self.check_load();

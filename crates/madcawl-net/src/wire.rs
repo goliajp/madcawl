@@ -6,12 +6,18 @@
 
 use std::io::{self, Read, Write};
 
+mod varint;
+use varint::{get_varint, put_varint};
+
 /// The longest frame a reader takes; a longer length is an error, never
 /// an allocation.
 pub const MAX_FRAME: usize = 16 << 20;
 pub const MAX_FIELDS: usize = 1024;
 /// Response bodies go out in frames of at most this many bytes.
 pub const BODY_CHUNK: usize = 256 << 10;
+/// The `NAVIGATION` value of an iframe's document: a navigation, never a
+/// top-level one, so no cookie goes as for one.
+pub const NESTED_NAVIGATION: u64 = 2;
 
 pub mod kind {
     /// content → network: start a fetch
@@ -60,6 +66,7 @@ pub mod tag {
     /// name, a zero byte, value
     pub const HEADER: u8 = 4;
     pub const BODY: u8 = 5;
+    /// on FETCH: 1 a navigation, `NESTED_NAVIGATION` an iframe's
     pub const NAVIGATION: u8 = 6;
     /// the URL of the document that made the request; one of an opaque
     /// origin (`about:blank`) for a document whose origin is opaque
@@ -108,25 +115,6 @@ pub enum FrameError {
     Short,
     TooLong,
     Malformed,
-}
-
-fn put_varint(out: &mut Vec<u8>, mut v: u64) {
-    while v >= 0x80 {
-        out.push((v as u8) | 0x80);
-        v >>= 7;
-    }
-    out.push(v as u8);
-}
-
-fn get_varint(b: &[u8]) -> Option<(u64, usize)> {
-    let mut v = 0u64;
-    for (i, &x) in b.iter().enumerate().take(10) {
-        v |= u64::from(x & 0x7f) << (7 * i);
-        if x & 0x80 == 0 {
-            return Some((v, i + 1));
-        }
-    }
-    None
 }
 
 impl Frame {

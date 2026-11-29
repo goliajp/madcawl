@@ -6,6 +6,7 @@ use madcawl_bindings::{DomHost, FetchResponse};
 use madcawl_dom::Dom;
 use madcawl_js::{Engine, ScriptOrigin};
 use madcawl_js_jsc::Jsc;
+use madcawl_net::cookie::site_of;
 use madcawl_str::DomString;
 
 fn page(virtual_time: bool) -> (Jsc, DomHost<Jsc>) {
@@ -49,7 +50,8 @@ fn a_request_is_initiated_by_the_document_of_its_window() {
 window.child = document.createElement('iframe'); child.src = 'child'; document.body.appendChild(child);
 send(window, 'top'); send(blank.contentWindow, 'blank'); return '';";
     eval(&mut e, &mut h, src);
-    let (id, url) = h.take_frame_requests().remove(0);
+    let r = h.take_frame_requests(site_of).remove(0);
+    let (id, url) = (r.id, r.url);
     assert_eq!(url, "https://a.test/dir/child");
     h.frame_fetched(id, Some(("https://a.test/dir/child?x=1", b"<body>")));
     run(&mut e, &mut h);
