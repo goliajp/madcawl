@@ -17,8 +17,7 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use madcawl_dom::Dom;
-use madcawl_html::encoding::prescan;
-use madcawl_html::{Decoder, Encoding};
+use madcawl_html::Encoding;
 use madcawl_net::Url;
 use madcawl_net::wire::{Frame, kind, tag};
 
@@ -78,6 +77,9 @@ pub trait ScriptPage {
     /// A key the person pressed reached `target`: fire `keydown` and
     /// `keyup` there. The page's DOM is the script's for the call.
     fn key(&mut self, _target: madcawl_dom::NodeId) {}
+    /// Stop the document's animation frames, its pane hidden, or run
+    /// them again once it is shown: stopped, nothing wakes it for them.
+    fn set_frames_stopped(&mut self, _stopped: bool) {}
     /// Close the engine's host on `dom`, the document it ran on, which
     /// stays the page's as script left it: the counts its wrappers held
     /// are given back.
@@ -97,42 +99,29 @@ pub fn set_scripts(open: Open) {
     let _first = OPEN.set(open);
 }
 
-/// The document's bytes as WTF-8 and the encoding they were in: a UTF-8
-/// byte order mark, then the transport's charset, then the prescan's
-/// `meta`, then windows-1252, as the encoding sniffing algorithm has it
-/// (no parse started over by a late `meta`).
-fn decode(body: &[u8], transport: Option<Encoding>) -> (Vec<u8>, Encoding) {
-    let (body, bom) = match body.strip_prefix(b"\xef\xbb\xbf") {
-        Some(rest) => (rest, Some(Encoding::Utf8)),
-        None => (body, None),
-    };
-    let enc = bom.or(transport).or_else(|| prescan(body)).unwrap_or(Encoding::Windows1252);
-    let mut out = Vec::with_capacity(body.len());
-    Decoder::new(enc).decode(body, &mut out, true);
-    (out, enc)
-}
-
 /// A document of `body` (`content_type` HTML) whose scripts run, when an
 /// engine is registered; `commit` is its URL, whether that is masked,
-/// and its status.
+/// and its status; the script is stopped once it has run for `limit` at
+/// a stretch, and its animation frames start stopped when told so.
 pub(crate) fn open(
     body: &[u8],
     content_type: &str,
     transport: Option<Encoding>,
     commit: (String, bool, u16),
     cookies: Option<Box<dyn Cookies>>,
-    limit: Option<Duration>,
+    (limit, frames_stopped): (Option<Duration>, bool),
 ) -> Option<Scripting> {
     let open = OPEN.get()?;
     let essence = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     if essence == "text/plain" {
         return None;
     }
-    let (html, encoding) = decode(body, transport);
+    let (html, encoding) = super::doc::decode(body, transport);
     let (url, masked, status) = commit;
     // the parser runs the first scripts as it starts
     super::watch::stage("script");
-    let page = open(&html, &url, cookies, limit);
+    let mut page = open(&html, &url, cookies, limit);
+    page.set_frames_stopped(frames_stopped);
     super::watch::stage("network");
     Some(Scripting { page, encoding, fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })
 }
@@ -166,7 +155,7 @@ pub(crate) struct Scripting {
 impl Loader {
     /// The scripts stage: once the window has loaded, the DOM script
     /// left is parsed and waits for its stylesheets.
-    pub(crate) fn scripts_step(&mut self, conn: &mut NetConn) -> std::io::Result<Option<Loaded>> {
+    pub(crate) fn scripts_step(&mut self, conn: &mut NetConn, stopped: bool) -> std::io::Result<Option<Loaded>> {
         let Stage::Scripts(mut s) = std::mem::take(&mut self.stage) else { unreachable!("the scripts stage") };
         let base = s.url.clone();
         let until = self.turn_end();
@@ -182,7 +171,7 @@ impl Loader {
         self.live = Some(s);
         self.request_sheets(conn, &parsed)?;
         self.stage = Stage::Sheets(Box::new(parsed));
-        self.advance(conn)
+        self.advance(conn, stopped)
     }
 }
 

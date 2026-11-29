@@ -16,7 +16,8 @@ use madcawl_css::style::{
     style_document_cached,
 };
 use madcawl_dom::Dom;
-use madcawl_html::Encoding;
+use madcawl_html::encoding::prescan;
+use madcawl_html::{Decoder, Encoding};
 use madcawl_layout::Layout;
 use madcawl_net::Url;
 use madcawl_net::cookie::site_of;
@@ -143,6 +144,21 @@ pub fn parse(body: &[u8], content_type: &str, charset: Option<Encoding>) -> (Dom
     load::parse(format!("<!doctype html><pre>{escaped}</pre>").as_bytes(), Some(Encoding::Utf8))
 }
 
+/// The document's bytes as WTF-8 and the encoding they were in: a UTF-8
+/// byte order mark, then the transport's charset, then the prescan's
+/// `meta`, then windows-1252, as the encoding sniffing algorithm has it
+/// (no parse started over by a late `meta`).
+pub(crate) fn decode(body: &[u8], transport: Option<Encoding>) -> (Vec<u8>, Encoding) {
+    let (body, bom) = match body.strip_prefix(b"\xef\xbb\xbf") {
+        Some(rest) => (rest, Some(Encoding::Utf8)),
+        None => (body, None),
+    };
+    let enc = bom.or(transport).or_else(|| prescan(body)).unwrap_or(Encoding::Windows1252);
+    let mut out = Vec::with_capacity(body.len());
+    Decoder::new(enc).decode(body, &mut out, true);
+    (out, enc)
+}
+
 impl Doc {
     /// Styles `dom`, a document at `url` of agent session `session`, for a
     /// viewport of `size`; a linked stylesheet comes from `links`, by its
@@ -172,6 +188,11 @@ impl Doc {
     /// Script ran on the DOM: style and lay out again when next read.
     pub(crate) fn mark_stale(&mut self) {
         self.stale = true;
+    }
+
+    /// Whether script changed it since it was last styled.
+    pub(crate) fn is_stale(&self) -> bool {
+        self.stale
     }
 
     /// Style the document again, and drop its geometry, if script

@@ -69,6 +69,8 @@ pub struct Page {
     /// Navigations script led the page through since the agent's last
     pub(crate) script_navs: u32,
     pub(crate) focus: Option<NodeId>,
+    /// The page's pane is hidden: its documents' animation frames wait
+    pub(crate) frames_stopped: bool,
 }
 
 impl Page {
@@ -97,6 +99,7 @@ impl Page {
             going_to: None,
             script_navs: 0,
             focus: None,
+            frames_stopped: false,
         }
     }
 
@@ -176,7 +179,7 @@ impl Page {
             return None;
         };
         super::watch::stage("network");
-        let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom);
+        let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom, self.frames_stopped);
         self.after_scripts();
         let loaded = match pumped {
             Ok(l) => l,

@@ -5,9 +5,10 @@
 //! generation and sends `COMMIT`. It draws when a surface comes, after
 //! a request or the person's input that may have changed the page, and
 //! when a buffer comes back while a drawing is owed; nothing else wakes
-//! it, so an idle pane costs nothing. A hidden pane is not drawn until
-//! it is shown again. The viewport is the surface's size over its scale,
-//! so a pane made larger or smaller sends a new surface and nothing else.
+//! it, so an idle pane costs nothing. A hidden pane is not drawn, and
+//! its document's animation frames stop, until it is shown again. The
+//! viewport is the surface's size over its scale, so a pane made larger
+//! or smaller sends a new surface and nothing else.
 //!
 //! The display end is checked as any peer is: a frame that breaks the
 //! protocol closes the channel, and the page goes on without it.
@@ -15,6 +16,7 @@
 use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
+use std::time::Instant;
 
 use madcawl_paint::Canvas;
 use madcawl_wire::display::{self, Commit, MAX_BUFFERS, PxRect, Surface, kind};
@@ -24,6 +26,7 @@ use madcawl_wire::{Frame, FrameError, Hello, MAX_FRAME, Outcome};
 
 use super::Conn;
 use super::display_input::{Nav, Press};
+use super::scripts::sooner;
 use crate::serve::activation;
 use crate::serve::link::Link;
 use crate::serve::page::Page;
@@ -42,7 +45,7 @@ pub(crate) struct Channel {
     held: [Option<u64>; MAX_BUFFERS],
     seq: u64,
     pub(super) owed: bool,
-    hidden: bool,
+    pub(super) hidden: bool,
     /// The input frames of the last read, for the page: at most what one
     /// read's chunk holds
     pub(super) input: Vec<Frame>,
@@ -196,7 +199,7 @@ impl Channel {
 
     /// Draws `page` into a free buffer and commits it, when a drawing is
     /// owed and a buffer is free.
-    fn draw(&mut self, page: &mut Page) -> Result<(), String> {
+    pub(super) fn draw(&mut self, page: &mut Page) -> Result<(), String> {
         let Some((s, maps)) = &mut self.surface else { return Ok(()) };
         let Some(i) = (0..maps.len()).find(|&i| self.held[i].is_none()) else { return Ok(()) };
         if !self.owed || self.hidden {
@@ -228,8 +231,9 @@ impl Conn<'_> {
     }
 
     /// With a display channel, serves it until the host's channel `host`
-    /// has something to read: `None`, for the caller to read it. A pane
-    /// page never goes idle, so there is no time limit.
+    /// has something to read: `None`, for the caller to read it. The
+    /// pages' scripts get their turns meanwhile. A pane page never goes
+    /// idle, so there is no time limit.
     pub(super) fn serve_display(&mut self, host: RawFd) -> Option<Got> {
         let Some(d) = &self.display else { return None };
         let mut d_fd = d.fd();
@@ -247,12 +251,18 @@ impl Conn<'_> {
             fds.clear();
             fds.extend([host, d_fd]);
             fds.extend(nav.and_then(|(fd, _)| fd));
-            if activation::readable_any(&fds, &mut ready, nav.and_then(|(_, wait)| wait)).is_err() {
+            let first_script = fds.len();
+            let script_due = self.script_waits(&mut fds);
+            let scripts_at = script_due.map(|d| Instant::now() + d);
+            if activation::readable_any(&fds, &mut ready, sooner(nav.and_then(|(_, wait)| wait), script_due)).is_err() {
                 return Some(Got::Closed);
             }
             let (from_host, from_display) = (ready[0], ready[1]);
-            if nav.is_some() && (ready.get(2) == Some(&true) || !from_host && !from_display) {
+            if nav.is_some() && (first_script == 3 && ready[2] || !from_host && !from_display) {
                 self.navigation_step();
+            }
+            if ready[first_script..].contains(&true) || scripts_at.is_some_and(|t| Instant::now() >= t) {
+                self.run_scripts_shown();
             }
             if from_display {
                 let r = self.display.as_mut().map_or(Ok(()), Channel::read).and_then(|()| self.apply_input());
@@ -268,20 +278,10 @@ impl Conn<'_> {
         }
     }
 
-    fn draw_owed(&mut self) -> Result<(), String> {
-        let (Some(d), Some(p)) = (self.display.as_mut(), self.pages.first_mut()) else { return Ok(()) };
-        d.draw(p)
-    }
-
     /// A request was answered that may have changed the page.
     pub(super) fn display_owed(&mut self) {
         if let Some(d) = &mut self.display {
             d.owed = true;
         }
-    }
-
-    fn close_display(&mut self, why: &str) {
-        eprintln!("madcawl-shell: session {}: the display channel closed: {why}", self.id);
-        self.display = None;
     }
 }

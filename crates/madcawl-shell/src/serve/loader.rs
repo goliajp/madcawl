@@ -206,15 +206,15 @@ impl Loader {
     }
 
     /// Reads what arrives until the load moves on or `deadline` passes;
-    /// with the loaded document's script running on `dom`, until a turn
-    /// of it ran tasks, or nothing is in flight and its next timer is
-    /// past `deadline`.
-    pub fn pump(&mut self, conn: &mut NetConn, deadline: Instant, log: &mut RequestLog, dom: &mut madcawl_dom::Dom) -> std::io::Result<Loaded> {
+    /// with the loaded document's script on `dom`, until a turn of it ran
+    /// tasks, or nothing is in flight and its next timer is past
+    /// `deadline`; a new script's animation frames start `frames_stopped`.
+    pub fn pump(&mut self, conn: &mut NetConn, deadline: Instant, log: &mut RequestLog, dom: &mut madcawl_dom::Dom, frames_stopped: bool) -> std::io::Result<Loaded> {
         loop {
             let now = Instant::now();
             let left = if self.background { TURN } else { TURN.min(deadline.saturating_duration_since(now)) };
             self.turn_end = Some(now + left);
-            let out = self.advance(conn)?;
+            let out = self.advance(conn, frames_stopped)?;
             let ran = out.is_none() && self.live_turn(conn, dom)?;
             for n in self.script_notes.drain(..) {
                 log.script(n);
@@ -244,7 +244,7 @@ impl Loader {
     }
 
     /// The next stage once what the current one waits on is in.
-    pub(crate) fn advance(&mut self, conn: &mut NetConn) -> std::io::Result<Option<Loaded>> {
+    pub(crate) fn advance(&mut self, conn: &mut NetConn, stopped: bool) -> std::io::Result<Option<Loaded>> {
         match &self.stage {
             Stage::Idle => Ok(None),
             Stage::Document(id, limit) if self.done(*id) => {
@@ -262,17 +262,17 @@ impl Loader {
                 let (masked, status) = (super::submit::is_masked(&url), p.status.unwrap_or(0));
                 let cookies = self.cookies.clone().map(|(net, session)| Box::new(NetCookies::new(net, session)) as Box<dyn Cookies>);
                 let commit = (url.clone(), masked, status);
-                if let Some(s) = super::scripts::open(&p.body, &p.content_type, charset_of(&p.content_type), commit, cookies, limit) {
+                if let Some(s) = super::scripts::open(&p.body, &p.content_type, charset_of(&p.content_type), commit, cookies, (limit, stopped)) {
                     self.stage = Stage::Scripts(Box::new(s));
-                    return self.advance(conn);
+                    return self.advance(conn, stopped);
                 }
                 let (dom, encoding) = doc::parse(&p.body, &p.content_type, charset_of(&p.content_type));
                 let parsed = Parsed { dom, encoding, url, masked, status };
                 self.request_sheets(conn, &parsed)?;
                 self.stage = Stage::Sheets(Box::new(parsed));
-                self.advance(conn)
+                self.advance(conn, stopped)
             }
-            Stage::Scripts(_) => self.scripts_step(conn),
+            Stage::Scripts(_) => self.scripts_step(conn, stopped),
             Stage::Sheets(_) if self.sheets.values().all(|id| self.done(*id)) => {
                 let Stage::Sheets(parsed) = std::mem::take(&mut self.stage) else { unreachable!() };
                 let mut got = HashMap::new();
