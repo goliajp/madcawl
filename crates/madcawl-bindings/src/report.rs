@@ -4,7 +4,7 @@
 //! DOMException's from its host object, so reading them runs no page
 //! code: no getter, no proxy trap, no `toString`. (JavaScriptCore itself
 //! still calls `toString` on an exception that leaves a C API call.)
-//! Any other object is reported as one, unread.
+//! Any other object is read as `describe.rs` reads it.
 
 use std::fmt;
 
@@ -57,7 +57,7 @@ impl fmt::Display for ScriptError {
 
 /// The first `max` code units of `s` on one line, with an ellipsis
 /// when there were more; only those are converted.
-fn text(s: &DomString, max: usize) -> String {
+pub(crate) fn text(s: &DomString, max: usize) -> String {
     one_line(s, max, " ")
 }
 
@@ -82,7 +82,7 @@ fn one_line(s: &DomString, max: usize, newline: &str) -> String {
 }
 
 /// `name: message` as an error's own `toString` would put it.
-fn joined(name: Option<&DomString>, message: Option<&DomString>) -> String {
+pub(crate) fn joined(name: Option<&DomString>, message: Option<&DomString>) -> String {
     match (name, message.filter(|m| !m.is_empty())) {
         (Some(n), Some(m)) => format!("{}: {}", text(n, MAX_MESSAGE), text(m, MAX_MESSAGE)),
         (Some(n), None) => text(n, MAX_MESSAGE),
@@ -113,16 +113,17 @@ impl<E: Engine> DomHost<E> {
             (err.line, err.column) = (line, column);
             err.stack = stack.map_or_else(String::new, |s| one_line(&s, MAX_STACK, " < "));
         } else {
-            err.message = self.primitive(e, x);
+            err.message = self.primitive(e, realm, x);
         }
         err
     }
 
     /// A value that is no error object, as text: a primitive's ToString,
-    /// which runs no script.
-    fn primitive(&mut self, e: &mut E, x: E::Value) -> String {
+    /// which runs no script, or an object as `describe.rs` reads it.
+    fn primitive(&mut self, e: &mut E, realm: E::Realm, x: E::Value) -> String {
         match e.kind(x) {
-            ValueKind::Object | ValueKind::Function => "an object".to_owned(),
+            ValueKind::Object => self.describe_object(e, realm, x),
+            ValueKind::Function => "a function".to_owned(),
             ValueKind::Symbol => "a symbol".to_owned(),
             ValueKind::String => e.as_string(x).map_or_else(String::new, |s| text(&s, MAX_MESSAGE)),
             _ => e.to_string(self, x).map_or_else(String::new, |s| text(&s, MAX_MESSAGE)),

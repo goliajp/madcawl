@@ -237,7 +237,13 @@ impl TreeSink for Dom {
             "attributes go on an element"
         );
         for a in attrs.iter() {
-            if !self.has_attr_ns(el, a.ns, a.local) && !self.add_attr(el, a) && self.cut.is_some() {
+            if self.has_attr_ns(el, a.ns, a.local) {
+                continue;
+            }
+            let w = self.attr_watch(el, a.ns, a.local);
+            let added = self.add_attr(el, a);
+            self.log_watched(el, w);
+            if !added && self.cut.is_some() {
                 break;
             }
         }

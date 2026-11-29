@@ -90,6 +90,9 @@ pub struct Jsc {
     pub(crate) member_writes: u64,
     /// How many wrapper words were given a tree.
     pub(crate) words_placed: u64,
+    /// `None` on a system without it: console notes then describe no
+    /// object by its properties.
+    pub(crate) proxy_target: Option<crate::private::ProxyTarget>,
 }
 
 impl Jsc {
@@ -150,6 +153,7 @@ impl Jsc {
             members_name: unsafe { ffi::JSStringCreateWithUTF8CString(c"members".as_ptr()) },
             member_writes: 0,
             words_placed: 0,
+            proxy_target: crate::private::proxy_target(),
         }
     }
 

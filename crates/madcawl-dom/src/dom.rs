@@ -2,7 +2,6 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::num::NonZeroU32;
 
 use madcawl_html::{AttrNamespace, Namespace, QuirksMode};
 use madcawl_str::{Atom, DomString, HeldAtoms};
@@ -11,37 +10,11 @@ use crate::arena::{Arena, SLOTS};
 use crate::attrs::AttrHeap;
 use crate::classes::Tables;
 pub use crate::limits::{HEADROOM, Limits, Refused};
-use crate::node::{
-    IN_DOCUMENT, INERT, KIND_MASK, NS_MASK, NS_SHIFT, Node, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
-};
+pub use crate::node_id::NodeId;
+use crate::node::{IN_DOCUMENT, INERT, KIND_MASK, NS_MASK, NS_SHIFT, Node, NodeKind};
 use crate::short::ShortStrings;
 use crate::text::Tail;
 use crate::tree::Rare;
-
-/// A node of one `Dom`: its slot index, never 0.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
-pub struct NodeId(NonZeroU32);
-
-impl NodeId {
-    pub(crate) fn of(i: u32) -> Option<NodeId> {
-        NonZeroU32::new(i).map(NodeId)
-    }
-
-    pub(crate) fn at(i: u32) -> NodeId {
-        NodeId(NonZeroU32::new(i).expect("a node index is never 0"))
-    }
-
-    /// The node of slot `i`, 0 being none; whether the slot holds a live
-    /// node is for `Dom::node_at` to say.
-    pub fn from_index(i: u32) -> Option<NodeId> {
-        NodeId::of(i)
-    }
-
-    /// The slot index, dense from 1: what side tables are indexed by.
-    pub fn index(self) -> u32 {
-        self.0.get()
-    }
-}
 
 pub struct Dom {
     pub(crate) arena: Arena,
@@ -74,6 +47,9 @@ pub struct Dom {
     pub(crate) by_count: bool,
     /// The change record of an observer, when one asked (`observe.rs`)
     pub(crate) observer: Option<Box<crate::observe::Observer>>,
+    /// The changes script's observers are told of, while any node is
+    /// observed (`script_log.rs`)
+    pub(crate) script_log: Option<Box<crate::script_log::ScriptLog>>,
     /// The nodes inserted or removed, once the bindings track them (`moves.rs`).
     pub(crate) moves: Option<Vec<u32>>,
     /// The changes computed styles kept across them need (`style_log.rs`)
@@ -129,6 +105,7 @@ impl Dom {
             held: HashMap::new(),
             by_count: false,
             observer: None,
+            script_log: None,
             moves: None,
             style_log: None,
             versions: crate::tree::Versions::default(),
@@ -270,11 +247,12 @@ impl Dom {
     }
 
     pub fn quirks_mode(&self) -> QuirksMode {
-        match (self.n(self.doc).flags & QUIRKS_MASK) >> QUIRKS_SHIFT {
-            0 => QuirksMode::NoQuirks,
-            1 => QuirksMode::LimitedQuirks,
-            _ => QuirksMode::Quirks,
-        }
+        self.quirks_mode_of(NodeId::at(self.doc))
+    }
+
+    /// The quirks mode of document `doc`, the main one or another.
+    pub fn quirks_mode_of(&self, doc: NodeId) -> QuirksMode {
+        crate::node::quirks(self.n(doc.index()).flags)
     }
 
     pub fn is_connected(&self, n: NodeId) -> bool {

@@ -110,10 +110,9 @@ interface HTMLScriptElement : HTMLElement {
   [CEReactions, RunsScript] attribute DOMString text;
 };
 
-// an element's dataset, of its data-* attributes. [LegacyOverrideBuiltIns]
-// in the standard, which the named property map does: its names are
-// looked up before the object's own properties and its prototypes
-[Exposed=Window, Side]
+// an element's dataset, of its data-* attributes: its names are looked
+// up before the object's own properties and its prototypes
+[Exposed=Window, Side, LegacyOverrideBuiltIns]
 interface DOMStringMap {
   getter DOMString (DOMString name);
   [CEReactions] setter undefined (DOMString name, DOMString value);

@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 
-use madcawl_js::{ClassDef, Engine, HostRef, Owned, Tree};
+use madcawl_js::{ClassDef, Engine, HostRef};
 use madcawl_str::abi;
 
 use crate::event::{EventState, Held};
@@ -15,7 +15,7 @@ use crate::host::DomHost;
 
 /// A side object, by its address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct SideRef(usize);
+pub struct SideRef(pub(crate) usize);
 
 #[repr(C)]
 pub(crate) struct Side {
@@ -52,12 +52,14 @@ pub(crate) enum SideData {
     Computed(Box<crate::computed_style::ComputedState>),
     /// A `MediaQueryList` (`media.rs`).
     MediaList(Box<crate::media::MediaState>),
-    /// The window's `Location`, `History`, `Crypto`, `Performance` and `Navigator`: what they read is the host's (`nav.rs`).
+    /// The window's `Location`, `History`, `Crypto`, `Performance`,
+    /// `Navigator` and `Storage`s: what they read is the host's (`nav.rs`).
     Location,
     History,
     Crypto,
     Performance,
     Navigator,
+    Storage(crate::storage::Kind),
     /// A Headers, Request or Response (`fetch_body.rs`); a mark or measure (`user_timing.rs`).
     Fetch(Box<crate::fetch_body::FetchData>),
     Entry(Box<crate::user_timing::EntryState>),
@@ -81,6 +83,8 @@ pub(crate) enum SideData {
     Writable(Box<crate::writable::WritableState>),
     WritableController(SideRef),
     WritableWriter(Option<SideRef>),
+    /// A `MutationObserver` or `MutationRecord` (`mutation.rs`).
+    Mutation(Box<crate::mutation::MutationSide>),
 }
 
 impl SideData {
@@ -95,6 +99,7 @@ impl SideData {
             SideData::Attr(a) => a.owner.iter().for_each(f),
             SideData::Url(u) => u.params.iter().for_each(f),
             SideData::SearchParams(p) => p.url.iter().for_each(f),
+            SideData::Mutation(m) => m.held(f),
             _ => {}
         }
     }
@@ -110,6 +115,7 @@ impl SideData {
             SideData::Attr(a) => out.extend(a.owner.take()),
             SideData::Url(u) => out.extend(u.params.take()),
             SideData::SearchParams(p) => out.extend(p.url.take()),
+            SideData::Mutation(m) => m.release(out),
             _ => {}
         }
     }
@@ -136,6 +142,7 @@ impl SideData {
             SideData::Crypto => &g::CryptoClass::<E>::DEF,
             SideData::Performance => &g::PerformanceClass::<E>::DEF,
             SideData::Navigator => &g::NavigatorClass::<E>::DEF,
+            SideData::Storage(_) => &g::StorageClass::<E>::DEF,
             SideData::Entry(s) => s.class::<E>(),
             SideData::Fetch(f) => f.class::<E>(),
             SideData::Observer(_) => &g::PerformanceObserverClass::<E>::DEF,
@@ -152,6 +159,7 @@ impl SideData {
             SideData::Writable(_) => &g::WritableStreamClass::<E>::DEF,
             SideData::WritableController(_) => &g::WritableStreamDefaultControllerClass::<E>::DEF,
             SideData::WritableWriter(_) => &g::WritableStreamDefaultWriterClass::<E>::DEF,
+            SideData::Mutation(m) => m.class::<E>(),
         }
     }
 }
@@ -213,87 +221,5 @@ impl SideRef {
 
     pub(crate) fn host_ref(self) -> HostRef {
         HostRef::new(self.0).expect("a box is never at 0")
-    }
-}
-
-impl<E: Engine> DomHost<E> {
-    /// The wrapper of side object `r`, made if it has none or the one it
-    /// has is dead, with a count for the caller.
-    pub(crate) fn wrap_side(&mut self, e: &mut E, r: SideRef) -> Owned<E::Value> {
-        self.wrap_side_in(e, r, self.realm)
-    }
-
-    /// [`DomHost::wrap_side`], a wrapper it has to make made in `realm`.
-    pub(crate) fn wrap_side_in(&mut self, e: &mut E, r: SideRef, realm: E::Realm) -> Owned<E::Value> {
-        let w = self.sides.get(r).wrapper;
-        if w != 0 {
-            if let Some(v) = e.wrapper_upgrade(w & !1) {
-                return v;
-            }
-            self.side_wrapper_gone(e, r);
-        }
-        let obj = r.host_ref();
-        let v = e.new_wrapper(realm, self.sides.get(r).data.class::<E>(), obj);
-        let word = E::wrapper_word(v.get());
-        self.sides.get_mut(r).wrapper = word;
-        self.sides.inc(r);
-        if E::PLACES_WRAPPERS {
-            if !self.place_side(e, r) {
-                self.unplaced_sides.push(r);
-            }
-            self.keep_target(e, r, v.get());
-            self.keep_child_list(e, r, v.get());
-            self.keep_owned(e, r, v.get());
-        }
-        v
-    }
-
-    /// The wrapper of side object `r` with a count, when `r` is still a
-    /// side object and its wrapper lives; one found dead is let go of.
-    pub(crate) fn live_side_wrapper(&mut self, e: &mut E, r: SideRef) -> Option<Owned<E::Value>> {
-        let w = self.sides.of(r.host_ref()).map_or(0, |r| self.sides.get(r).wrapper);
-        if w == 0 {
-            return None;
-        }
-        let v = e.wrapper_upgrade(w & !1);
-        if v.is_none() {
-            self.side_wrapper_gone(e, r);
-        }
-        v
-    }
-
-    /// Place the wrapper of `r` in no tree: it lives while script holds
-    /// it. `false` when the engine could not place it now.
-    fn place_side(&mut self, e: &mut E, r: SideRef) -> bool {
-        let word = self.sides.get(r).wrapper & !1;
-        let mut refused = Vec::new();
-        if !e.place_wrappers(Tree::New, &[word], &mut refused) {
-            return false;
-        }
-        if !refused.is_empty() {
-            self.side_wrapper_gone(e, r);
-        }
-        true
-    }
-
-    /// Place the side wrappers the engine could not place before.
-    pub(crate) fn place_sides(&mut self, e: &mut E) {
-        for r in std::mem::take(&mut self.unplaced_sides) {
-            let live = self.sides.map.get(&r.0).is_some_and(|s| s.wrapper != 0);
-            if live && !self.place_side(e, r) {
-                self.unplaced_sides.push(r);
-            }
-        }
-    }
-
-    /// The wrapper of `r` is gone or refused: clear its word and its count.
-    fn side_wrapper_gone(&mut self, e: &mut E, r: SideRef) {
-        self.drop_side_members(r);
-        let w = std::mem::take(&mut self.sides.get_mut(r).wrapper);
-        if w & 1 != 0 {
-            // SAFETY: the count the preserved edge held
-            e.release(unsafe { Owned::from_raw(E::wrapper_value(w & !1)) });
-        }
-        self.sides.dec(r);
     }
 }

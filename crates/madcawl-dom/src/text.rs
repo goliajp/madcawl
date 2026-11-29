@@ -10,7 +10,7 @@ use std::ptr::NonNull;
 
 use madcawl_str::DomString;
 
-use crate::dom::{Dom, Refused};
+use crate::dom::{Dom, NodeId, Refused};
 use crate::node::NodeKind;
 use crate::tree::Change;
 
@@ -140,6 +140,23 @@ impl Dom {
         Some(i)
     }
 
+    /// Replace a text, comment or processing instruction node's data.
+    pub fn set_text(&mut self, n: NodeId, data: DomString) -> bool {
+        let i = n.index();
+        assert!(self.kind_of(i).is_char_data(), "character data");
+        if !self.take(data.len()) {
+            return false;
+        }
+        let w = self.text_watch(i);
+        self.settle(i);
+        let old = std::mem::replace(&mut self.m(i).data, data.into_raw().as_ptr() as u64);
+        // SAFETY: the node's count on its old string, given up
+        unsafe { drop_string(old) };
+        self.notify(Change::Text(i));
+        self.log_watched(i, w);
+        true
+    }
+
     /// Add text before `before` (or at the end when 0), into the text
     /// node in front of that place if there is one.
     pub(crate) fn add_text(&mut self, parent: u32, before: u32, text: &[u8]) {
@@ -157,8 +174,10 @@ impl Dom {
             self.n(before).prev
         };
         if prev != 0 && self.kind_of(prev) == NodeKind::Text {
+            let w = self.text_watch(prev);
             self.merge(prev, text);
             self.notify(Change::Text(prev));
+            self.log_watched(prev, w);
             return;
         }
         let s = self.text_string(text);

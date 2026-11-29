@@ -127,7 +127,8 @@ def interceptors(i, m):
                 '        map: Some(NamedMap {',
                 f'            set: unsafe {{ Bound::named_set({m}_named_set_abi::<E>) }},',
                 f'            delete: unsafe {{ Bound::named_delete({m}_named_delete_abi::<E>) }},',
-                f'            names: unsafe {{ Bound::names({m}_names_abi::<E>) }},', '        }),']
+                f'            names: unsafe {{ Bound::names({m}_names_abi::<E>) }},',
+                f"            override_builtins: {'true' if i['override'] else 'false'},", '        }),']
     return out + ['    };']
 
 

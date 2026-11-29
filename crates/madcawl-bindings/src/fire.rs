@@ -44,7 +44,7 @@ impl<E: Engine> DomHost<E> {
                 }
                 // halted script skips the task's checkpoint
                 if checkpoints && !ended {
-                    e.run_microtasks(self);
+                    self.run_microtasks_and_records(e);
                 }
             }
             r.release(e);

@@ -15,7 +15,7 @@ use madcawl_html::{
 use madcawl_str::{Atom, atom};
 
 use crate::dom::{Dom, HEADROOM, NodeId};
-use crate::node::{NodeKind, QUIRKS_MASK, QUIRKS_SHIFT};
+use crate::node::NodeKind;
 
 /// What [`Dom::parse_fragment`] made: a document fragment, held by
 /// nothing yet, and whether everything parsed fit under the DOM's
@@ -118,11 +118,7 @@ impl Dom {
         let ns = self.namespace(context).expect("an element");
         let local = self.local_name(context).expect("an element");
         let attrs = self.context_attrs(context, ns, local);
-        let quirks = match (self.n(owner).flags & QUIRKS_MASK) >> QUIRKS_SHIFT {
-            0 => QuirksMode::NoQuirks,
-            1 => QuirksMode::LimitedQuirks,
-            _ => QuirksMode::Quirks,
-        };
+        let quirks = crate::node::quirks(self.n(owner).flags);
         let form = std::iter::successors(Some(context), |&n| self.parent(n))
             .find(|&n| self.namespace(n) == Some(Namespace::Html) && self.local_name(n) == Some(atom!("form")));
         // the refusals so far were script's: they do not stop this parser

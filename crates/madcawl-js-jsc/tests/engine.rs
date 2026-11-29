@@ -86,7 +86,7 @@ fn setup() -> (Jsc, Log, madcawl_js_jsc::Realm) {
 
 #[test]
 fn the_entry_points_the_adapter_needs_are_exported() {
-    assert_eq!(madcawl_js_jsc::missing_entry_points(), Vec::<&str>::new());
+    assert_eq!(madcawl_js_jsc::missing_entry_points(), madcawl_js_jsc::Missing::default());
 }
 
 #[test]

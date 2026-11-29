@@ -125,13 +125,32 @@ interface PerformanceMeasure : PerformanceEntry {
 
 // The Performance Timeline's observer. No entry type is observed yet,
 // marks and measures neither: its callback is never called and observe
-// only checks its options. The
-// callback and the PerformanceObserverInit dictionary are given as any;
+// only checks its options. The callback and the PerformanceObserverInit
+// dictionary are given as any, and reading the dictionary may run script;
 // the static supportedEntryTypes is bound by hand (performance_observer.rs)
 [Exposed=*, Side]
 interface PerformanceObserver {
   constructor(any callback);
-  undefined observe(optional any options);
+  [RunsScript] undefined observe(optional any options);
   undefined disconnect();
   any takeRecords();
+};
+
+// The HTML Standard's Storage, the window's localStorage and
+// sessionStorage. A name on the prototype chain (a member, an
+// Object.prototype method, one the page added) is no visible named
+// property: reads find the prototype's, the names listed leave it out
+// and a delete of it is ordinary. Setting an item past the quota is a
+// QuotaExceededError
+[Exposed=Window, Side]
+interface Storage {
+  readonly attribute unsigned long length;
+  DOMString? key(unsigned long index);
+  DOMString? getItem(DOMString key);
+  [Throws] undefined setItem(DOMString key, DOMString value);
+  undefined removeItem(DOMString key);
+  undefined clear();
+  getter DOMString (DOMString name);
+  setter undefined (DOMString name, DOMString value);
+  deleter undefined (DOMString name);
 };

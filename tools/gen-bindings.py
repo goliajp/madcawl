@@ -41,7 +41,9 @@ the implementation of its `length` attribute. A `getter` of one
 `DOMString` argument beside it is its named getter, which calls the
 operation's implementation the same way. A named `getter`, `setter` and
 `deleter` without an indexed getter make a named property map (anonymous
-ones call `named_get`, `named_set`, `named_delete`; `supported_names`).
+ones call `named_get`, `named_set`, `named_delete`; `supported_names`);
+`[LegacyOverrideBuiltIns]` on the interface asks its names before the
+prototype chain, without it a name the chain has is not visible.
 A `[Atom] DOMString` argument is a name, such as an event type: the
 implementation gets an atom made from the value, with no string block
 for a short string.
@@ -97,6 +99,7 @@ def parse(text):
         iface = {'name': name, 'parent': parent, 'host_ops': bool(ext and re.search(r'\bHostOps\b', ext)),
                  'side': bool(ext and re.search(r'\bSide\b', ext)),
                  'targets': bool(ext and re.search(r'\bTargets\b', ext)),
+                 'override': bool(ext and re.search(r'\bLegacyOverrideBuiltIns\b', ext)),
                  'error_proto': bool(ext and re.search(r'\bErrorPrototype\b', ext)), 'consts': [], 'attrs': [], 'ops': [],
                  'statics': [], 'ctor': None, 'getter': None, 'named': None, 'named_setter': None,
                  'named_deleter': None, 'iterable': False}

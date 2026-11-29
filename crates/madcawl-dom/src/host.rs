@@ -88,21 +88,6 @@ impl Dom {
         NodeId::at(self.n(n.index()).owner)
     }
 
-    /// Replace a text, comment or processing instruction node's data.
-    pub fn set_text(&mut self, n: NodeId, data: DomString) -> bool {
-        let i = n.index();
-        assert!(self.kind_of(i).is_char_data(), "character data");
-        if !self.take(data.len()) {
-            return false;
-        }
-        self.settle(i);
-        let old = std::mem::replace(&mut self.m(i).data, data.into_raw().as_ptr() as u64);
-        // SAFETY: the node's count on its old string, given up
-        unsafe { crate::text::drop_string(old) };
-        self.notify(crate::tree::Change::Text(i));
-        true
-    }
-
     /// The wrapper word: the wrapper's pointer, with the preserved bit.
     pub fn wrapper(&self, n: NodeId) -> u64 {
         self.n(n.index()).wrapper

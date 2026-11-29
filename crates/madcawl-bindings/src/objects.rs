@@ -1,20 +1,30 @@
-//! The window's Location, History, Crypto, Performance and Navigator, side objects the host
-//! holds from install to its end, and the global's accessors for them.
+//! The window's Location, History, Crypto, Performance, Navigator and
+//! its `localStorage` and `sessionStorage`, side objects the host holds
+//! from install to its end, and the global's accessors for them.
 //! `location` is the standard's [LegacyUnforgeable] and [PutForwards]:
 //! a non-configurable accessor whose setter sets `href`, so that
-//! `location = url` navigates; the others are readonly.
+//! `location = url` navigates; the others are readonly. A document
+//! without storage areas (an opaque origin's, but for `file:`,
+//! `storage.rs`): reading either is a SecurityError.
 //! They are defined through the realm's own builtins, before any page
 //! script runs.
 
 use madcawl_js::{Bound, Ctx, Engine, HostFn, Owned};
 
-use crate::convert::{arg, dom_string, need, run};
+use crate::convert::{arg, dom_string, need, run, throw_dom};
 use crate::host::DomHost;
 use crate::side::{SideData, SideRef};
+use crate::storage::Kind;
 
-/// The object `I` of the five, by its accessor's getter.
+/// The accessors' names, in the order of the objects.
+const NAMES: [&str; 7] = ["location", "history", "crypto", "performance", "navigator", "localStorage", "sessionStorage"];
+
+/// The object `I` of the seven, by its accessor's getter.
 fn object<E: Engine, const I: usize>(e: &mut E, h: &mut DomHost<E>, _: E::Value, _: &[E::Value]) -> Owned<E::Value> {
     let r = h.nav.objects.expect("the window's objects, installed with their accessors")[I];
+    if I >= 5 && !crate::storage::has_areas(&h.nav.url) {
+        return run(e, h, |e, h| Err::<(), _>(throw_dom(e, h, "SecurityError", "a document of an opaque origin has no storage")));
+    }
     h.wrap_side(e, r)
 }
 
@@ -38,16 +48,33 @@ unsafe extern "C" fn set_location_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 }
 
 impl<E: Engine> DomHost<E> {
-    /// Make the five objects and define their accessors on `global`.
+    /// Make the seven objects and define their accessors on `global`.
     pub(crate) fn install_objects(&mut self, e: &mut E, global: E::Value) {
-        let objects = [SideData::Location, SideData::History, SideData::Crypto, SideData::Performance, SideData::Navigator].map(|d| {
+        let objects = [
+            SideData::Location,
+            SideData::History,
+            SideData::Crypto,
+            SideData::Performance,
+            SideData::Navigator,
+            SideData::Storage(Kind::Local),
+            SideData::Storage(Kind::Session),
+        ]
+        .map(|d| {
             let r = self.sides.add(d);
             self.sides.inc(r);
             r
         });
         self.nav.objects = Some(objects);
-        let getters: [HostFn; 5] = [object_abi::<E, 0>, object_abi::<E, 1>, object_abi::<E, 2>, object_abi::<E, 3>, object_abi::<E, 4>];
-        for (i, (name, get)) in ["location", "history", "crypto", "performance", "navigator"].into_iter().zip(getters).enumerate() {
+        let getters: [HostFn; 7] = [
+            object_abi::<E, 0>,
+            object_abi::<E, 1>,
+            object_abi::<E, 2>,
+            object_abi::<E, 3>,
+            object_abi::<E, 4>,
+            object_abi::<E, 5>,
+            object_abi::<E, 6>,
+        ];
+        for (i, (name, get)) in NAMES.into_iter().zip(getters).enumerate() {
             let get = self.host_function(e, name, 0, get);
             let set = (i == 0).then(|| self.host_function(e, name, 1, set_location_abi::<E>));
             let set_value = set.as_ref().map_or(E::undefined(), Owned::get);

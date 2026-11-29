@@ -1,6 +1,6 @@
-//! The window's Location, History, Crypto and Navigator, `atob` and `btoa`, and
-//! the exceptions the host keeps, on JavaScriptCore as a page's script
-//! uses them.
+//! The window's Location, History, Crypto and Navigator, `atob` and `btoa`, its
+//! scroll functions, and the exceptions the host keeps, on JavaScriptCore as a
+//! page's script uses them.
 
 use madcawl_bindings::{DomHost, MAX_NOTES, Navigation, Note, ScriptError};
 use madcawl_dom::Dom;
@@ -236,7 +236,7 @@ fn reporting_an_exception_runs_no_page_code() {
     run(&mut p, "throw { get message() { record() }, name: 'Odd' }");
     run(&mut p, "Object.defineProperty(Object.prototype, 'value', bump); Object.defineProperty(Array.prototype, '0', bump); throw new Error('r')");
     let shown: Vec<String> = p.errors().iter().map(|x| x.message.clone()).collect();
-    assert_eq!(shown, ["Error", "TypeError: t", "Error: s", "an object", "q", "an object", "Error: r"]);
+    assert_eq!(shown, ["Error", "TypeError: t", "Error: s", "an object", "q", "{name: \"Odd\"}", "Error: r"]);
     let callers = p.eval("calls.filter((c) => c !== '' && c !== 'toString@[native code]').length + ' of ' + calls.length");
     assert!(callers.starts_with("0 of "), "only the framework's toString calls page code: {callers}");
     p.close();
@@ -276,5 +276,13 @@ fn navigator_says_cookies_are_enabled_only_for_a_document_that_can_have_them() {
     let mut p = Page::at("about:blank");
     p.h.set_cookie_store(Box::new(NoCookies));
     assert_eq!(p.eval("String(navigator.cookieEnabled)"), "false");
+    p.close();
+}
+
+#[test]
+fn the_scroll_functions_are_there_and_do_nothing() {
+    let mut p = Page::at("https://a.test/");
+    let src = "[scrollTo(0, 10), scroll({ top: 5, behavior: 'smooth' }), window.scrollBy(1, 1), scrollTo.length, typeof scrollBy].join()";
+    assert_eq!(p.eval(src), ",,,0,function");
     p.close();
 }

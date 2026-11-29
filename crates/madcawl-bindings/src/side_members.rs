@@ -22,6 +22,7 @@ impl<E: Engine> DomHost<E> {
         for mut l in self.side_listeners.remove(&r).unwrap_or_default() {
             l.callback.forget();
         }
+        self.forget_observer(r);
     }
 
     /// Give back every side object's preserved wrapper edge, its members
