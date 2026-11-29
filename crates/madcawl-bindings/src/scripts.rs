@@ -11,10 +11,11 @@
 //! when the fetch failed ([`DomHost::script_fetched`]); that queues a
 //! task. A host with a [`Loader`] fetches at once instead.
 //!
-//! Module scripts and import maps are not run, and nothing marks a
+//! Module scripts go to `module_script.rs`; a classic script with
+//! `nomodule` does not run. Import maps are not run, and nothing marks a
 //! script element as parser-made until its end tag is reached. Not done
-//! yet: `nomodule` (it runs as classic), `for` and `event` (ignored), and
-//! the children changed steps when a script's text changes in place.
+//! yet: `for` and `event` (ignored), and the children changed steps when
+//! a script's text changes in place.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -22,7 +23,6 @@ use madcawl_dom::{HeldNode, NodeId, NodeKind};
 use madcawl_js::{Engine, Root};
 use madcawl_str::{DomString, atom};
 
-use crate::event_loop::Task;
 use crate::host::DomHost;
 use crate::parse::{Loader, Parser};
 
@@ -37,6 +37,8 @@ pub(crate) enum ScriptTask {
     /// The next document of the navigable of this window is here
     /// (`frames.rs`).
     Frame(u64),
+    /// Module graphs may be fetched (`modules.rs`).
+    Modules,
 }
 
 /// Where a script with a source waits.
@@ -73,6 +75,17 @@ pub(crate) struct Pending<E: Engine> {
     pub wait: Wait,
     /// `None` until the fetch ends, then the source or `None`.
     pub result: Option<Option<DomString>>,
+    /// A module script's module, and whether it has a `src`.
+    pub module: Option<(u32, bool)>,
+}
+
+/// How a pending script gets its source.
+pub(crate) enum Fetch {
+    Classic,
+    /// It fails, as a task.
+    Fail,
+    /// Its module graph is fetched (`modules.rs`).
+    Module(u32, bool),
 }
 
 /// A script element's flags from the standard. An element with no
@@ -137,7 +150,7 @@ pub(crate) fn is_script(dom: &madcawl_dom::Dom, n: NodeId) -> bool {
 }
 
 /// A JavaScript MIME type essence, ASCII case-insensitive.
-fn is_js_type(t: &str) -> bool {
+pub(crate) fn is_js_type(t: &str) -> bool {
     const TYPES: [&str; 16] = [
         "application/ecmascript", "application/javascript", "application/x-ecmascript", "application/x-javascript",
         "text/ecmascript", "text/javascript", "text/javascript1.0", "text/javascript1.1", "text/javascript1.2",
@@ -158,15 +171,18 @@ impl<E: Engine> DomHost<E> {
         self.dom.attribute(el, name).map(text)
     }
 
-    /// Whether the element's `type` and `language` make it a classic
-    /// script.
-    fn is_classic(&self, el: NodeId) -> bool {
+    /// What the element's `type` and `language` make it: a classic
+    /// script (false), a module script (true), or neither.
+    fn script_type(&self, el: NodeId) -> Option<bool> {
         match self.script_attr(el, atom!("type")) {
-            Some(t) if !t.is_empty() => is_js_type(t.trim_matches([' ', '\t', '\n', '\x0c', '\r'])),
-            Some(_) => true,
+            Some(t) if !t.is_empty() => {
+                let t = t.trim_matches([' ', '\t', '\n', '\x0c', '\r']);
+                if t.eq_ignore_ascii_case("module") { Some(true) } else { is_js_type(t).then_some(false) }
+            }
+            Some(_) => Some(false),
             None => match self.script_attr(el, atom!("language")) {
-                Some(l) if !l.is_empty() => is_js_type(&format!("text/{l}")),
-                _ => true,
+                Some(l) if !l.is_empty() => is_js_type(&format!("text/{l}")).then_some(false),
+                _ => Some(false),
             },
         }
     }
@@ -196,7 +212,8 @@ impl<E: Engine> DomHost<E> {
         let src = self.script_attr(el, atom!("src"));
         // scripts of other documents, child navigables' too, do not run yet
         let ours = self.dom.owner_document(el) == self.dom.document();
-        let runs = (src.is_some() || !source.is_empty()) && ours && self.dom.is_connected(el) && self.is_classic(el);
+        let ty = self.script_type(el);
+        let runs = (src.is_some() || !source.is_empty()) && ours && self.dom.is_connected(el) && ty.is_some();
         if runs {
             if parser_made {
                 (f.parser, f.force_async) = (true, false);
@@ -204,8 +221,11 @@ impl<E: Engine> DomHost<E> {
             f.started = true;
         }
         self.scripts.flags.insert(el.index(), f);
-        if !runs {
+        if !runs || ty == Some(false) && self.dom.attribute(el, atom!("nomodule")).is_some() {
             return;
+        }
+        if ty == Some(true) {
+            return self.prepare_module(e, el, src, parser_made, f.force_async);
         }
         let Some(src) = src else {
             let url = DomString::from_wtf8(b"inline");
@@ -220,11 +240,12 @@ impl<E: Engine> DomHost<E> {
         };
         let url = DomString::from_wtf8(src.as_bytes());
         // an empty src fails without a fetch, as a task
-        let fetch = !src.is_empty();
-        self.add_pending(e, el, url, if fetch { wait } else { Wait::Soon }, fetch);
+        let fetch = if src.is_empty() { Fetch::Fail } else { Fetch::Classic };
+        self.add_pending(e, el, url, if src.is_empty() { Wait::Soon } else { wait }, fetch);
     }
 
-    fn add_pending(&mut self, e: &mut E, el: NodeId, url: DomString, wait: Wait, fetch: bool) {
+    /// Add a pending script; its id.
+    pub(crate) fn add_pending(&mut self, e: &mut E, el: NodeId, url: DomString, wait: Wait, fetch: Fetch) -> u64 {
         let id = self.scripts.next_id;
         self.scripts.next_id += 1;
         let wrapper = (E::PLACES_WRAPPERS && self.dom.wrapper(el) != 0).then(|| Root::new(self.wrap(e, el)));
@@ -236,10 +257,17 @@ impl<E: Engine> DomHost<E> {
             Wait::InOrder => s.in_order.push_back(id),
             Wait::Soon => s.soon += 1,
         }
-        s.pending.insert(id, Pending { el: held, wrapper, url: url.clone(), wait, result: None });
-        if !fetch {
-            return self.script_fetched(id, None);
+        let module = if let Fetch::Module(m, external) = fetch { Some((m, external)) } else { None };
+        s.pending.insert(id, Pending { el: held, wrapper, url: url.clone(), wait, result: None, module });
+        match fetch {
+            Fetch::Fail => self.script_fetched(id, None),
+            Fetch::Module(..) => {}
+            Fetch::Classic => self.fetch_classic(id, url),
         }
+        id
+    }
+
+    fn fetch_classic(&mut self, id: u64, url: DomString) {
         match self.scripts.loader.as_mut() {
             Some(l) => {
                 // read as UTF-8, whatever the charset or the document's encoding
@@ -248,49 +276,5 @@ impl<E: Engine> DomHost<E> {
             }
             None => self.scripts.requests.push((id, url)),
         }
-    }
-
-    /// Fetch external scripts with `loader`, at once, instead of handing
-    /// out requests.
-    pub fn set_loader(&mut self, loader: Loader) {
-        self.scripts.loader = Some(loader);
-    }
-
-    /// The script sources to fetch since the last call: an id, and the
-    /// `src` value as written.
-    pub fn take_script_requests(&mut self) -> Vec<(u64, DomString)> {
-        std::mem::take(&mut self.scripts.requests)
-    }
-
-    /// The source of request `id` arrived as `text`, or the fetch failed
-    /// (`None`): a task runs what that lets run. A request no element
-    /// waits on any more is ignored.
-    pub fn script_fetched(&mut self, id: u64, text: Option<DomString>) {
-        let Some(p) = self.scripts.pending.get_mut(&id) else { return };
-        if p.result.is_some() {
-            return;
-        }
-        p.result = Some(text);
-        self.event_loop.tasks.push_back(Task::Script(ScriptTask::Fetched(id)));
-    }
-
-    /// Nanoseconds until the window has something to run: 0 with a task
-    /// or a source request waiting, else the next timer's, if any.
-    pub fn next_work_in(&self) -> Option<u64> {
-        let asked = !self.scripts.requests.is_empty() || !self.frames.requests.is_empty() || !self.fetches.requests.is_empty();
-        if asked || !self.event_loop.tasks.is_empty() {
-            return Some(0);
-        }
-        self.event_loop.next_due_in()
-    }
-
-    /// How many script sources are awaited.
-    pub fn scripts_pending(&self) -> usize {
-        self.scripts.pending.values().filter(|p| p.result.is_none()).count()
-    }
-
-    /// Whether the document has loaded: its `load` event fired.
-    pub fn is_loaded(&self) -> bool {
-        self.scripts.phase == crate::scripts::Phase::Complete
     }
 }

@@ -7,7 +7,7 @@
 //! network error ([`DomHost::fetch_done`]); a task then gives it to
 //! whoever asked, if it still waits. At most `MAX_IN_FLIGHT` are asked
 //! for or awaited at once in a host: past that a request fails in a
-//! task, as a network error would.
+//! task, as a network error would, but a module's waits (`modules.rs`).
 
 use std::collections::HashMap;
 
@@ -52,7 +52,8 @@ pub enum Redirect {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchRequest {
     pub id: u64,
-    /// What it is for: `xhr` or `worker`, as a request log shows it
+    /// What it is for: `xhr`, `worker`, `fetch` or `module`, as a request
+    /// log shows it
     pub destination: &'static str,
     pub method: String,
     /// Absolute, HTTP(S)
@@ -92,6 +93,8 @@ pub(crate) enum Owner<E: Engine> {
     Worker(u64),
     /// A `fetch()` (`fetch_call.rs`)
     Fetch(Box<crate::fetch_call::FetchCall<E>>),
+    /// A module of the module map (`modules.rs`)
+    Module(u32),
 }
 
 pub(crate) struct Fetches<E: Engine> {
@@ -136,8 +139,10 @@ impl<E: Engine> DomHost<E> {
         match self.fetches.waiting.remove(&id) {
             Some(Owner::Xhr { wrapper, .. }) => wrapper.release(e),
             Some(Owner::Fetch(call)) => call.release(e),
-            _ => {}
+            Some(Owner::Module(_)) => self.module_fetch_ended(),
+            Some(Owner::Worker(_)) | None => {}
         }
+        self.start_module_fetches();
     }
 
     /// The requests to fetch since the last call.
@@ -164,15 +169,20 @@ impl<E: Engine> DomHost<E> {
     /// The task of a request that ended.
     pub(crate) fn fetch_task(&mut self, e: &mut E, id: u64) {
         let Some(response) = self.fetches.done.remove(&id) else { return };
-        match self.fetches.waiting.remove(&id) {
+        let owner = self.fetches.waiting.remove(&id);
+        // queued modules take the freed slot before a callback can ask again
+        self.start_module_fetches();
+        match owner {
             Some(Owner::Xhr { xhr, wrapper, .. }) => {
                 self.xhr_response(e, xhr, id, response);
                 wrapper.release(e);
             }
             Some(Owner::Worker(w)) => self.worker_script(e, w, response),
             Some(Owner::Fetch(call)) => self.fetch_settled(e, *call, response),
+            Some(Owner::Module(m)) => self.module_fetched(e, m, response),
             None => {}
         }
+        self.start_module_fetches();
     }
 
     /// Window `w` is gone: its requests are not waited on, and its
@@ -199,6 +209,7 @@ impl<E: Engine> DomHost<E> {
     }
 
     pub(crate) fn close_fetches(&mut self, e: &mut E) {
+        self.modules.queue.clear();
         let ids: Vec<u64> = self.fetches.waiting.keys().copied().collect();
         for id in ids {
             self.cancel_fetch(e, id);

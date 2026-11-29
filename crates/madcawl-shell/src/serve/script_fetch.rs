@@ -72,7 +72,7 @@ impl Pending {
     /// What a request script made keeps of its response's head: the
     /// reason phrase and the headers.
     pub(super) fn keep_head(&mut self, head: &Frame) {
-        if matches!(self.what, "xhr" | "worker" | "fetch") {
+        if matches!(self.what, "xhr" | "worker" | "fetch" | "module") {
             self.reason = head.get_str(tag::REASON).unwrap_or("").to_owned();
             self.headers = head.headers();
             self.cors = head.get_num(tag::CORS) == Some(1);
@@ -95,7 +95,7 @@ impl Loader {
             (Stage::Scripts(s), _) | (_, Some(s)) => Some(&s.requests.by_net),
             _ => None,
         };
-        self.inflight.retain(|(id, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker" | "fetch")) || owner.is_some_and(|o| o.contains_key(id)));
+        self.inflight.retain(|(id, p)| !(p.is_done() && matches!(p.what, "xhr" | "worker" | "fetch" | "module")) || owner.is_some_and(|o| o.contains_key(id)));
     }
 
     /// Drops every request the document of `s` and its script made,

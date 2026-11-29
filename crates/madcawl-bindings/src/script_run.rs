@@ -100,7 +100,10 @@ impl<E: Engine> DomHost<E> {
         }
         let el = p.el.id();
         let source = p.result.expect("a ready script");
-        self.execute_script(e, el, source, &p.url, true);
+        match p.module {
+            Some((root, external)) => self.execute_module(e, el, source.is_some(), root, external),
+            None => self.execute_script(e, el, source, &p.url, true),
+        }
         self.dom.let_go(p.el);
         if let Some(w) = p.wrapper {
             w.release(e);
@@ -154,6 +157,7 @@ impl<E: Engine> DomHost<E> {
                 self.check_load();
             }
             ScriptTask::Frame(w) => self.frame_loaded(e, w),
+            ScriptTask::Modules => self.module_jobs_task(e),
             ScriptTask::Load => {
                 self.scripts.phase = Phase::Complete;
                 self.ready_state_changed(e);
@@ -221,6 +225,7 @@ impl<E: Engine> DomHost<E> {
     /// Give back what the scripts still awaited hold, and the parser.
     pub(crate) fn close_scripts(&mut self, e: &mut E) {
         self.drop_parser();
+        self.close_modules(e);
         self.scripts.blocking = None;
         self.scripts.defer.clear();
         self.scripts.in_order.clear();
