@@ -7,7 +7,10 @@
 //! otherwise; while the host has frames stopped, as for a pane no one
 //! sees, callbacks wait and no timer is set. Callbacks asked for during
 //! a frame run in the next one. At most `MAX_WAITING` wait at once;
-//! past that `requestAnimationFrame` throws a TypeError.
+//! past that `requestAnimationFrame` throws a TypeError, unless frames
+//! are stopped: a page no one sees cannot tell, so the request joins a
+//! waiting one of the same function and window, or the oldest waiting
+//! gives way to it.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -108,11 +111,20 @@ impl<E: Engine> DomHost<E> {
     }
 
     /// Ask for `callback` to run in the next frame for window `w`; its
-    /// id, or the callback back with `MAX_WAITING` waiting already.
-    pub(crate) fn request_frame_of(&mut self, callback: Root<E>, w: u64) -> Result<u32, Root<E>> {
+    /// id, or `None` with `MAX_WAITING` waiting already and frames
+    /// running, the callback given back.
+    pub(crate) fn request_frame_of(&mut self, e: &mut E, callback: Root<E>, w: u64) -> Option<u32> {
         let f = &mut self.event_loop.frames;
         if f.waiting.len() >= MAX_WAITING {
-            return Err(callback);
+            if !f.stopped {
+                callback.release(e);
+                return None;
+            }
+            if let Some(c) = f.waiting.iter().find(|c| c.window == w && c.callback.get() == callback.get()) {
+                callback.release(e);
+                return Some(c.id);
+            }
+            f.waiting.pop_front().expect("a full queue").callback.release(e);
         }
         // the standard's callback identifier, a counter that never goes back to 0
         f.last_id = if f.last_id == u32::MAX { 1 } else { f.last_id + 1 };
@@ -121,7 +133,7 @@ impl<E: Engine> DomHost<E> {
         if f.timer.is_none() && !f.stopped {
             self.set_frame_timer();
         }
-        Ok(id)
+        Some(id)
     }
 
     /// Take back callback `id` window `w` asked for, waiting or due in
@@ -188,12 +200,10 @@ fn request_frame<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: E::Value, 
         if !h.window_alive(w) {
             return Ok(0.0);
         }
-        match h.request_frame_of(Root::new(e.retain(cb)), w) {
-            Ok(id) => Ok(f64::from(id)),
-            Err(cb) => {
-                cb.release(e);
-                Err(throw(e, ErrorKind::Type, "too many animation frame callbacks are waiting"))
-            }
+        let cb = Root::new(e.retain(cb));
+        match h.request_frame_of(e, cb, w) {
+            Some(id) => Ok(f64::from(id)),
+            None => Err(throw(e, ErrorKind::Type, "too many animation frame callbacks are waiting")),
         }
     })
 }
