@@ -47,6 +47,9 @@ impl Dom {
             NodeKind::Element,
             "attributes go on an element"
         );
+        if self.style_log.is_some() {
+            self.note_style_attr(i, AttrNamespace::None, local);
+        }
         let cut = self.cut;
         let done = self.set_attr(i, local, value);
         self.cut = cut;
@@ -60,6 +63,9 @@ impl Dom {
     pub fn add_attribute(&mut self, el: NodeId, ns: AttrNamespace, prefix: Option<Atom>, local: Atom, value: &[u8]) -> bool {
         let i = el.index();
         assert_eq!(self.kind_of(i), NodeKind::Element, "attributes go on an element");
+        if self.style_log.is_some() {
+            self.note_style_attr(i, ns, local);
+        }
         let cut = self.cut;
         let done = self.add_attr(i, AttrRef { ns, local, prefix, value });
         self.cut = cut;
@@ -73,6 +79,7 @@ impl Dom {
     /// `set_attribute`.
     pub fn set_attribute_at(&mut self, el: NodeId, k: usize, prefix: Option<Atom>, value: &[u8]) -> bool {
         let i = el.index();
+        self.note_style_attr_at(el, k);
         let cut = self.cut;
         let done = self.replace_attr(i, k, prefix, value);
         self.cut = cut;
@@ -85,6 +92,7 @@ impl Dom {
     /// entries, and the element's id or class list goes with it.
     pub fn remove_attribute(&mut self, el: NodeId, k: usize) {
         let i = el.index();
+        self.note_style_attr_at(el, k);
         let b = self.n(i).attrs;
         let u = self.attrs.remove(b, k);
         self.refund(u.value());

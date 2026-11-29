@@ -163,7 +163,7 @@ impl Page {
             initiator: initiator.as_ref(),
             body_origins: &r.body_origins,
         };
-        let id = net.fetch(&mut self.conn, env.owner, fetch_frame(&nav)).map_err(|e| format!("the network service: {e}"))?;
+        let id = net.navigate(&mut self.conn, env.owner, fetch_frame(&nav)).map_err(|e| format!("the network service: {e}"))?;
         let mut p = Pending::new("document", r.method, r.shown);
         p.mask = r.mask;
         self.retire_scripts();
@@ -181,7 +181,7 @@ impl Page {
         super::watch::stage("network");
         let start = super::scripts::Start { frames_stopped: self.frames_stopped, viewport: (self.width, self.height) };
         let pumped = self.loader.pump(conn, deadline, &mut self.log, &mut self.doc.dom, start);
-        self.after_scripts();
+        let pumped = pumped.and_then(|l| self.after_scripts().map(|()| l));
         let loaded = match pumped {
             Ok(l) => l,
             Err(e) => {
@@ -199,7 +199,8 @@ impl Page {
                 let size = (self.width, self.height);
                 let mut links = HeldSheets(&sheets);
                 let mut doc = Doc::new(p.dom, p.encoding, size, (self.owner, &p.url), &mut links);
-                if self.loader.live.is_some() {
+                if let Some(s) = self.loader.live.as_mut() {
+                    s.page.linked_sheets(&sheets);
                     doc.keep_sheets(sheets);
                 }
                 let status = p.status;

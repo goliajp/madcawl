@@ -11,8 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-/// A one-request-per-connection HTTP server: `/login` sets a plain and an
-/// HttpOnly cookie, `/big` sends `n` bytes, anything else echoes `Cookie`.
+/// A one-request-per-connection HTTP server: `/login` sets a plain and an HttpOnly cookie, `/big` sends `n` bytes, anything else echoes `Cookie`.
 fn http_fixture() -> String {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = l.local_addr().unwrap();
@@ -148,8 +147,7 @@ fn clients_and_requests_in_flight_are_capped() {
     let path = netd(ServerLimits { clients: 1, in_flight: 1, ..ServerLimits::default() });
     let mut a = connect(&path);
     assert_eq!(cookie_get(&mut a, "http://127.0.0.1/"), "");
-    // no read timeout: the server may have closed it already, and macOS
-    // refuses socket options on a socket whose peer is gone (EINVAL)
+    // no read timeout: the server may have closed it already, and macOS refuses socket options on a socket whose peer is gone (EINVAL)
     let mut b = UnixStream::connect(&path).unwrap();
     let mut one = [0u8; 1];
     assert_eq!(b.read(&mut one).unwrap(), 0, "a second client is turned away");
@@ -160,6 +158,7 @@ fn clients_and_requests_in_flight_are_capped() {
     Frame::new(kind::FETCH).num(tag::ID, 2).str(tag::URL, &url).write_to(&mut a).unwrap();
     let e = read(&mut a);
     assert_eq!((e.kind, e.get_num(tag::ID)), (kind::ERROR, Some(2)));
+    assert_eq!(e.get_num(tag::BUSY), Some(1), "marked as one that may be sent again");
     drop(silent);
     let _ = std::fs::remove_file(&path);
 }

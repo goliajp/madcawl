@@ -127,7 +127,7 @@ interface PerformanceMeasure : PerformanceEntry {
 // marks and measures neither: its callback is never called and observe
 // only checks its options. The
 // callback and the PerformanceObserverInit dictionary are given as any;
-// the static supportedEntryTypes is not bound yet
+// the static supportedEntryTypes is bound by hand (performance_observer.rs)
 [Exposed=*, Side]
 interface PerformanceObserver {
   constructor(any callback);

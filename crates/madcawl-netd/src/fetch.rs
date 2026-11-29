@@ -100,6 +100,9 @@ impl Sink for Frames<'_> {
     }
 }
 
+/// Runs the fetch up to its last frame, END or ERROR, which is given
+/// back unsent: the caller lets go of the request's admission first, so
+/// the client may send its next request as soon as it reads that frame.
 pub(crate) fn run_fetch(
     client: &Client,
     w: &Writer,
@@ -108,11 +111,11 @@ pub(crate) fn run_fetch(
     cancel: Arc<Cancel>,
     downloads: Option<&Downloads>,
     navigated: Option<Navigated>,
-) -> io::Result<()> {
+) -> io::Result<Frame> {
     let forced = frame.get_num(tag::DOWNLOAD).unwrap_or(0) != 0;
     let mut req = match request_of(frame) {
         Ok(r) => r,
-        Err(e) => return send(w, &error(id, &e)),
+        Err(e) => return Ok(error(id, &e)),
     };
     req.cancel = Some(cancel.clone());
     let navigated = navigated.filter(|_| req.navigation).map(|n| n.nested(req.nested));
@@ -128,13 +131,13 @@ pub(crate) fn run_fetch(
             if let NetError::Untrusted(reason) = &e {
                 eprintln!("madcawl-netd: {}: certificate not trusted: {reason}", req.url);
             }
-            return send(w, &error(id, &e.to_string()));
+            return Ok(error(id, &e.to_string()));
         }
     };
     if !downloaded {
         out.flush()?;
     }
-    send(w, &Frame::new(kind::END).num(tag::ID, id))
+    Ok(Frame::new(kind::END).num(tag::ID, id))
 }
 
 #[cfg(test)]

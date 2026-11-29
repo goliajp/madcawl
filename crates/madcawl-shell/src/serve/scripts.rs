@@ -54,6 +54,10 @@ pub trait ScriptPage {
     fn fetches(&mut self) -> Vec<ScriptFetch>;
     /// Request `id` ended with `response`, or `None` for a network error.
     fn fetch_done(&mut self, id: u64, response: Option<ScriptResponse>);
+    /// The requests `fetches` gave that script aborted since the last call.
+    fn aborted(&mut self) -> Vec<u64> {
+        Vec::new()
+    }
     /// Run the tasks that are ready, at most `max`, and none after
     /// `until` once one ran (a task script runs past it is stopped only
     /// by the time limit); whether the window's `load` has fired, and
@@ -83,6 +87,12 @@ pub trait ScriptPage {
     /// The viewport is `size` CSS px from now on: what media queries are
     /// evaluated against.
     fn resize(&mut self, _size: (f32, f32)) {}
+    /// The document's linked stylesheets, by `href` as written, which
+    /// computed styles script reads take from now on.
+    fn linked_sheets(&mut self, _sheets: &HashMap<String, Vec<u8>>) {}
+    /// Stylesheets script linked came (`true`) or failed, by `href` as
+    /// written: their links' `load` or `error` fire in the next turn.
+    fn sheets_loaded(&mut self, _done: &[(String, bool)]) {}
     /// Close the engine's host on `dom`, the document it ran on, which
     /// stays the page's as script left it: the counts its wrappers held
     /// are given back.

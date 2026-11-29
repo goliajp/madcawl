@@ -1,6 +1,7 @@
 //! What script did that the embedder is told of and the host did not
-//! act on: exceptions nothing caught and navigations not followed, in
-//! the order they happened, the last [`MAX_NOTES`] of them. Kept for the
+//! act on: exceptions nothing caught, `console.error` and `console.warn`
+//! calls and navigations not followed, in the order they happened, the
+//! last [`MAX_NOTES`] of them. Kept for the
 //! embedder, which decides where they go: they may hold URLs, and so
 //! what a page put in them.
 
@@ -28,6 +29,8 @@ pub enum Note {
     NavigationTooLong,
     /// An iframe got no navigable: as many as a host keeps were alive.
     FrameLimit,
+    /// A `console.error` or `console.warn` call (`console.rs`).
+    Console(crate::console::ConsoleCall),
 }
 
 impl fmt::Display for Note {
@@ -37,6 +40,8 @@ impl fmt::Display for Note {
             Note::Navigation(n) => write!(f, "navigation not followed: {n}"),
             Note::NavigationTooLong => f.write_str("navigation not followed: URL over 2 MiB"),
             Note::FrameLimit => write!(f, "iframe left without a document: {} are alive", crate::frames::MAX_FRAMES),
+            Note::Console(c) if c.stack.is_empty() => write!(f, "console.{}: {}", c.level, c.text),
+            Note::Console(c) => write!(f, "console.{}: {} stack: {}", c.level, c.text, c.stack),
         }
     }
 }
@@ -75,6 +80,11 @@ impl<E: Engine> DomHost<E> {
     }
 
     pub(crate) fn note(&mut self, n: Note) {
+        let consoles = || self.notes.0.iter().filter(|n| matches!(n, Note::Console(_)));
+        if matches!(n, Note::Console(_)) && consoles().count() == crate::console::MAX_CONSOLE_NOTES {
+            let oldest = self.notes.0.iter().position(|n| matches!(n, Note::Console(_))).expect("one counted");
+            self.notes.0.remove(oldest);
+        }
         if self.notes.0.len() == MAX_NOTES {
             self.notes.0.pop_front();
         }

@@ -42,7 +42,7 @@ pub use download::{Downloads, is_attachment, renders, sanitize, suggested};
 pub use guard::{Guard, TOKEN_LEN};
 pub use profile::{Loaded, Profile, ProfileError};
 
-use admit::{Shared, Slot, admit};
+use admit::{BUSY, Shared, Slot, admit};
 use fetch::run_fetch;
 use guard::{Binding, Screened};
 use hello::read_next;
@@ -219,15 +219,19 @@ fn serve_client(stream: UnixStream, slot: Slot, service: &Service, shared: &Shar
                 let held = match admit(&mine, shared, &limits, body) {
                     Ok(h) => h,
                     Err(why) => {
-                        send(&writer, &error(id, why))?;
+                        let e = error(id, why);
+                        send(&writer, &if why == BUSY { e.num(tag::BUSY, 1) } else { e })?;
                         continue;
                     }
                 };
                 let (client, w, c, d) = (client.clone(), writer.clone(), cancel.0.clone(), service.downloads.clone());
                 let navigated = service.guard.as_ref().and_then(|g| binding.navigations(g));
                 let spawned = std::thread::Builder::new().name("netd-fetch".into()).spawn(move || {
-                    let _held = held;
-                    let _ = run_fetch(&client, &w, id, frame, c, d.as_deref(), navigated);
+                    let last = run_fetch(&client, &w, id, frame, c, d.as_deref(), navigated);
+                    drop(held);
+                    if let Ok(f) = last {
+                        let _ = send(&w, &f);
+                    }
                 });
                 if let Err(e) = spawned {
                     send(&writer, &error(id, &format!("cannot start the request: {e}")))?;

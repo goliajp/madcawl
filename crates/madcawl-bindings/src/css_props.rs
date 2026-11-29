@@ -48,6 +48,9 @@ fn names(property: &str) -> impl Iterator<Item = String> {
 fn get<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, k: usize) -> Owned<E::Value> {
     run(e, h, |e, h| {
         let r = this_side(e, h, this, &CSSStyleDeclarationClass::<E>::DEF, "CSSStyleDeclaration property getter")?;
+        if let Some(v) = h.computed_value(r, property_names()[k]) {
+            return Ok(v);
+        }
         Ok(h.served_value(r, k as u32, |d| {
             let mut out = String::new();
             d.value(property_names()[k], &mut out);
@@ -86,7 +89,7 @@ unsafe extern "C" fn set_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u
 impl<E: Engine> DomHost<E> {
     /// Define the property attributes on the prototype, once.
     pub(crate) fn define_css_properties(&mut self, e: &mut E) {
-        if std::mem::replace(&mut self.css_properties, true) {
+        if std::mem::replace(&mut self.css.properties, true) {
             return;
         }
         let iface = e.interface_object(self.realm, &CSSStyleDeclarationClass::<E>::DEF);

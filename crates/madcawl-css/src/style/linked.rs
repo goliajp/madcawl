@@ -1,6 +1,7 @@
 //! A document's styles from its stylesheets, inline and linked, the
 //! linked ones parsed once through a `SheetCache` and found there before
-//! their bytes are read when the loader can name them.
+//! their bytes are read when the loader can name them; and a cascade that
+//! owns its stylesheets, kept to restyle a document as it changes.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -13,8 +14,8 @@ use crate::bytes::decode_stylesheet_borrowed;
 use crate::sheet::Stylesheet;
 
 use super::{
-    Cascade, Device, Origin, Scope, SheetCache, SheetSource, Styles, matches_media, sheet_sources,
-    ua_sheet,
+    Cascade, Change, Device, ElementStates, Origin, Restyled, Scope, SheetCache, SheetSource, Styles,
+    matches_media, sheet_sources, ua_sheet,
 };
 
 /// Where a page's linked stylesheets come from.
@@ -47,7 +48,21 @@ pub fn style_document_cached(
     cache: &SheetCache,
     scope: Scope,
 ) -> Styles {
-    style_with(dom, device, &mut |source, applies| {
+    let sheets = document_sheets_cached(dom, device, encoding, links, cache, scope);
+    cascade(device, &sheets).compute(dom)
+}
+
+/// The author stylesheets `style_document_cached` styles `dom` with, in
+/// order.
+pub fn document_sheets_cached(
+    dom: &Dom,
+    device: Device,
+    encoding: Encoding,
+    links: &mut dyn LinkedSheets,
+    cache: &SheetCache,
+    scope: Scope,
+) -> Vec<Arc<Stylesheet>> {
+    sheets_with(dom, device, &mut |source, applies| {
         if !applies {
             return None;
         }
@@ -109,6 +124,15 @@ fn style_with(
     device: Device,
     sheet: &mut dyn FnMut(SheetSource, bool) -> Option<Arc<Stylesheet>>,
 ) -> Styles {
+    let sheets = sheets_with(dom, device, sheet);
+    cascade(device, &sheets).compute(dom)
+}
+
+fn sheets_with(
+    dom: &Dom,
+    device: Device,
+    sheet: &mut dyn FnMut(SheetSource, bool) -> Option<Arc<Stylesheet>>,
+) -> Vec<Arc<Stylesheet>> {
     let mut sheets = Vec::new();
     for s in sheet_sources(dom) {
         let media = match &s {
@@ -121,10 +145,53 @@ fn style_with(
             sheets.push(sheet);
         }
     }
+    sheets
+}
+
+/// The user agent stylesheet, then `sheets` as the author's.
+fn cascade(device: Device, sheets: &[Arc<Stylesheet>]) -> Cascade<'_> {
     let mut c = Cascade::new(device);
     c.add(ua_sheet(), Origin::UserAgent);
-    for s in &sheets {
+    for s in sheets {
         c.add(s, Origin::Author);
     }
-    c.compute(dom)
+    c
+}
+
+/// A cascade over the user agent stylesheet and author stylesheets it
+/// owns, which never change: styles it made it restyles incrementally.
+pub struct KeptCascade {
+    // declared first, so dropped before the sheets it borrows
+    cascade: Cascade<'static>,
+    sheets: Vec<Arc<Stylesheet>>,
+    device: Device,
+}
+
+impl KeptCascade {
+    pub fn new(device: Device, sheets: Vec<Arc<Stylesheet>>) -> Self {
+        let mut c: Cascade<'static> = Cascade::new(device);
+        c.add(ua_sheet(), Origin::UserAgent);
+        for s in &sheets {
+            // SAFETY: the sheet lives in an `Arc` this value holds, unchanged,
+            // until after the cascade is dropped (declared first), and only
+            // owned values leave the cascade (styles, restyle counts)
+            c.add(unsafe { &*Arc::as_ptr(s) }, Origin::Author);
+        }
+        KeptCascade { cascade: c, sheets, device }
+    }
+
+    /// Whether it is over `sheets`, the same parsed sheets in the same
+    /// order, for `device`.
+    pub fn is_over(&self, device: Device, sheets: &[Arc<Stylesheet>]) -> bool {
+        self.device == device && self.sheets.len() == sheets.len() && self.sheets.iter().zip(sheets).all(|(a, b)| Arc::ptr_eq(a, b))
+    }
+
+    pub fn compute(&self, dom: &Dom) -> Styles {
+        self.cascade.compute(dom)
+    }
+
+    /// `Cascade::restyle` of styles it made.
+    pub fn restyle(&self, dom: &Dom, styles: &mut Styles, states: &ElementStates, changes: &[Change]) -> Restyled {
+        self.cascade.restyle(dom, styles, states, changes)
+    }
 }

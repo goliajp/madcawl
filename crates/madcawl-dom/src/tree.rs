@@ -87,9 +87,12 @@ impl Dom {
         if matches!(change, Change::Inserted(_) | Change::Removed { .. }) {
             self.versions.tree += 1;
         }
-        // one predictable branch while nothing observes
+        // one predictable branch each while nothing observes
         if self.observer.is_some() {
             self.record(&change);
+        }
+        if self.style_log.is_some() {
+            self.log_style(&change);
         }
         let node = match change {
             Change::Inserted(n) => {

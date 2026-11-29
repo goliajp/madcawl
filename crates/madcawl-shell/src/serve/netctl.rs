@@ -4,7 +4,6 @@
 use std::collections::VecDeque;
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -74,9 +73,9 @@ impl Control {
         }
     }
 
-    fn send(&mut self, f: Frame) -> io::Result<u64> {
+    fn send(&mut self, mut f: Frame) -> io::Result<u64> {
         self.next_id += 1;
-        write_with_id(&mut self.s, f, self.next_id)?;
+        write_with_id(&mut self.s, &mut f, self.next_id)?;
         Ok(self.next_id)
     }
 
@@ -150,48 +149,8 @@ impl ControlLock {
     }
 }
 
-/// One page's connection to the network service: frames out, and frames
-/// in as they arrive, kept whole across reads that time out.
-pub struct NetConn {
-    pub(super) s: UnixStream,
-    pub(super) buf: Vec<u8>,
-    pub(super) token: Vec<u8>,
-    next_id: u64,
-}
-
-impl NetConn {
-    /// Connects to the service at `socket` and opens the connection with
-    /// HELLO and the registration `token`, waiting until `by` for the
-    /// service to take it.
-    pub(super) fn open(socket: &Path, token: Vec<u8>, write_wait: Duration, by: Instant) -> io::Result<NetConn> {
-        let mut s = UnixStream::connect(socket)?;
-        s.set_write_timeout(Some(write_wait))?;
-        let mut conn = NetConn { s: s.try_clone()?, buf: Vec::new(), token, next_id: 1 };
-        Frame::new(kind::HELLO).num(tag::ID, 0).bytes(tag::TOKEN, &conn.token).write_to(&mut s)?;
-        match conn.next(by)? {
-            Some(f) if f.kind == kind::HELLO && f.get_num(tag::OK) == Some(1) => Ok(conn),
-            Some(_) => Err(io::Error::other("the network service refused the host's connection")),
-            None => Err(io::Error::new(io::ErrorKind::TimedOut, "the network service did not take the connection in time")),
-        }
-    }
-
-    /// Sends a FETCH; its id.
-    pub fn fetch(&mut self, f: Frame) -> io::Result<u64> {
-        let id = self.next_id;
-        self.next_id += 1;
-        write_with_id(&mut self.s, f, id)?;
-        Ok(id)
-    }
-
-    /// The next frame, or `None` once `deadline` passes with no whole
-    /// frame in.
-    pub fn next(&mut self, deadline: Instant) -> io::Result<Option<Frame>> {
-        read_frame(&mut self.s, &mut self.buf, deadline)
-    }
-}
-
 /// Sends `f` with `id` as its only id.
-pub(super) fn write_with_id(s: &mut UnixStream, mut f: Frame, id: u64) -> io::Result<()> {
+pub(super) fn write_with_id(s: &mut UnixStream, f: &mut Frame, id: u64) -> io::Result<()> {
     f.fields.retain(|(t, _)| *t != tag::ID);
     f.fields.insert(0, (tag::ID, varint(id)));
     let mut out = Vec::new();

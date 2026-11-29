@@ -68,11 +68,9 @@ pub mod tag {
     pub const BODY: u8 = 5;
     /// on FETCH: 1 a navigation, `NESTED_NAVIGATION` an iframe's
     pub const NAVIGATION: u8 = 6;
-    /// the URL of the document that made the request; one of an opaque
-    /// origin (`about:blank`) for a document whose origin is opaque
+    /// the URL of the document that made the request; one of an opaque origin (`about:blank`) for a document whose origin is opaque
     pub const INITIATOR: u8 = 7;
-    /// 0 omits cookies, 1 includes them, 2 includes them only on hops of
-    /// the initiator's origin
+    /// 0 omits cookies, 1 includes them, 2 includes them only on hops of the initiator's origin
     pub const CREDENTIALS: u8 = 8;
     pub const REDIRECT: u8 = 9;
     pub const STATUS: u8 = 10;
@@ -95,13 +93,14 @@ pub mod tag {
     pub const CORS: u8 = 26;
     pub const TOKEN: u8 = 32;
     pub const COUNT: u8 = 33;
-    /// on an ERROR: the network process refused what the content process
-    /// claimed
+    /// on an ERROR: the network process refused what the content process claimed
     pub const REFUSED: u8 = 34;
     /// the cookie partition a registration or a frame is in; on a frame
     /// from a content process it must be its registration's, and the
     /// network process sets it to that
     pub const PARTITION: u8 = 35;
+    /// on an ERROR: the network process had no room for the request and started none of it, so it may be sent again once another ends
+    pub const BUSY: u8 = 36;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -66,19 +66,18 @@ pub struct Dom {
     pub(crate) stopped: bool,
     /// Nodes whose count reached 0, for `free_dead`.
     pub(crate) zero: Vec<u32>,
-    /// Nodes whose count dropped and stayed above 0 outside every
-    /// document, each once (`SUSPECTED`), for `take_suspects`.
+    /// Nodes whose count dropped and stayed above 0 outside every document, each once (`SUSPECTED`), for `take_suspects`.
     pub(crate) suspects: Vec<u32>,
     /// The counts host handles hold, by node index (`HeldNode`).
     pub(crate) held: HashMap<u32, u32>,
-    /// Script or the host has held nodes by count: `reclaim`, which frees
-    /// by reach and tells no one, may no longer run.
+    /// Script or the host has held nodes by count: `reclaim`, which frees by reach and tells no one, may no longer run.
     pub(crate) by_count: bool,
     /// The change record of an observer, when one asked (`observe.rs`)
     pub(crate) observer: Option<Box<crate::observe::Observer>>,
-    /// The nodes inserted or removed, once the bindings track them
-    /// (`moves.rs`).
+    /// The nodes inserted or removed, once the bindings track them (`moves.rs`).
     pub(crate) moves: Option<Vec<u32>>,
+    /// The changes computed styles kept across them need (`style_log.rs`)
+    pub(crate) style_log: Option<Box<crate::style_log::StyleLog>>,
     /// Counts insertions, removals and `class` changes (`tree.rs`).
     pub(crate) versions: crate::tree::Versions,
     /// The iframes the parser finished, while the bindings ask
@@ -131,6 +130,7 @@ impl Dom {
             by_count: false,
             observer: None,
             moves: None,
+            style_log: None,
             versions: crate::tree::Versions::default(),
             parsed_frames: None,
         };

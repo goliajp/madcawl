@@ -262,3 +262,14 @@ pub(crate) fn shorts() -> &'static Shorts {
 pub(crate) fn short(name: &str) -> Option<Short> {
     shorthand::by_name(name)
 }
+
+/// The longhands of shorthand `name` (ASCII lowercase) by name, in the
+/// order a declaration block takes them; `None` for any other name.
+pub fn shorthand_longhands(name: &str) -> Option<Vec<&'static str>> {
+    let names = shorts().find(short(name)?).longs.iter().map(|w| match w {
+        What::Prop(p) => p.name(),
+        What::Logical(l) => logical_css_name(*l),
+        What::Custom(_) => unreachable!("a shorthand sets no custom property"),
+    });
+    Some(names.collect())
+}

@@ -4,7 +4,7 @@
 //! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
 //! functions (`event_loop/frames.rs`), `atob` and `btoa`, `matchMedia`
-//! (`media.rs`), and the window's EventTarget members
+//! (`media.rs`), `getComputedStyle` (`computed_style.rs`), and the window's EventTarget members
 //! (`window_events.rs`): plain properties, but for the accessors of
 //! `objects.rs`, and the functions host functions made at run time.
 
@@ -118,6 +118,8 @@ impl<E: Engine> DomHost<E> {
         self.install_functions(e, self.realm, global.get(), 0);
         self.install_length(e, self.realm, global.get(), 0);
         self.install_objects(e, global.get());
+        self.install_console(e, global.get());
+        self.install_observer_statics(e, global.get());
         self.install_module_loader(e);
         e.release(global);
         self.settle(e);
@@ -126,7 +128,7 @@ impl<E: Engine> DomHost<E> {
     /// The functions of window `w` (`frames.rs`), whose global of
     /// `realm` is `global`: each gets `w` as its data word.
     pub(crate) fn install_functions(&mut self, e: &mut E, realm: E::Realm, global: Value<E>, w: u64) {
-        let functions: [(&'static str, u8, HostFn); 14] = [
+        let functions: [(&'static str, u8, HostFn); 15] = [
             ("addEventListener", 2, crate::window_events::add_listener_abi::<E>),
             ("removeEventListener", 2, crate::window_events::remove_listener_abi::<E>),
             ("dispatchEvent", 1, crate::window_events::dispatch_abi::<E>),
@@ -141,6 +143,7 @@ impl<E: Engine> DomHost<E> {
             ("atob", 1, crate::base64::atob_abi::<E>),
             ("btoa", 1, crate::base64::btoa_abi::<E>),
             ("matchMedia", 1, crate::media::match_media_abi::<E>),
+            ("getComputedStyle", 1, crate::computed_style::get_computed_style_abi::<E>),
         ];
         for (name, length, f) in functions {
             // SAFETY: every function here reads its context as E and DomHost<E>
