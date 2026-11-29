@@ -90,8 +90,7 @@ fn the_other_members_report_an_online_mac_with_no_plugins_touch_or_pdf_viewer() 
     let mut p = Page::new();
     let read = "[navigator.onLine, navigator.javaEnabled(), navigator.pdfViewerEnabled, navigator.maxTouchPoints, navigator.webdriver].join()";
     assert_eq!(p.eval(read), "true,false,false,0,true");
-    let n: u32 = p.eval("navigator.hardwareConcurrency").parse().unwrap();
-    assert_eq!(n as usize, std::thread::available_parallelism().unwrap().get());
+    assert_eq!(p.eval("navigator.hardwareConcurrency"), "8");
     assert_eq!(p.eval("Navigator.prototype.javaEnabled.length"), "0");
     let own = "['userAgent', 'languages', 'webdriver', 'hardwareConcurrency'].map((k) => typeof Object.getOwnPropertyDescriptor(Navigator.prototype, k).get).join()";
     assert_eq!(p.eval(own), "function,function,function,function");

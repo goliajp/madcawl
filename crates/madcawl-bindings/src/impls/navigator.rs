@@ -103,10 +103,11 @@ pub(crate) fn pdf_viewer_enabled<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: Si
     Ok(false)
 }
 
-/// The logical processors the system reports; the standard lets a user
-/// agent report fewer, so 1 when it reports none.
+/// A fixed 8, not the machine's count: the real count lets sites tell
+/// machines apart, and the standard lets a user agent report a number
+/// other than the processors it has.
 pub(crate) fn hardware_concurrency<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: SideRef) -> Result<u32, Thrown> {
-    Ok(std::thread::available_parallelism().map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX)))
+    Ok(8)
 }
 
 /// No touch input.
