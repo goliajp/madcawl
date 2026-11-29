@@ -25,4 +25,4 @@ pub mod wire;
 
 pub use alt_url::Url;
 pub use error::NetError;
-pub use fetch::{Client, Config, Redirect, Request, Response};
+pub use fetch::{Client, Config, Redirect, Request, Response, USER_AGENT};

@@ -26,12 +26,36 @@ interface Location {
   DOMString toString();
 };
 
-// The HTML Standard's Navigator with only cookieEnabled bound: true for
-// a document that is not cookie-averse (an HTTP(S) URL, with a cookie
-// store from the embedder), false otherwise, as for an opaque origin
+// The HTML Standard's Navigator: NavigatorID in the WebKit compatibility
+// mode, its userAgent the string the embedder's requests carry;
+// NavigatorLanguage, NavigatorOnLine, NavigatorCookies, javaEnabled and
+// pdfViewerEnabled of NavigatorPlugins (plugins and mimeTypes are not
+// bound yet), and NavigatorConcurrentHardware; maxTouchPoints of Pointer
+// Events and webdriver of WebDriver, true as the page is under automation.
+// cookieEnabled is true for a document that is not cookie-averse (an
+// HTTP(S) URL, with a cookie store from the embedder), false otherwise,
+// as for an opaque origin. languages, a FrozenArray<DOMString>, is given
+// as any
 [Exposed=Window, Side]
 interface Navigator {
+  readonly attribute DOMString appCodeName;
+  readonly attribute DOMString appName;
+  readonly attribute DOMString appVersion;
+  readonly attribute DOMString platform;
+  readonly attribute DOMString product;
+  readonly attribute DOMString productSub;
+  readonly attribute DOMString userAgent;
+  readonly attribute DOMString vendor;
+  readonly attribute DOMString vendorSub;
+  readonly attribute DOMString language;
+  readonly attribute any languages;
+  readonly attribute boolean onLine;
   readonly attribute boolean cookieEnabled;
+  boolean javaEnabled();
+  readonly attribute boolean pdfViewerEnabled;
+  readonly attribute unsigned long long hardwareConcurrency;
+  readonly attribute long maxTouchPoints;
+  readonly attribute boolean webdriver;
 };
 
 // scrollRestoration is not bound yet; go's delta has no written default,

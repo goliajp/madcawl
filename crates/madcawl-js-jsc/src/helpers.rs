@@ -36,6 +36,7 @@ pub(crate) enum Helper {
     Clone = 27,
     Json = 28,
     React = 29,
+    Freeze = 30,
 }
 
 impl Helper {
@@ -43,7 +44,7 @@ impl Helper {
     /// up to `LAST_OF_WINDOW`, and `DATA_HELPERS` the rest.
     pub(crate) const LAST_OF_FIRST: Helper = Helper::Lazy;
     pub(crate) const LAST_OF_WINDOW: Helper = Helper::CrossOrigin;
-    pub(crate) const LAST: Helper = Helper::React;
+    pub(crate) const LAST: Helper = Helper::Freeze;
 }
 
 // Page script runs in the realm and may replace any global or

@@ -237,6 +237,13 @@ pub trait Builtins {
         }
     }
 
+    /// `obj`, an object the host made, frozen by `realm`'s own
+    /// `Object.freeze`, as it was before any page script. `false` when it
+    /// threw, which it does only when script is halted.
+    fn freeze(&mut self, realm: <Self as Engine>::Realm, obj: <Self as Engine>::Value) -> bool
+    where
+        Self: Engine;
+
     /// Make `name` of `obj` an enumerable accessor property of `get` and
     /// `set` (borrowed functions; undefined for no setter), not
     /// configurable when `unforgeable`. `false` when it threw.

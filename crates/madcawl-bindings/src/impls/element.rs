@@ -15,7 +15,7 @@ pub(crate) use super::attributes::{
     set_class_name, set_id, toggle_attribute,
 };
 pub(crate) use super::markup::{inner_html, outer_html, set_inner_html, set_outer_html};
-pub(crate) use super::parent::{closest, matches, matches as webkit_matches_selector, query_selector, query_selector_all};
+pub(crate) use super::parent::{append, closest, matches, matches as webkit_matches_selector, prepend, query_selector, query_selector_all};
 
 /// The element's `classList`: the same object while the element lives.
 pub(crate) fn class_list<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<crate::side::SideRef, Thrown> {

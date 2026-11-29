@@ -138,6 +138,14 @@ impl Builtins for Jsc {
         }
         ok
     }
+
+    fn freeze(&mut self, realm: Realm, obj: Value) -> bool {
+        let ok = self.call_helper(self.index(realm), Helper::Freeze, &[obj]).is_ok();
+        if !ok {
+            self.after_stop();
+        }
+        ok
+    }
 }
 
 // whether its one argument is a platform object: a wrapper, of a class
