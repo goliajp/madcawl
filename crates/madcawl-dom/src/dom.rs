@@ -11,9 +11,7 @@ use crate::arena::{Arena, SLOTS};
 use crate::attrs::AttrHeap;
 use crate::classes::Tables;
 pub use crate::limits::{HEADROOM, Limits, Refused};
-use crate::node::{
-    IN_DOCUMENT, INERT, KIND_MASK, NS_MASK, NS_SHIFT, Node, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
-};
+use crate::node::{IN_DOCUMENT, INERT, KIND_MASK, NS_MASK, NS_SHIFT, Node, NodeKind};
 use crate::short::ShortStrings;
 use crate::text::Tail;
 use crate::tree::Rare;
@@ -270,11 +268,12 @@ impl Dom {
     }
 
     pub fn quirks_mode(&self) -> QuirksMode {
-        match (self.n(self.doc).flags & QUIRKS_MASK) >> QUIRKS_SHIFT {
-            0 => QuirksMode::NoQuirks,
-            1 => QuirksMode::LimitedQuirks,
-            _ => QuirksMode::Quirks,
-        }
+        self.quirks_mode_of(NodeId::at(self.doc))
+    }
+
+    /// The quirks mode of document `doc`, the main one or another.
+    pub fn quirks_mode_of(&self, doc: NodeId) -> QuirksMode {
+        crate::node::quirks(self.n(doc.index()).flags)
     }
 
     pub fn is_connected(&self, n: NodeId) -> bool {

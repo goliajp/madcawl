@@ -1,5 +1,5 @@
 //! `document.readyState` with its `readystatechange` events, `title` and
-//! `defaultView`, on JavaScriptCore.
+//! `defaultView`, and `compatMode`, on JavaScriptCore.
 
 use madcawl_bindings::DomHost;
 use madcawl_dom::Dom;
@@ -87,4 +87,20 @@ window.addEventListener('load', () => log.push('load'));</script><script defer s
     e.release(r);
     assert_eq!(String::from_utf8(b).unwrap(), "rs:interactive,defer,dcl,rs:complete,load");
     h.close(&mut e);
+}
+
+#[test]
+fn compat_mode_follows_the_quirks_mode_the_parser_set() {
+    let mode = "return document.compatMode;";
+    assert_eq!(run("<!doctype html><p>", mode), "CSS1Compat");
+    assert_eq!(run("<p>", mode), "BackCompat");
+    let limited = "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"><p>";
+    assert_eq!(run(limited, mode), "CSS1Compat", "limited quirks");
+}
+
+#[test]
+fn an_iframe_document_has_its_own_compat_mode() {
+    let html = "<p><iframe srcdoc='<!doctype html><p>x'></iframe>";
+    let src = "const d = document.querySelector('iframe').contentDocument; return [document.compatMode, d.compatMode].join();";
+    assert_eq!(run(html, src), "BackCompat,CSS1Compat");
 }

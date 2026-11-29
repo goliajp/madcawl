@@ -17,6 +17,8 @@ HTMLScriptElement,Event,NodeList,HTMLCollection,Location,History,Crypto,Performa
 fn page() -> (Jsc, DomHost<Jsc>) {
     let mut e = Jsc::new();
     let mut h = DomHost::new(&mut e, Dom::new());
+    // an origin with storage, which reading every global may then do
+    assert!(h.set_url("https://a.test/"));
     h.install_window(&mut e);
     h.use_virtual_time();
     h.parse_document(&mut e, b"<p>x</p>");

@@ -1,13 +1,20 @@
 //! The framework entry points the adapter uses that the system exports
 //! but the SDK headers do not declare, looked up by name. Each is one
 //! of the list the architecture allows; [`check`] says which are
-//! missing, so that a content process refuses to start instead of
-//! failing later.
+//! missing, so that a content process refuses to start when a required
+//! one is, instead of failing later.
 //!
+//! Required:
 //! - `JSContextGroupSetExecutionTimeLimit`: the watchdog that stops
 //!   running script when another thread asks ([`install_watchdog`]).
 //! - `JSObjectSetPrivateProperty`: a property script cannot see, on a
 //!   wrapper, that holds its members ([`set_private_property`]).
+//!
+//! Optional, for diagnostics only:
+//! - `JSObjectGetProxyTarget`: whether an object is a proxy, so that a
+//!   console note describes it without running a trap ([`proxy_target`]);
+//!   without it console notes and the text of uncaught exceptions
+//!   describe every object that is no error, node or event as "an object".
 
 use std::ffi::{CStr, c_void};
 use std::sync::atomic::Ordering;
@@ -21,6 +28,22 @@ type SetTimeLimit = unsafe extern "C" fn(JSContextGroupRef, f64, Option<ShouldTe
 const SET_TIME_LIMIT: &CStr = c"JSContextGroupSetExecutionTimeLimit";
 const SET_PRIVATE_PROPERTY: &CStr = c"JSObjectSetPrivateProperty";
 type SetPrivateProperty = unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef, JSValueRef) -> bool;
+const PROXY_TARGET: &CStr = c"JSObjectGetProxyTarget";
+/// The target of a proxy (also a revoked one) or of the global object's
+/// proxy, null for any other object.
+pub(crate) type ProxyTarget = unsafe extern "C" fn(JSObjectRef) -> JSObjectRef;
+
+/// Whether the adapter can run script without an entry point.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Need {
+    Required,
+    /// Used for diagnostics only.
+    Optional,
+}
+
+/// Every entry point of the list, each with its mark.
+const ENTRIES: [(&CStr, Need); 3] =
+    [(SET_TIME_LIMIT, Need::Required), (SET_PRIVATE_PROPERTY, Need::Required), (PROXY_TARGET, Need::Optional)];
 
 /// How often running script looks at the interrupt flags, in seconds of
 /// the thread's CPU time: the bound on how long a stop request waits,
@@ -38,14 +61,43 @@ fn lookup(name: &CStr) -> *mut c_void {
     unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) }
 }
 
-/// The names of the entry points the adapter needs and the system does
-/// not export; empty when all are there.
-pub fn check() -> Vec<&'static str> {
-    [SET_TIME_LIMIT, SET_PRIVATE_PROPERTY]
-        .into_iter()
-        .filter(|n| lookup(n).is_null())
-        .map(|n| n.to_str().expect("an ASCII name"))
-        .collect()
+/// The entry points of the list the system does not export.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Missing {
+    /// Needed to run script at all: a content process without one
+    /// refuses to start.
+    pub required: Vec<&'static str>,
+    /// Needed only for diagnostics: the adapter works without them.
+    pub optional: Vec<&'static str>,
+}
+
+/// Which of the entry points of the list the system does not export.
+pub fn check() -> Missing {
+    missing_in(lookup)
+}
+
+fn missing_in(find: impl Fn(&CStr) -> *mut c_void) -> Missing {
+    let mut m = Missing::default();
+    for (name, need) in ENTRIES.into_iter().filter(|(n, _)| find(n).is_null()) {
+        let name = name.to_str().expect("an ASCII name");
+        match need {
+            Need::Required => m.required.push(name),
+            Need::Optional => m.optional.push(name),
+        }
+    }
+    m
+}
+
+/// The proxy-target entry point, `None` when the system does not
+/// export it.
+pub(crate) fn proxy_target() -> Option<ProxyTarget> {
+    proxy_target_in(lookup)
+}
+
+fn proxy_target_in(find: impl Fn(&CStr) -> *mut c_void) -> Option<ProxyTarget> {
+    let f = find(PROXY_TARGET);
+    // SAFETY: the exported function of this signature
+    (!f.is_null()).then(|| unsafe { std::mem::transmute::<*mut c_void, ProxyTarget>(f) })
 }
 
 // the framework arms its timer once per entry and asks once: armed
@@ -116,5 +168,56 @@ impl crate::isolate::Jsc {
         assert!(!f.is_null(), "the system JavaScriptCore exports {SYNC_GC:?}");
         // SAFETY: the exported function of this signature, on a live context
         unsafe { std::mem::transmute::<*mut c_void, SyncGc>(f)(self.base) };
+    }
+
+    /// Behave from now on as on a system without the optional
+    /// proxy-target entry point: for this crate's tests, as
+    /// `collect_now`.
+    pub fn forget_proxy_target(&mut self) {
+        self.proxy_target = proxy_target_in(|_| std::ptr::null_mut());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The system's lookup, with `gone` absent.
+    fn without(gone: &'static CStr) -> impl Fn(&CStr) -> *mut c_void {
+        move |n| if n == gone { std::ptr::null_mut() } else { lookup(n) }
+    }
+
+    #[test]
+    fn the_proxy_target_is_found_and_tells_a_proxy() {
+        use crate::ffi;
+        let f = proxy_target().expect("this system exports JSObjectGetProxyTarget");
+        // SAFETY: a context of its own, released at the end; the objects
+        // live on this stack while they are looked at
+        unsafe {
+            let group = ffi::JSContextGroupCreate();
+            let ctx = ffi::JSGlobalContextCreateInGroup(group, std::ptr::null_mut());
+            let src = ffi::JSStringCreateWithUTF8CString(c"[new Proxy({}, {}), {}]".as_ptr());
+            let pair = ffi::JSEvaluateScript(ctx, src, std::ptr::null_mut(), std::ptr::null_mut(), 1, std::ptr::null_mut());
+            ffi::JSStringRelease(src);
+            let pair = ffi::JSValueToObject(ctx, pair, std::ptr::null_mut());
+            let at = |i| ffi::JSValueToObject(ctx, ffi::JSObjectGetPropertyAtIndex(ctx, pair, i, std::ptr::null_mut()), std::ptr::null_mut());
+            assert!(!f(at(0)).is_null(), "a proxy has a target");
+            assert!(f(at(1)).is_null(), "a plain object has none");
+            ffi::JSGlobalContextRelease(ctx);
+            ffi::JSContextGroupRelease(group);
+        }
+    }
+
+    #[test]
+    fn an_absent_proxy_target_is_none_and_only_optional() {
+        assert!(proxy_target_in(without(PROXY_TARGET)).is_none());
+        assert_eq!(missing_in(without(PROXY_TARGET)), Missing { required: vec![], optional: vec!["JSObjectGetProxyTarget"] });
+    }
+
+    #[test]
+    fn an_absent_required_entry_point_is_listed_as_required() {
+        let m = missing_in(without(SET_PRIVATE_PROPERTY));
+        assert_eq!(m, Missing { required: vec!["JSObjectSetPrivateProperty"], optional: vec![] });
+        assert_eq!(missing_in(lookup), Missing::default());
     }
 }

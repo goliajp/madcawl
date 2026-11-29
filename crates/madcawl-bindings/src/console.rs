@@ -4,13 +4,14 @@
 //! often says so only there. The arguments are read as an uncaught
 //! exception is, through the engine's builtins and without running page
 //! code: a string as it is, an Error object as its `name: message`, with
-//! its stack kept, anything else as its primitive or "an object". A
+//! its stack kept, any other object as `describe.rs` reads it. A
 //! first string's `%s`, `%o`, `%O`, `%d`, `%i`, `%f` take the arguments
 //! after it in turn and `%c` takes one and writes nothing, as the Console
 //! Standard formats; the rest follow, joined by spaces. Each note is at
 //! most `MAX_TEXT` long with one stack, the first argument's that has
-//! one, and the notes keep at most `MAX_CONSOLE_NOTES` of them, the
-//! oldest dropped first. The console's other methods are the engine's.
+//! one. Whether a call is kept (`DomHost::console_kept`) is decided before
+//! its arguments are read, so that a call past `MAX_CONSOLE_NOTES` costs a
+//! count. The console's other methods are the engine's.
 
 use madcawl_js::{Bound, Ctx, Engine, HostFn, Key, Owned, ValueKind};
 use madcawl_str::DomString;
@@ -60,6 +61,9 @@ impl<E: Engine> DomHost<E> {
     }
 
     fn console_call(&mut self, e: &mut E, level: &'static str, args: &[E::Value]) {
+        if !self.console_kept(level) {
+            return;
+        }
         let read: Vec<ScriptError> = args.iter().take(MAX_ARGS).map(|&a| self.describe(e, self.realm, a)).collect();
         let stack = read.iter().find(|r| !r.stack.is_empty()).map_or_else(String::new, |r| r.stack.clone());
         let first = args.first().is_some_and(|&a| matches!(e.kind(a), ValueKind::String));

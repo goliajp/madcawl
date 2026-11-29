@@ -1,7 +1,8 @@
 //! What a page says through `console.error` and `console.warn` shows in
 //! its request log beside the exceptions nothing caught, an Error
 //! argument with its name, message and stack; `console.log` does not,
-//! and a page that keeps calling them keeps only its last few there.
+//! and of a page that keeps calling them a turn keeps its first few
+//! there and counts the rest.
 
 mod common;
 
@@ -47,11 +48,12 @@ fn console_errors_and_warnings_show_in_the_request_log() {
     let log = log_of(&mut h, &format!("{origin}/page"));
     let error = log.lines().find(|l| l.starts_with("script: console.error: ")).unwrap_or_else(|| panic!("{log}"));
     assert!(error.contains("TypeError: boom in render  The above error occurred in the <App> component stack: render@"), "{error}");
-    assert!(log.contains("script: console.warn: slow 120 ms an object"), "{log}");
+    assert!(log.contains("script: console.warn: slow 120 ms {a: 1}"), "{log}");
     assert!(!log.contains("not kept") && !log.contains("uncaught exception"), "{log}");
     let noisy = log_of(&mut h, &format!("{origin}/noisy"));
     let warns: Vec<&str> = noisy.lines().filter(|l| l.starts_with("script: console.warn: ")).collect();
     assert_eq!(warns.len(), 16, "{noisy}");
-    assert!(warns[15].ends_with("warn 39") && warns[0].ends_with("warn 24"), "{noisy}");
+    assert!(warns[15].ends_with("warn 15") && warns[0].ends_with("warn 0"), "{noisy}");
+    assert!(noisy.contains("script: console: 24 more calls dropped"), "{noisy}");
     assert!(noisy.contains("script: uncaught exception: Error: after the warnings"), "{noisy}");
 }

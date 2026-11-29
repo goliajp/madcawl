@@ -31,6 +31,21 @@ pub struct Deferred<V: Copy> {
     pub reject: Owned<V>,
 }
 
+/// The own enumerable string-keyed data properties of an object, the
+/// first of them in the order of its own keys: each key and its value,
+/// with a count for the holder.
+pub struct OwnData<V: Copy> {
+    /// Whether the object is read like an array: an array, a typed
+    /// array or a String wrapper, its first indices only.
+    pub array: bool,
+    /// How a typed array or a String wrapper is named: `Uint8Array(3)`,
+    /// `String(5)`, its length in the parentheses.
+    pub label: Option<DomString>,
+    /// Whether it has more of them than were asked for.
+    pub more: bool,
+    pub entries: Vec<(DomString, Owned<V>)>,
+}
+
 /// Each method has a default for an engine without the builtin; the
 /// methods take the engine's own types, so they are bound by `Engine`.
 pub trait Builtins {
@@ -200,6 +215,19 @@ pub trait Builtins {
     {
         let _ = (host, v);
         self.new_array(realm, &[])
+    }
+
+    /// The first `max` own enumerable string-keyed data properties of
+    /// object `v`, read through `realm`'s builtins without running
+    /// script: an accessor is left out, as no getter is called. `None`
+    /// for a proxy (whose traps would run), a value that is no object,
+    /// when script is halted, and on an engine without them.
+    fn own_data(&mut self, realm: <Self as Engine>::Realm, v: <Self as Engine>::Value, max: usize) -> Option<OwnData<<Self as Engine>::Value>>
+    where
+        Self: Engine,
+    {
+        let _ = (realm, v, max);
+        None
     }
 
     /// JSON text `text` parsed by `realm`'s own `JSON.parse`, as it was

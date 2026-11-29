@@ -1,10 +1,12 @@
 //! The wrappers of a host class that is a named property map
-//! (`DOMStringMap`): a framework class of their own, whose property
-//! callbacks run before the wrapper's own properties and its
-//! prototypes are looked at, as `[LegacyOverrideBuiltIns]` has it. A
-//! read of a name the host supports gets its value, a write to any name
-//! goes to the host's setter, a delete of a supported name to its
-//! deleter, and the names are listed with the wrapper's own keys.
+//! (`DOMStringMap`, `Storage`): a framework class of their own, whose
+//! property callbacks run before the wrapper's own properties and its
+//! prototypes are looked at. A read of a name the host supports gets
+//! its value, a write to any name goes to the host's setter, a delete of
+//! a supported name to its deleter, and the names are listed with the
+//! wrapper's own keys. Without `[LegacyOverrideBuiltIns]` a name the
+//! prototype chain has is not visible: the callbacks leave it to the
+//! framework's ordinary lookup and delete, and the names leave it out.
 //!
 //! The framework gives a property a callback answers the attributes
 //! read-only and not enumerable, and has no callback for defining one:
@@ -33,6 +35,7 @@ pub(crate) struct MapCalls {
     set: NamedSetter,
     delete: NamedDeleter,
     names: NamedNames,
+    override_builtins: bool,
     thunk: Thunk,
     host_type: TypeId,
 }
@@ -46,8 +49,23 @@ enum Which {
 }
 
 impl MapCalls {
-    pub(crate) fn of<H: 'static>(get: NamedGetter, set: NamedSetter, delete: NamedDeleter, names: NamedNames) -> MapCalls {
-        MapCalls { get, set, delete, names, thunk: thunk::<H>, host_type: TypeId::of::<H>() }
+    pub(crate) fn of<H: 'static>(get: NamedGetter, set: NamedSetter, delete: NamedDeleter, names: NamedNames, override_builtins: bool) -> MapCalls {
+        MapCalls { get, set, delete, names, override_builtins, thunk: thunk::<H>, host_type: TypeId::of::<H>() }
+    }
+
+    /// Whether `name` is hidden from the map on `obj`: an object on its
+    /// prototype chain has it and the class does not override builtins.
+    /// The lookup is the standard's [[HasProperty]], which runs a proxy's
+    /// trap on the chain.
+    fn hidden(self, ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef) -> bool {
+        if self.override_builtins {
+            return false;
+        }
+        // SAFETY: a live wrapper and string on the framework's stack
+        unsafe {
+            let proto = ffi::JSObjectGetPrototype(ctx, obj);
+            ffi::JSValueIsObject(ctx, proto) && ffi::JSObjectHasProperty(ctx, proto as JSObjectRef, name)
+        }
     }
 
     /// Call `which` on wrapper `obj` with the frame's engine and host.
@@ -115,8 +133,19 @@ unsafe fn answer(e: &mut Jsc, r: Value, exception: *mut JSValueRef) -> JSValueRe
     r.raw()
 }
 
+/// The frame and calls of `obj` when `name` is a visible name of it. The
+/// chain's lookup may run a proxy's trap, so the target is found again
+/// after it.
+fn visible(ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef) -> Option<(Frame, MapCalls)> {
+    let (_, c) = target(obj)?;
+    if c.hidden(ctx, obj, name) {
+        return None;
+    }
+    target(obj)
+}
+
 unsafe extern "C" fn get(ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef, exception: *mut JSValueRef) -> JSValueRef {
-    let Some((f, c)) = target(obj) else { return std::ptr::null() };
+    let Some((f, c)) = visible(ctx, obj, name) else { return std::ptr::null() };
     // SAFETY: a live string; the value stays on this stack, which the
     // collector scans, through the call
     let s = unsafe { ffi::JSValueMakeString(ctx, name) };
@@ -139,7 +168,7 @@ unsafe extern "C" fn set(ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef,
 }
 
 unsafe extern "C" fn delete(ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef, exception: *mut JSValueRef) -> bool {
-    let Some((f, c)) = target(obj) else { return false };
+    let Some((f, c)) = visible(ctx, obj, name) else { return false };
     // SAFETY: as in get
     let s = unsafe { ffi::JSValueMakeString(ctx, name) };
     let r = c.invoke(f, Which::Delete, obj, s as u64, 0);
@@ -152,9 +181,9 @@ unsafe extern "C" fn delete(ctx: JSContextRef, obj: JSObjectRef, name: JSStringR
 unsafe extern "C" fn names(ctx: JSContextRef, obj: JSObjectRef, acc: JSPropertyNameAccumulatorRef) {
     let Some((f, c)) = target(obj) else { return };
     let r = c.invoke(f, Which::Names, obj, 0, 0);
-    // SAFETY: the frame's engine, suspended in the framework
-    let e = unsafe { &mut *f.engine };
     if r == THROWN {
+        // SAFETY: the frame's engine, suspended in the framework
+        let e = unsafe { &mut *f.engine };
         // the framework has no exception slot here: the names stay unlisted
         if let Some(x) = e.exception.take() {
             e.unprotect(x);
@@ -171,9 +200,13 @@ unsafe extern "C" fn names(ctx: JSContextRef, obj: JSObjectRef, acc: JSPropertyN
         for i in 0..len as u32 {
             let item = ffi::JSObjectGetPropertyAtIndex(ctx, array, i, std::ptr::null_mut());
             let s = ffi::JSValueToStringCopy(ctx, item, std::ptr::null_mut());
-            ffi::JSPropertyNameAccumulatorAddName(acc, s);
+            if !c.hidden(ctx, obj, s) {
+                ffi::JSPropertyNameAccumulatorAddName(acc, s);
+            }
             ffi::JSStringRelease(s);
         }
     }
-    e.unprotect(r);
+    // SAFETY: as above; no borrow of it is held across the chain's
+    // lookups, which may run script
+    unsafe { &mut *f.engine }.unprotect(r);
 }

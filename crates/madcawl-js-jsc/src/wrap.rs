@@ -44,7 +44,7 @@ impl Jsc {
         let props = class.chain().find_map(|c| c.interceptors).and_then(|x| match &x.map {
             Some(m) => {
                 let get = x.named.expect("a named property map has a named getter").get();
-                Some(PropCalls::Map(crate::maps::MapCalls::of::<H>(get, m.set.get(), m.delete.get(), m.names.get())))
+                Some(PropCalls::Map(crate::maps::MapCalls::of::<H>(get, m.set.get(), m.delete.get(), m.names.get(), m.override_builtins)))
             }
             None => Some(PropCalls::List(crate::lists::ListCalls::of::<H>(x.index?.get(), x.length?.get(), x.named.map(|f| f.get())))),
         });

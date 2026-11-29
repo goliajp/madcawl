@@ -1,8 +1,9 @@
 //! Document members of the HTML Standard about the document as a whole:
-//! `readyState`, `title` and `defaultView`.
+//! `readyState`, `title` and `defaultView`; `compatMode` of the DOM
+//! Standard.
 
 use madcawl_dom::{NodeId, NodeKind};
-use madcawl_html::Namespace;
+use madcawl_html::{Namespace, QuirksMode};
 use madcawl_js::Engine;
 use madcawl_str::{DomString, atom};
 
@@ -21,6 +22,13 @@ pub(crate) fn ready_state<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId
         _ => "interactive",
     };
     Ok(DomString::from_wtf8(s.as_bytes()))
+}
+
+/// `BackCompat` for a document in quirks mode, `CSS1Compat` otherwise
+/// (limited quirks too): `this` document's, an iframe's its own.
+pub(crate) fn compat_mode<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<DomString, Thrown> {
+    let s: &[u8] = if h.dom.quirks_mode_of(this) == QuirksMode::Quirks { b"BackCompat" } else { b"CSS1Compat" };
+    Ok(DomString::from_latin1(s))
 }
 
 /// The document's window, as `contentWindow` gives a child navigable's;

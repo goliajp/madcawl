@@ -59,9 +59,12 @@ pub(crate) struct Nav<E: Engine> {
     /// The current entry's state, as script gave it: not a structured
     /// clone
     pub state: Option<Root<E>>,
-    /// The window's Location, History, Crypto, Performance and Navigator,
-    /// each held by a count from install to the host's end
-    pub objects: Option<[SideRef; 5]>,
+    /// The window's Location, History, Crypto, Performance, Navigator
+    /// and its two Storage objects, each held by a count from install to
+    /// the host's end
+    pub objects: Option<[SideRef; 7]>,
+    /// What those Storage objects hold
+    pub storage: crate::storage::WebStorage,
     /// The User-Agent string the embedder's requests carry, which
     /// Navigator reads: empty until the embedder sets it
     pub user_agent: Box<str>,
@@ -78,6 +81,7 @@ impl<E: Engine> Nav<E> {
             index: 0,
             state: None,
             objects: None,
+            storage: Default::default(),
             user_agent: Box::default(),
             languages: None,
         }

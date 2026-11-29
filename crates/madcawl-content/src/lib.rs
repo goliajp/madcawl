@@ -4,6 +4,10 @@
 //! one live host per isolate requires, which lives as long as the page
 //! keeps the document.
 
+mod startup;
+
+pub use startup::entry_points;
+
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 

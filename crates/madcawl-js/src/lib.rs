@@ -75,7 +75,7 @@ pub use class::{
     Interceptors, Length, NamedGetter, Operation, Setter,
 };
 pub use named::{NamedDeleter, NamedMap, NamedNames, NamedSetter};
-pub use builtins::{Builtins, Deferred, ErrorInfo};
+pub use builtins::{Builtins, Deferred, ErrorInfo, OwnData};
 pub use engine::Engine;
 pub use host::Host;
 pub use graph::{Deadline, Step, Tracer, Unlinker};

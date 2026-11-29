@@ -17,6 +17,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["--serve", rest @ ..] => match serve::parse_args(rest) {
+            Some(_) if let Err(code) = checked() => code,
             Some(c) => match isolated(c).and_then(serve::Server::bind).and_then(serve::Server::run) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
@@ -27,8 +28,28 @@ fn main() -> ExitCode {
             None => usage(),
         },
         ["--netd", rest @ ..] => serve::netproc::child_main(rest),
-        ["--content", rest @ ..] => serve::content::child_main(rest),
+        ["--content", rest @ ..] => match checked() {
+            Ok(()) => serve::content::child_main(rest),
+            Err(code) => code,
+        },
         _ => usage(),
+    }
+}
+
+/// Whether this system's engine can run script, the missing optional
+/// entry points logged.
+fn checked() -> Result<(), ExitCode> {
+    match madcawl_content::entry_points(&madcawl_js_jsc::missing_entry_points()) {
+        Ok(lines) => {
+            for l in lines {
+                eprintln!("madcawl-content: {l}");
+            }
+            Ok(())
+        }
+        Err(e) => {
+            eprintln!("madcawl-content: {e}");
+            Err(ExitCode::FAILURE)
+        }
     }
 }
 

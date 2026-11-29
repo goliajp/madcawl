@@ -62,5 +62,5 @@ mod wrap;
 pub use collect::{JscTracer, JscUnlinker};
 pub use halt::{Flags, JscInterrupt};
 pub use isolate::{Jsc, Realm};
-pub use private::check as missing_entry_points;
+pub use private::{Missing, check as missing_entry_points};
 pub use value::Value;

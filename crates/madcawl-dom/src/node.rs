@@ -80,6 +80,15 @@ pub(crate) const INERT: u32 = 1 << 15;
 pub(crate) const QUIRKS_SHIFT: u32 = 16;
 pub(crate) const QUIRKS_MASK: u32 = 0b11 << QUIRKS_SHIFT;
 
+/// The quirks mode a document's `flags` hold.
+pub(crate) fn quirks(flags: u32) -> madcawl_html::QuirksMode {
+    match (flags & QUIRKS_MASK) >> QUIRKS_SHIFT {
+        0 => madcawl_html::QuirksMode::NoQuirks,
+        1 => madcawl_html::QuirksMode::LimitedQuirks,
+        _ => madcawl_html::QuirksMode::Quirks,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum NodeKind {

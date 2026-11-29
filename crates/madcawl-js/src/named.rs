@@ -16,14 +16,18 @@ pub type NamedDeleter = unsafe extern "C" fn(ctx: *mut Ctx, this: u64, name: u64
 /// order, as a new array of strings.
 pub type NamedNames = unsafe extern "C" fn(ctx: *mut Ctx, this: u64) -> u64;
 
-/// A named property map without indices (`DOMStringMap`, which is
-/// `[LegacyOverrideBuiltIns]`): the named getter is asked before the
-/// object's own properties and its prototypes, a write to any string
-/// name goes to the setter, a delete to the deleter (and on to the
-/// object's own properties when it answers false), and the names are
-/// listed as the object's own keys.
+/// A named property map without indices (`DOMStringMap`, `Storage`): the
+/// named getter is asked before the object's own properties and its
+/// prototypes, a write to any string name goes to the setter, a delete to
+/// the deleter (and on to the object's own properties when it answers
+/// false), and the names are listed as the object's own keys.
 pub struct NamedMap<E: 'static, H: 'static> {
     pub set: Bound<NamedSetter, E, H>,
     pub delete: Bound<NamedDeleter, E, H>,
     pub names: Bound<NamedNames, E, H>,
+    /// `[LegacyOverrideBuiltIns]`: when false, a name any object on the
+    /// prototype chain has is not visible, as Web IDL has it: a read
+    /// finds the chain's property, the names listed leave it out, and a
+    /// delete of it is the ordinary one, the deleter not asked.
+    pub override_builtins: bool,
 }

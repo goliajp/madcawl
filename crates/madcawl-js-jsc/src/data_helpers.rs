@@ -1,8 +1,8 @@
 //! The helpers for buffer sources, records and host-made iterators each
 //! realm makes once, after those of `window_helpers.rs`:
 //! `Helper::ViewRange`, `Helper::OwnEntries`, `Helper::ArrayValues`,
-//! `Helper::Clone`, `Helper::Json`, `Helper::React` and `Helper::Freeze`, in
-//! that order.
+//! `Helper::Clone`, `Helper::Json`, `Helper::React`, `Helper::Freeze` and
+//! `Helper::OwnData`, in that order.
 
 // Taken before any page script, as in `HELPERS`.
 pub(crate) const DATA_HELPERS: &str = r#"(function () {
@@ -41,9 +41,12 @@ pub(crate) const DATA_HELPERS: &str = r#"(function () {
   const TA = Reflect.getPrototypeOf(U8.prototype);
   const taTag = getter(TA, Symbol.toStringTag);
   const taBuffer = getter(TA, 'buffer');
+  const taLength = getter(TA, 'length');
+  const strValue = String.prototype.valueOf;
   const typed = { __proto__: null, Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array, Int32Array, Uint32Array,
     Float32Array, Float64Array, BigInt64Array, BigUint64Array };
   const isError = Error.isError;
+  const hasOwn = Object.hasOwn;
   const errors = { __proto__: null, Error, EvalError, RangeError, ReferenceError, SyntaxError, TypeError, URIError };
   // whether `f` applies to `x`, a brand check by a builtin's own getter or method
   const is = (f, x) => {
@@ -167,5 +170,46 @@ pub(crate) const DATA_HELPERS: &str = r#"(function () {
     },
     // `o` frozen
     (o) => { freeze(o); },
+    // the first `max` own enumerable string-keyed data properties of
+    // `o`, no proxy: [shape, more, count, key, value, …], shape false
+    // for an object, true for an array and `Name(length)` for a typed
+    // array or a String wrapper, both read like an array. No getter
+    // runs; the indices of these are read without listing all keys. Any
+    // other object's keys are all listed first: no builtin lists only
+    // some, so that costs as many steps as `o` has own keys
+    (o, max) => {
+      const tag = apply(taTag, o, []);
+      let shape = false, length = -1;
+      if (tag !== undefined) {
+        length = apply(taLength, o, []);
+        shape = `${tag}(${length})`;
+      } else if (is(strValue, o)) {
+        length = R.gopd(o, 'length').value;
+        shape = `String(${length})`;
+      } else if (isArray(o)) [shape, length] = [true, R.gopd(o, 'length').value];
+      let keys;
+      if (length >= 0) {
+        keys = [];
+        for (let i = 0; i < length && i <= max; i++) put(keys, i, `${i}`);
+      } else keys = R.ownKeys(o);
+      const out = [];
+      let n = 0, more = false;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (typeof k !== 'string') continue;
+        const d = R.gopd(o, k);
+        if (d === undefined || !d.enumerable || !hasOwn(d, 'value')) continue;
+        if (n === max) {
+          more = true;
+          break;
+        }
+        put(out, 3 + 2 * n, k);
+        put(out, 4 + 2 * n++, d.value);
+      }
+      put(out, 0, shape);
+      put(out, 1, more);
+      put(out, 2, n);
+      return out;
+    },
   ];
 })()"#;

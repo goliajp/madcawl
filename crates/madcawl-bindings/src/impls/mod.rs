@@ -43,6 +43,7 @@ pub(crate) mod performance_observer;
 pub(crate) mod progress_event;
 pub(crate) mod request;
 pub(crate) mod response;
+pub(crate) mod storage;
 mod streams;
 pub(crate) use streams::{readable_stream, readable_stream_default_controller, readable_stream_default_reader};
 mod reflect;

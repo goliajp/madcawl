@@ -2642,6 +2642,7 @@ impl<E: Engine> DocumentClass<E> {
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "documentElement", get: unsafe { Bound::host_fn(document_get_document_element_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "compatMode", get: unsafe { Bound::host_fn(document_get_compat_mode_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "currentScript", get: unsafe { Bound::host_fn(document_get_current_script_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "location", get: unsafe { Bound::host_fn(document_get_location_abi::<E>) }, set: Some(unsafe { Bound::host_fn(document_set_location_abi::<E>) }), sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Attribute { name: "cookie", get: unsafe { Bound::host_fn(document_get_cookie_abi::<E>) }, set: Some(unsafe { Bound::host_fn(document_set_cookie_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2691,6 +2692,16 @@ fn document_get_document_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this:
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn document_get_document_element_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_document_element::<E>) } }
+
+fn document_get_compat_mode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.compatMode getter")?;
+        impls::document::compat_mode(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn document_get_compat_mode_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_compat_mode::<E>) } }
 
 fn document_get_current_script<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -6009,6 +6020,7 @@ impl<E: Engine> DOMStringMapClass<E> {
             set: unsafe { Bound::named_set(dom_string_map_named_set_abi::<E>) },
             delete: unsafe { Bound::named_delete(dom_string_map_named_delete_abi::<E>) },
             names: unsafe { Bound::names(dom_string_map_names_abi::<E>) },
+            override_builtins: true,
         }),
     };
 }
@@ -7999,3 +8011,159 @@ fn performance_observer_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _t
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn performance_observer_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, performance_observer_constructor::<E>) } }
+
+pub struct StorageClass<E>(PhantomData<E>);
+
+impl<E: Engine> StorageClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "Storage",
+        id: ClassId(68),
+        last: ClassId(68),
+        parent: None,
+        attributes: &[
+            Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "key", length: 1, call: unsafe { Bound::host_fn(storage_key_abi::<E>) }, sig: Signature { args: &[IdlType::Number], result: IdlType::NullableString, effects: Effects::THROWS } },
+            Operation { name: "getItem", length: 1, call: unsafe { Bound::host_fn(storage_get_item_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::NullableString, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
+            Operation { name: "setItem", length: 2, call: unsafe { Bound::host_fn(storage_set_item_abi::<E>) }, sig: Signature { args: &[IdlType::String, IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
+            Operation { name: "removeItem", length: 1, call: unsafe { Bound::host_fn(storage_remove_item_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
+            Operation { name: "clear", length: 0, call: unsafe { Bound::host_fn(storage_clear_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: Some(&Self::INTERCEPTORS),
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+
+    // SAFETY: as for DEF
+    const INTERCEPTORS: Interceptors<E, DomHost<E>> = Interceptors {
+        index: None,
+        length: None,
+        named: Some(unsafe { Bound::named(storage_named_abi::<E>) }),
+        iterable: false,
+        map: Some(NamedMap {
+            set: unsafe { Bound::named_set(storage_named_set_abi::<E>) },
+            delete: unsafe { Bound::named_delete(storage_named_delete_abi::<E>) },
+            names: unsafe { Bound::names(storage_names_abi::<E>) },
+            override_builtins: false,
+        }),
+    };
+}
+
+fn storage_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage named getter")?;
+        let name = e.as_string(name).expect("a property name");
+        impls::storage::named_get(e, h, this, name).map(lists::OrAbsent)
+    })
+}
+
+// SAFETY: called as the named getter of its table
+unsafe extern "C" fn storage_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, storage_named::<E>) } }
+
+fn storage_named_set<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage named setter")?;
+        let name = e.as_string(name).expect("a property name");
+        let value = cv::dom_string(e, h, value)?;
+        impls::storage::named_set(e, h, this, name, value)
+    })
+}
+
+// SAFETY: called as the named setter of its table
+unsafe extern "C" fn storage_named_set_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64, value: u64) -> u64 { unsafe { shell::named_set(ctx, this, name, value, storage_named_set::<E>) } }
+
+fn storage_named_delete<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, name: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage named deleter")?;
+        let name = e.as_string(name).expect("a property name");
+        impls::storage::named_delete(e, h, this, name)
+    })
+}
+
+// SAFETY: called as the named deleter of its table
+unsafe extern "C" fn storage_named_delete_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, storage_named_delete::<E>) } }
+
+fn storage_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage named property names")?;
+        impls::storage::supported_names(e, h, this)
+    })
+}
+
+// SAFETY: called as the names of its table
+unsafe extern "C" fn storage_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, storage_names::<E>) } }
+
+fn storage_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.length getter")?;
+        impls::storage::length(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_get_length_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, storage_get_length::<E>) } }
+
+fn storage_key<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.key")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
+        impls::storage::key(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_key_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, storage_key::<E>) } }
+
+fn storage_get_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.getItem")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
+        impls::storage::get_item(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_get_item_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, storage_get_item::<E>) } }
+
+fn storage_set_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.setItem")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        impls::storage::set_item(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_set_item_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, storage_set_item::<E>) } }
+
+fn storage_remove_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.removeItem")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
+        impls::storage::remove_item(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_remove_item_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, storage_remove_item::<E>) } }
+
+fn storage_clear<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &StorageClass::<E>::DEF, "Storage.clear")?;
+        impls::storage::clear(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn storage_clear_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, storage_clear::<E>) } }

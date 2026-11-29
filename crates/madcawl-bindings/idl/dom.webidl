@@ -4,10 +4,9 @@
 // [HostOps] marks the class whose table carries the host object
 // callbacks; its subclasses inherit them
 //
-// [RunsScript] and [Throws] (not in the standard) mark a member that
-// calls script itself (event listeners, a script element it connects or
-// gives a src, a parser it writes to) or that may throw where nothing
-// else in its declaration says so
+// [RunsScript] and [Throws] (not in the standard) mark a member that calls
+// script itself (event listeners, a script element it connects or gives a
+// src, a parser it writes to) or may throw where its declaration does not say
 
 // [Targets] (not in the standard): its own objects are side objects,
 // and its members take nodes and those as `this`
@@ -23,8 +22,7 @@ interface EventTarget {
 };
 
 // from Web IDL; [ErrorPrototype] (not in the standard): its interface
-// prototype object inherits from Error.prototype, as Web IDL says of it
-// alone
+// prototype object inherits from Error.prototype, as Web IDL says of it alone
 [Exposed=*, Side, ErrorPrototype]
 interface DOMException {
   constructor(optional DOMString message = "", optional DOMString name = "Error");
@@ -212,8 +210,7 @@ interface Element : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
-  // (Node or DOMString) is given as any: a node, or anything else as
-  // its string
+  // (Node or DOMString) is given as any: a node, or anything else as its string
   [CEReactions, RunsScript] undefined prepend(any... nodes);
   [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);
@@ -223,6 +220,7 @@ interface Element : Node {
 [Exposed=Window]
 interface Document : Node {
   readonly attribute Element? documentElement;
+  readonly attribute DOMString compatMode;
   // the HTML Standard's, from its partial Document interface
   readonly attribute Element? currentScript;
   [PutForwards=href] readonly attribute Location? location;
@@ -259,8 +257,7 @@ interface Document : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
-  // (Node or DOMString) is given as any: a node, or anything else as
-  // its string
+  // (Node or DOMString) is given as any: a node, or anything else as its string
   [CEReactions, RunsScript] undefined prepend(any... nodes);
   [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);
@@ -281,8 +278,7 @@ interface DocumentFragment : Node {
   readonly attribute Element? firstElementChild;
   readonly attribute Element? lastElementChild;
   readonly attribute unsigned long childElementCount;
-  // (Node or DOMString) is given as any: a node, or anything else as
-  // its string
+  // (Node or DOMString) is given as any: a node, or anything else as its string
   [CEReactions, RunsScript] undefined prepend(any... nodes);
   [CEReactions, RunsScript] undefined append(any... nodes);
   Element? querySelector(DOMString selectors);

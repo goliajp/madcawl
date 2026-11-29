@@ -1,7 +1,7 @@
 //! The host's reads and definitions through a realm's own builtins
 //! (`helpers.rs`).
 
-use madcawl_js::{ArrayType, Builtins, Deferred, Engine, ErrorInfo, Host, Owned};
+use madcawl_js::{ArrayType, Builtins, Deferred, Engine, ErrorInfo, Host, Owned, OwnData, ValueKind};
 use madcawl_str::DomString;
 
 use crate::ffi;
@@ -48,6 +48,38 @@ impl Builtins for Jsc {
             column: number(column),
             stack: self.string_value(stack),
         })
+    }
+
+    fn own_data(&mut self, realm: Realm, v: Value, max: usize) -> Option<OwnData<Value>> {
+        if self.halted() || !matches!(self.kind(v), ValueKind::Object | ValueKind::Function) {
+            return None;
+        }
+        // a proxy's own data is read only through its traps; without
+        // the entry point no object can be told from one
+        let target = self.proxy_target?;
+        // SAFETY: the exported function, on a live object
+        if !unsafe { target(v.raw() as _) }.is_null() {
+            return None;
+        }
+        let r = self.index(realm);
+        let out = match self.call_helper(r, Helper::OwnData, &[v, Value::number(max as f64)]) {
+            Ok(out) if out.is_cell() => out,
+            Ok(_) => return None,
+            Err(_) => {
+                self.after_stop();
+                return None;
+            }
+        };
+        let ctx = self.realms[r as usize].ctx;
+        // SAFETY: the array the helper just returned, on the stack, with
+        // its elements its own
+        let at = |i| Value::from_ref(unsafe { ffi::JSObjectGetPropertyAtIndex(ctx, out.0 as _, i, std::ptr::null_mut()) });
+        let count = at(2).as_number().map_or(0, |n| n as u32);
+        let entries = (0..count).filter_map(|i| Some((self.string_value(at(3 + 2 * i))?, self.take(at(4 + 2 * i))))).collect();
+        let shape = at(0);
+        let label = self.string_value(shape);
+        let array = label.is_some() || shape.as_boolean() == Some(true);
+        Some(OwnData { array, label, more: at(1).as_boolean() == Some(true), entries })
     }
 
     fn iterator_method<H: Host<Jsc>>(&mut self, host: &mut H, realm: Realm, v: Value) -> Owned<Value> {

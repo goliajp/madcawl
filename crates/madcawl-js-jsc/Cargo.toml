@@ -11,8 +11,9 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
-# collect-now: a synchronous full collection for this crate's own tests
-# (an undeclared framework entry point): no shipped build turns it on
+# collect-now: hooks for this crate's own tests: a synchronous full
+# collection (an undeclared framework entry point), and running as on a
+# system without an optional one; no shipped build turns it on
 [features]
 collect-now = []
 

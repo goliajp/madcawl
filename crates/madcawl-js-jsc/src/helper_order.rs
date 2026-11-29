@@ -37,6 +37,7 @@ pub(crate) enum Helper {
     Json = 28,
     React = 29,
     Freeze = 30,
+    OwnData = 31,
 }
 
 impl Helper {
@@ -44,5 +45,5 @@ impl Helper {
     /// up to `LAST_OF_WINDOW`, and `DATA_HELPERS` the rest.
     pub(crate) const LAST_OF_FIRST: Helper = Helper::Lazy;
     pub(crate) const LAST_OF_WINDOW: Helper = Helper::CrossOrigin;
-    pub(crate) const LAST: Helper = Helper::Freeze;
+    pub(crate) const LAST: Helper = Helper::OwnData;
 }

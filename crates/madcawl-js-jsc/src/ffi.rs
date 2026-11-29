@@ -158,6 +158,7 @@ unsafe extern "C" {
     pub fn JSObjectMakeError(ctx: JSContextRef, argc: usize, argv: *const JSValueRef, exception: *mut JSValueRef)
     -> JSObjectRef;
     pub fn JSObjectGetPrototype(ctx: JSContextRef, object: JSObjectRef) -> JSValueRef;
+    pub fn JSObjectHasProperty(ctx: JSContextRef, object: JSObjectRef, name: JSStringRef) -> bool;
     pub fn JSObjectSetPrototype(ctx: JSContextRef, object: JSObjectRef, value: JSValueRef);
     pub fn JSObjectHasPropertyForKey(ctx: JSContextRef, object: JSObjectRef, key: JSValueRef, exception: *mut JSValueRef)
     -> bool;
@@ -206,6 +207,7 @@ unsafe extern "C" {
     ) -> JSValueRef;
 
     pub fn JSValueGetType(ctx: JSContextRef, value: JSValueRef) -> JSType;
+    pub fn JSValueIsObject(ctx: JSContextRef, value: JSValueRef) -> bool;
     pub fn JSValueIsObjectOfClass(ctx: JSContextRef, value: JSValueRef, class: JSClassRef) -> bool;
     pub fn JSValueIsStrictEqual(ctx: JSContextRef, a: JSValueRef, b: JSValueRef) -> bool;
     pub fn JSValueMakeUndefined(ctx: JSContextRef) -> JSValueRef;

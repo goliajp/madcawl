@@ -4,7 +4,8 @@
 //! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
 //! functions (`event_loop/frames.rs`), `atob` and `btoa`, `matchMedia`
-//! (`media.rs`), `getComputedStyle` (`computed_style.rs`), and the window's EventTarget members
+//! (`media.rs`), `getComputedStyle` (`computed_style.rs`), `scroll`,
+//! `scrollTo` and `scrollBy`, and the window's EventTarget members
 //! (`window_events.rs`): plain properties, but for the accessors of
 //! `objects.rs`, and the functions host functions made at run time.
 
@@ -98,6 +99,7 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::WritableStreamDefaultWriterClass::<E>::DEF,
         &crate::generated::WritableStreamDefaultControllerClass::<E>::DEF,
         &crate::generated::NavigatorClass::<E>::DEF,
+        &g::StorageClass::<E>::DEF,
         &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
     ];
 
@@ -128,7 +130,7 @@ impl<E: Engine> DomHost<E> {
     /// The functions of window `w` (`frames.rs`), whose global of
     /// `realm` is `global`: each gets `w` as its data word.
     pub(crate) fn install_functions(&mut self, e: &mut E, realm: E::Realm, global: Value<E>, w: u64) {
-        let functions: [(&'static str, u8, HostFn); 15] = [
+        let functions: [(&'static str, u8, HostFn); 18] = [
             ("addEventListener", 2, crate::window_events::add_listener_abi::<E>),
             ("removeEventListener", 2, crate::window_events::remove_listener_abi::<E>),
             ("dispatchEvent", 1, crate::window_events::dispatch_abi::<E>),
@@ -144,6 +146,9 @@ impl<E: Engine> DomHost<E> {
             ("btoa", 1, crate::base64::btoa_abi::<E>),
             ("matchMedia", 1, crate::media::match_media_abi::<E>),
             ("getComputedStyle", 1, crate::computed_style::get_computed_style_abi::<E>),
+            ("scroll", 0, scroll_abi::<E>),
+            ("scrollTo", 0, scroll_abi::<E>),
+            ("scrollBy", 0, scroll_abi::<E>),
         ];
         for (name, length, f) in functions {
             // SAFETY: every function here reads its context as E and DomHost<E>
@@ -263,6 +268,12 @@ fn queue_microtask<E: Engine>(e: &mut E, h: &mut DomHost<E>, w: u64, _: Value<E>
     })
 }
 
+/// The viewport of a windowless page does not scroll: its scroll
+/// position stays at the origin, and the arguments are not read.
+fn scroll<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: u64, _: Value<E>, _: &[Value<E>]) -> Owned<Value<E>> {
+    crate::convert::plain::<E>(E::undefined())
+}
+
 macro_rules! abi {
     ($($abi:ident => $glue:ident),*) => {$(
         // SAFETY: called as a host function made for E and DomHost<E>
@@ -276,5 +287,6 @@ abi!(
     set_timeout_abi => set_timeout,
     set_interval_abi => set_interval,
     clear_timer_abi => clear_timer,
-    queue_microtask_abi => queue_microtask
+    queue_microtask_abi => queue_microtask,
+    scroll_abi => scroll
 );
