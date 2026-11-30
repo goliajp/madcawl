@@ -31,7 +31,9 @@ pub mod kind {
     pub const SURFACE: u16 = 2;
     /// Content to display end: `EPOCH` of the surface drawn into, `SEQ`,
     /// `BUFFER` (its index), `DIRTY`, `DOC_WIDTH`, `DOC_HEIGHT`; from
-    /// version 3 `SCROLL_X`, `SCROLL_Y`, which an older one leaves out
+    /// version 3 `SCROLL_X`, `SCROLL_Y`, which an older one leaves out;
+    /// `URL`, the page's address, on the first commit of a channel and
+    /// whenever it changed since the last (an older one never sends it)
     pub const COMMIT: u16 = 3;
     /// Display end to content: `SEQ` of a commit whose buffer it no
     /// longer reads; one sent before the latest surface came frees
