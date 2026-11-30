@@ -38,6 +38,18 @@ name = "madcawl-brotli"
 version = "0.0.1"
 
 [[package]]
+name = "madcawl-compositor"
+version = "0.0.1"
+dependencies = [
+ "madcawl-css",
+ "madcawl-dom",
+ "madcawl-html",
+ "madcawl-layout",
+ "madcawl-paint",
+ "madcawl-wire",
+]
+
+[[package]]
 name = "madcawl-content"
 version = "0.0.1"
 dependencies = [

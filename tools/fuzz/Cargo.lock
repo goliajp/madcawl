@@ -7,6 +7,13 @@ name = "madcawl-brotli"
 version = "0.0.1"
 
 [[package]]
+name = "madcawl-compositor"
+version = "0.0.1"
+dependencies = [
+ "madcawl-wire",
+]
+
+[[package]]
 name = "madcawl-css"
 version = "0.0.1"
 dependencies = [
@@ -28,9 +35,11 @@ name = "madcawl-fuzz"
 version = "0.0.1"
 dependencies = [
  "madcawl-brotli",
+ "madcawl-compositor",
  "madcawl-css",
  "madcawl-dom",
  "madcawl-html",
+ "madcawl-wire",
 ]
 
 [[package]]
@@ -47,6 +56,10 @@ version = "0.0.1"
 dependencies = [
  "torajs-abi",
 ]
+
+[[package]]
+name = "madcawl-wire"
+version = "0.0.1"
 
 [[package]]
 name = "torajs-abi"

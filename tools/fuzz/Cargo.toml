@@ -1,6 +1,6 @@
 [package]
 name = "madcawl-fuzz"
-description = "Deterministic mutation fuzzing of the HTML and CSS parsers and the Brotli decoder"
+description = "Deterministic mutation fuzzing of the HTML and CSS parsers, the Brotli decoder and the display list check"
 version = "0.0.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -15,6 +15,8 @@ madcawl-html = { path = "../../crates/madcawl-html", features = ["steps"] }
 madcawl-dom = { path = "../../crates/madcawl-dom" }
 madcawl-css = { path = "../../crates/madcawl-css", features = ["steps"] }
 madcawl-brotli = { path = "../../crates/madcawl-brotli" }
+madcawl-compositor = { path = "../../crates/madcawl-compositor" }
+madcawl-wire = { path = "../../crates/madcawl-wire" }
 
 [profile.release]
 # a panic is a finding: unwind so the driver can record it and go on
