@@ -150,6 +150,14 @@ interface Node : EventTarget {
 
   [CEReactions, RunsScript] attribute DOMString? textContent;
 
+  const unsigned short DOCUMENT_POSITION_DISCONNECTED = 0x01;
+  const unsigned short DOCUMENT_POSITION_PRECEDING = 0x02;
+  const unsigned short DOCUMENT_POSITION_FOLLOWING = 0x04;
+  const unsigned short DOCUMENT_POSITION_CONTAINS = 0x08;
+  const unsigned short DOCUMENT_POSITION_CONTAINED_BY = 0x10;
+  const unsigned short DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 0x20;
+  // other is a Node or an Attr, which is no node here
+  [Throws] unsigned short compareDocumentPosition(any other);
   boolean contains(Node? other);
 
   [CEReactions, RunsScript] Node insertBefore(Node node, Node? child);

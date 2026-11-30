@@ -34,6 +34,11 @@ impl Dom {
         NodeId::at(self.root_of(n.index()))
     }
 
+    /// `a` comes before `b` in tree order; both are in one tree.
+    pub fn precedes_in_tree(&self, a: NodeId, b: NodeId) -> bool {
+        self.precedes(a.index(), b.index())
+    }
+
     /// Whether `n` is in this DOM's document, the tree that lives as
     /// long as the DOM; not in a template's contents or another document.
     pub fn in_main_tree(&self, n: NodeId) -> bool {

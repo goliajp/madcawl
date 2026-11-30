@@ -122,7 +122,7 @@ impl Dom {
     }
 
     /// `a` comes before `b` in tree order (both in one tree).
-    fn precedes(&self, mut a: u32, mut b: u32) -> bool {
+    pub(crate) fn precedes(&self, mut a: u32, mut b: u32) -> bool {
         let (depth_a, depth_b) = (self.depth(a), self.depth(b));
         let (mut da, mut db) = (depth_a, depth_b);
         while da > db {
