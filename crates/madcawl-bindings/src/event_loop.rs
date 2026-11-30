@@ -63,6 +63,8 @@ pub(crate) enum Task<E: Engine> {
     Fetched(u64),
     /// A worker's step (`workers.rs`).
     Worker(crate::workers::WorkerTask<E>),
+    /// A message to a window (`window_messages.rs`).
+    Message(Box<crate::window_messages::Posted<E>>),
     /// Fire `change` at the media query lists the viewport flipped (`media.rs`).
     Media,
     /// Fire `load`, or `error`, at a link whose sheet settled before it came (`link_load.rs`).
@@ -262,6 +264,7 @@ impl<E: Engine> DomHost<E> {
                         self.finish_task(e, unsafe { Owned::from_raw(E::undefined()) });
                     }
                     Task::Worker(t) => self.worker_task(e, t),
+                    Task::Message(p) => self.message_task(e, *p),
                     Task::Media => self.media_task(e),
                     Task::Link(n, ok) => self.link_task(e, n, ok),
                 }

@@ -32,13 +32,10 @@
 //! Not done yet: scripts in these documents (marked started, never run,
 //! as with scripting disabled), the child windows' `location`,
 //! `history`, `crypto` and `performance`, navigating again when `src` or
-//! `srcdoc` changes, `frames[i]`, `name`
-//! and `postMessage` (a window of another origin takes a message and
-//! delivers nothing). A window of another origin still gets its parent's
-//! and the top-level window's own objects as `parent` and `top`, not
-//! stand-ins, which its script, once it runs, must not. A navigable whose
-//! iframe moves within its document during one host call is kept, not
-//! made anew.
+//! `srcdoc` changes, `frames[i]` and `name`. A window of another origin
+//! still gets its iframe as `frameElement`, which its script, once it
+//! runs, must not. A navigable whose iframe moves within its document
+//! during one host call is kept, not made anew.
 //!
 //! The navigable goes once its iframe is out of that document, checked
 //! after every host call: its documents are emptied, its windows'
@@ -88,8 +85,6 @@ pub(crate) struct Frame<E: Engine> {
     pub doc: HeldNode,
     pub realm: E::Realm,
     pub proxy: Root<E>,
-    /// What script of another origin gets for the window, once asked.
-    pub stub: Option<Root<E>>,
     /// The window of the iframe's document, 0 being the top-level one.
     pub parent: u64,
     pub url: Url,
@@ -123,6 +118,7 @@ pub(crate) struct Frames<E: Engine> {
     /// most one for each live navigable, whose going drops it, so never
     /// more than `MAX_FRAMES`.
     pub requests: Vec<(u64, String)>,
+    pub messages: crate::window_messages::Messages<E>,
 }
 
 impl<E: Engine> Frames<E> {
@@ -136,6 +132,7 @@ impl<E: Engine> Frames<E> {
             next: 0,
             version: 0,
             requests: Vec::new(),
+            messages: crate::window_messages::Messages::new(),
         }
     }
 
@@ -216,7 +213,7 @@ impl<E: Engine> DomHost<E> {
         self.frames.by_doc.insert(doc.id().index(), w);
         let element = self.dom.hold(el);
         let proxy = Root::new(proxy);
-        let f = Frame { element, doc, realm, proxy, stub: None, parent, url: blank(), same_origin: true, sandboxed: false, listeners: Vec::new(), load: Load::Nothing, former: None };
+        let f = Frame { element, doc, realm, proxy, parent, url: blank(), same_origin: true, sandboxed: false, listeners: Vec::new(), load: Load::Nothing, former: None };
         self.frames.live.insert(w, f);
         self.install_frame_window(e, w);
         Some(w)
@@ -274,9 +271,7 @@ impl<E: Engine> DomHost<E> {
             self.dom.let_go(old);
         }
         f.proxy.release(e);
-        if let Some(s) = f.stub {
-            s.release(e);
-        }
+        self.drop_stand_ins(e, w);
         self.drop_realm_streams(e, f.realm);
         e.detach_realm(f.realm);
         self.dom.empty_document(f.doc.id());

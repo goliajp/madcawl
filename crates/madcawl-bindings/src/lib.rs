@@ -94,6 +94,7 @@ mod view;
 mod window_lookup;
 mod window;
 mod window_events;
+mod window_messages;
 mod writable;
 mod writable_close;
 mod writable_writer;

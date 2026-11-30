@@ -1,5 +1,5 @@
 //! What the event interfaces besides Event and CustomEvent carry: a
-//! ProgressEvent's counts, a MessageEvent's origin (its data, like a
+//! ProgressEvent's counts, a MessageEvent's origin and source (its data, like a
 //! CustomEvent's detail, is a member in the host's `details`), and an
 //! ErrorEvent's message and place (its error is in `details` too), and a
 //! MediaQueryListEvent's list and result.
@@ -13,7 +13,9 @@ use crate::host::DomHost;
 pub(crate) enum Extra {
     None,
     Progress { computable: bool, loaded: f64, total: f64 },
-    Message { origin: DomString },
+    /// `source`: the sender's window and the receiver's, when one window
+    /// posted it to another
+    Message { origin: DomString, source: Option<(u64, u64)> },
     Error(Box<ErrorPlace>),
     Media { media: DomString, matches: bool },
 }

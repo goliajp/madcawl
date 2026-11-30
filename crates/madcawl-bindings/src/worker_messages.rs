@@ -61,12 +61,12 @@ impl<E: Engine> DomHost<E> {
         Ok(())
     }
 
-    /// Fire a MessageEvent with `data` at `target`, its wrapper made in
-    /// the realm of whoever receives it.
-    pub(crate) fn deliver_message(&mut self, e: &mut E, target: Target, data: E::Value) {
+    /// Fire a MessageEvent with `data`, `origin` and `source` at `target`,
+    /// its wrapper made in the realm of whoever receives it.
+    pub(crate) fn deliver_message(&mut self, e: &mut E, target: Target, data: E::Value, origin: DomString, source: Option<(u64, u64)>) {
         let mut ev = EventState::new(atom!("message"), self.now_ms());
         ev.trusted = true;
-        ev.extra = Extra::Message { origin: DomString::empty() };
+        ev.extra = Extra::Message { origin, source };
         let r = self.sides.add(SideData::Event(ev));
         let realm = self.target_realm(target);
         let w = self.wrap_side_in(e, r, realm);

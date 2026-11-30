@@ -144,13 +144,13 @@ impl<E: Engine> DomHost<E> {
             WorkerTask::ToWorker(w, v) => {
                 if self.workers.live.get(&w).is_some_and(|k| !k.closing) {
                     let saved = self.workers.current.replace(w);
-                    self.deliver_message(e, Target::Window(w), v.get());
+                    self.deliver_message(e, Target::Window(w), v.get(), DomString::empty(), None);
                     self.workers.current = saved;
                 }
                 v.release(e);
             }
             WorkerTask::ToObject { object, wrapper, data, .. } => {
-                self.deliver_message(e, Target::Side(object), data.get());
+                self.deliver_message(e, Target::Side(object), data.get(), DomString::empty(), None);
                 wrapper.release(e);
                 data.release(e);
             }
