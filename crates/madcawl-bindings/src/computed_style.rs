@@ -68,7 +68,7 @@ pub(crate) struct CssState {
     /// mode, and a count of the times they or the sheets script disabled
     /// changed
     pub linked: (HashMap<LinkKey, Vec<u8>>, u64),
-    kept: Option<Kept>,
+    pub(crate) kept: Option<Kept>,
     pub sheets: Option<SheetCache>,
     states: Option<ElementStates>,
     /// CSSOM's style sheets (`sheets.rs`)
@@ -78,9 +78,9 @@ pub(crate) struct CssState {
 
 /// The document's styles, the cascade that made them, and the linked
 /// stylesheets' count and viewport it ran for.
-struct Kept {
+pub(crate) struct Kept {
     cascade: KeptCascade,
-    styles: Styles,
+    pub(crate) styles: Styles,
     linked: u64,
     device: Device,
 }
@@ -126,7 +126,7 @@ impl<E: Engine> DomHost<E> {
 
     /// The document's styles, brought up to date with the changes the
     /// DOM recorded since the last read.
-    fn computed_styles(&mut self) -> &Styles {
+    pub(crate) fn computed_styles(&mut self) -> &Styles {
         if !self.dom.tracks_style() {
             self.dom.track_style(MAX_STYLE_CHANGES);
         }

@@ -26,6 +26,8 @@ madcawl-dom = { path = "../madcawl-dom" }
 # the parser runs scripts as it reaches them (parse.rs)
 madcawl-html = { path = "../madcawl-html" }
 madcawl-js = { path = "../madcawl-js" }
+# element geometry and the observers read the document's layout
+madcawl-layout = { path = "../madcawl-layout" }
 madcawl-str = { path = "../madcawl-str" }
 
 # the binding tests run on the stub engine

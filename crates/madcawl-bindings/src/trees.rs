@@ -69,6 +69,9 @@ impl<E: Engine> DomHost<E> {
             // the wrapper `wrap` just made and holds
             self.keep_observers_again(e, n, E::wrapper_value(word));
         }
+        if !self.geometry.observers.keeps.is_empty() {
+            self.keep_boxes_again(e, n, E::wrapper_value(word));
+        }
     }
 
     /// Place every wrapper below `r`, inclusive, in the tree `r` is in;
@@ -146,6 +149,7 @@ impl<E: Engine> DomHost<E> {
             }
             self.drop_owned(n);
             self.forget_kept_observers(n);
+            self.forget_kept_boxes(n);
         }
     }
 }

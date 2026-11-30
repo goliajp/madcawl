@@ -40,11 +40,11 @@ pub(crate) struct AnimationFrames<E: Engine> {
     running: VecDeque<FrameCallback<E>>,
     last_id: u32,
     /// The frame clock's timer, while one is set.
-    timer: Option<u32>,
+    pub(crate) timer: Option<u32>,
     /// When the last frame ran.
     last_ns: Option<u64>,
     period_ns: u64,
-    stopped: bool,
+    pub(crate) stopped: bool,
 }
 
 impl<E: Engine> AnimationFrames<E> {
@@ -96,7 +96,7 @@ impl<E: Engine> DomHost<E> {
         self.event_loop.frames.stopped = stopped;
         if stopped {
             self.clear_frame_timer(e);
-        } else if self.event_loop.frames.timer.is_none() && !self.event_loop.frames.waiting.is_empty() {
+        } else if self.event_loop.frames.timer.is_none() && (!self.event_loop.frames.waiting.is_empty() || self.geometry.observers.render_due) {
             self.set_frame_timer();
         }
     }
@@ -148,7 +148,7 @@ impl<E: Engine> DomHost<E> {
         }
     }
 
-    fn set_frame_timer(&mut self) {
+    pub(crate) fn set_frame_timer(&mut self) {
         let l = &mut self.event_loop;
         let now = l.now_ns();
         let due = l.frames.last_ns.map_or(now, |t| t.saturating_add(l.frames.period_ns));
@@ -181,9 +181,10 @@ impl<E: Engine> DomHost<E> {
             }
             c.callback.release(e);
         }
+        self.render_step(e);
         // a callback that asked for another frame has set the clock already
         let f = &self.event_loop.frames;
-        if f.timer.is_none() && !f.stopped && !f.waiting.is_empty() {
+        if f.timer.is_none() && !f.stopped && (!f.waiting.is_empty() || self.geometry.observers.render_due) {
             self.set_frame_timer();
         }
     }

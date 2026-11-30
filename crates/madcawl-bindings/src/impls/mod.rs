@@ -19,11 +19,13 @@ pub(crate) mod dom_string_map;
 pub(crate) mod dom_token_list;
 pub(crate) mod error_event;
 pub(crate) mod element;
+mod element_geometry;
 pub(crate) mod event;
 pub(crate) mod event_target;
 pub(crate) mod headers;
 pub(crate) mod history;
 pub(crate) mod html_element;
+pub(crate) mod intersection_observer;
 mod html_elements;
 pub(crate) mod html_script_element;
 pub(crate) mod location;
@@ -44,7 +46,9 @@ pub(crate) mod performance_measure;
 pub(crate) mod performance_observer;
 pub(crate) mod progress_event;
 pub(crate) mod request;
+pub(crate) mod resize_observer;
 pub(crate) mod response;
+pub(crate) mod screen;
 pub(crate) mod storage;
 mod style_sheets;
 pub(crate) use style_sheets::{css_rule, css_rule_list, css_style_rule, css_style_sheet, media_list, style_sheet, style_sheet_list};
@@ -52,6 +56,7 @@ mod streams;
 mod text_content;
 pub(crate) use streams::{readable_stream, readable_stream_default_controller, readable_stream_default_reader};
 pub(crate) mod reflect;
+pub(crate) mod rects;
 pub(crate) mod text_decoder;
 pub(crate) mod text_encoder;
 pub(crate) mod url;
@@ -90,4 +95,30 @@ pub(crate) mod performance_mark {
 
 pub(crate) mod comment {
     pub(crate) use super::character_data::new_comment as constructor;
+}
+
+pub(crate) mod dom_rect_read_only {
+    pub(crate) use super::rects::{bottom, constructor, height, left, right, to_json, top, width, x, y};
+}
+
+pub(crate) mod dom_rect {
+    pub(crate) use super::rects::{height, new_writable as constructor, set_height, set_width, set_x, set_y, width, x, y};
+}
+
+pub(crate) mod dom_rect_list {
+    pub(crate) use super::rects::{item, length};
+}
+
+pub(crate) mod intersection_observer_entry {
+    pub(crate) use super::intersection_observer::{
+        bounding_client_rect, intersection_ratio, intersection_rect, is_intersecting, is_visible, root_bounds, target, time,
+    };
+}
+
+pub(crate) mod resize_observer_entry {
+    pub(crate) use super::resize_observer::{border_box_size, content_box_size, content_rect, device_pixel_content_box_size, target};
+}
+
+pub(crate) mod resize_observer_size {
+    pub(crate) use super::resize_observer::{block_size, inline_size};
 }

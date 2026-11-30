@@ -6,6 +6,7 @@ use crate::convert::{Thrown, throw_dom};
 use crate::host::DomHost;
 
 pub(crate) use super::collections::child_nodes;
+pub(crate) use super::element_geometry::get_root_node;
 pub(crate) use super::text_content::{set_text_content, text_content};
 
 pub(crate) fn node_type<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<u16, Thrown> {

@@ -1,5 +1,5 @@
-//! The window's Location, History, Crypto, Performance, Navigator and
-//! its `localStorage` and `sessionStorage`, side objects the host holds
+//! The window's Location, History, Crypto, Performance, Navigator, its
+//! `localStorage` and `sessionStorage`, and its Screen, side objects the host holds
 //! from install to its end, and the global's accessors for them.
 //! `location` is the standard's [LegacyUnforgeable] and [PutForwards]:
 //! a non-configurable accessor whose setter sets `href`, so that
@@ -17,12 +17,12 @@ use crate::side::{SideData, SideRef};
 use crate::storage::Kind;
 
 /// The accessors' names, in the order of the objects.
-const NAMES: [&str; 7] = ["location", "history", "crypto", "performance", "navigator", "localStorage", "sessionStorage"];
+const NAMES: [&str; 8] = ["location", "history", "crypto", "performance", "navigator", "localStorage", "sessionStorage", "screen"];
 
-/// The object `I` of the seven, by its accessor's getter.
+/// The object `I` of the eight, by its accessor's getter.
 fn object<E: Engine, const I: usize>(e: &mut E, h: &mut DomHost<E>, _: E::Value, _: &[E::Value]) -> Owned<E::Value> {
     let r = h.nav.objects.expect("the window's objects, installed with their accessors")[I];
-    if I >= 5 && !crate::storage::has_areas(&h.nav.url) {
+    if (5..7).contains(&I) && !crate::storage::has_areas(&h.nav.url) {
         return run(e, h, |e, h| Err::<(), _>(throw_dom(e, h, "SecurityError", "a document of an opaque origin has no storage")));
     }
     h.wrap_side(e, r)
@@ -48,7 +48,7 @@ unsafe extern "C" fn set_location_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv:
 }
 
 impl<E: Engine> DomHost<E> {
-    /// Make the seven objects and define their accessors on `global`.
+    /// Make the eight objects and define their accessors on `global`.
     pub(crate) fn install_objects(&mut self, e: &mut E, global: E::Value) {
         let objects = [
             SideData::Location,
@@ -58,6 +58,7 @@ impl<E: Engine> DomHost<E> {
             SideData::Navigator,
             SideData::Storage(Kind::Local),
             SideData::Storage(Kind::Session),
+            SideData::Screen,
         ]
         .map(|d| {
             let r = self.sides.add(d);
@@ -65,7 +66,7 @@ impl<E: Engine> DomHost<E> {
             r
         });
         self.nav.objects = Some(objects);
-        let getters: [HostFn; 7] = [
+        let getters: [HostFn; 8] = [
             object_abi::<E, 0>,
             object_abi::<E, 1>,
             object_abi::<E, 2>,
@@ -73,6 +74,7 @@ impl<E: Engine> DomHost<E> {
             object_abi::<E, 4>,
             object_abi::<E, 5>,
             object_abi::<E, 6>,
+            object_abi::<E, 7>,
         ];
         for (i, (name, get)) in NAMES.into_iter().zip(getters).enumerate() {
             let get = self.host_function(e, name, 0, get);

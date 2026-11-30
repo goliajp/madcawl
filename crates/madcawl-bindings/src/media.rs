@@ -59,6 +59,7 @@ impl<E: Engine> DomHost<E> {
             return;
         }
         self.media.device = d;
+        self.note_render_change();
         if !self.media.held.is_empty() && !std::mem::replace(&mut self.media.queued, true) {
             self.event_loop.tasks.push_back(Task::Media);
         }

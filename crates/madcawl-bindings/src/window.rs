@@ -1,7 +1,9 @@
 //! The window's own members, put on the realm's global object: `window`,
 //! `self` and `frames`, `parent` and `top` (a top-level window's own),
 //! `opener`, `frameElement`, `length` (`frame_window.rs`), `document`,
-//! `location`, `history`, `crypto` and `performance` (`objects.rs`), the
+//! `location`, `history`, `crypto`, `performance`, `navigator`, the
+//! storages and `screen` (`objects.rs`), the viewport's size and scale
+//! (`view.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
 //! functions (`event_loop/frames.rs`), `atob` and `btoa`, `matchMedia`
 //! (`media.rs`), `getComputedStyle` (`computed_style.rs`), `scroll`,
@@ -102,8 +104,12 @@ impl<E: Engine> DomHost<E> {
         &crate::generated::WritableStreamDefaultControllerClass::<E>::DEF,
         &crate::generated::NavigatorClass::<E>::DEF,
         &g::StorageClass::<E>::DEF,
+        &g::ScreenClass::<E>::DEF,
         &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
         &g::MutationObserverClass::<E>::DEF, &g::MutationRecordClass::<E>::DEF,
+        &g::DOMRectReadOnlyClass::<E>::DEF, &g::DOMRectClass::<E>::DEF, &g::DOMRectListClass::<E>::DEF,
+        &g::IntersectionObserverClass::<E>::DEF, &g::IntersectionObserverEntryClass::<E>::DEF,
+        &g::ResizeObserverClass::<E>::DEF, &g::ResizeObserverEntryClass::<E>::DEF, &g::ResizeObserverSizeClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's
@@ -123,6 +129,7 @@ impl<E: Engine> DomHost<E> {
         self.install_functions(e, self.realm, global.get(), 0);
         self.install_length(e, self.realm, global.get(), 0);
         self.install_objects(e, global.get());
+        self.install_view(e, global.get());
         self.install_console(e, global.get());
         self.install_observer_statics(e, global.get());
         self.install_module_loader(e);

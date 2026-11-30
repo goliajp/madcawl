@@ -202,6 +202,11 @@ impl<'d> Layout<'d> {
     /// The union of the border boxes of `n`'s fragments on the canvas, as `getBoundingClientRect` gives it
     /// with nothing scrolled; `None` when it has no box.
     pub fn border_box(&mut self, n: NodeId) -> Option<Rect> {
+        self.border_boxes()?.get(&n).copied()
+    }
+
+    /// [`Layout::border_box`] of every node that has a box, laying the document out if it is not.
+    pub fn border_boxes(&mut self) -> Option<&HashMap<NodeId, Rect>> {
         self.fragments()?;
         let st = self.state.as_mut()?;
         let root = st.root.as_ref()?;
@@ -228,7 +233,7 @@ impl<'d> Layout<'d> {
             }
             m
         });
-        rects.get(&n).copied()
+        Some(rects)
     }
 
     /// Marks `n`'s computed values as changed: its boxes and their ancestors are laid out again on the next

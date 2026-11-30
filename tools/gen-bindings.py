@@ -81,6 +81,7 @@ TYPES = {
     'EventHandler': 'cv::event_handler::<E>(e, {v})',
     '[EnforceRange] unsigned long long': 'cv::enforce_u64(e, h, {v})?',
     'boolean': 'e.to_boolean({v})',
+    'unrestricted double': 'cv::to_double(e, h, {v})?',
     'any': '{v}',
 }
 
