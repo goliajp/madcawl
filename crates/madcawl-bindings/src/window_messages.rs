@@ -141,7 +141,13 @@ impl<E: Engine> DomHost<E> {
             return Ok(());
         }
         let realm = self.realm_of(to).expect("a live window");
+        // taken before the clone: a getter the clone runs may remove either window
+        let sender = self.origin_of(from);
         let data = Root::new(self.clone_into(e, realm, arg::<E>(args, 0))?);
+        if !self.is_window(to) || !self.is_window(from) {
+            data.release(e);
+            return Ok(());
+        }
         let n = self.frames.messages.pending.entry(to).or_insert(0);
         if *n == MAX_PENDING {
             data.release(e);
@@ -149,7 +155,6 @@ impl<E: Engine> DomHost<E> {
             return Ok(());
         }
         *n += 1;
-        let sender = self.origin_of(from);
         let p = Posted { to, from, sender, wanted, data };
         self.event_loop.tasks.push_back(Task::Message(Box::new(p)));
         Ok(())

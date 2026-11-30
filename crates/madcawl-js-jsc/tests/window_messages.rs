@@ -168,3 +168,15 @@ fn a_window_takes_so_many_messages_waiting_and_notes_the_rest() {
     assert_eq!(eval(&mut e, &mut h, "return n;"), "1025");
     h.close(&mut e);
 }
+
+#[test]
+fn a_sender_removed_while_its_message_is_cloned_posts_nothing() {
+    let (mut e, mut h) = with_frame("https://b.test/doc");
+    let child = frame_realms(&h)[0];
+    eval(&mut e, &mut h, "window.log = []; addEventListener('message', e => log.push(e.origin)); return '';");
+    let src = "parent.postMessage({ get n() { frameElement.remove(); return 1; } }, '*'); return '';";
+    eval_in(&mut e, &mut h, child, src);
+    settle(&mut e, &mut h);
+    assert_eq!(eval(&mut e, &mut h, "return log.length + ' ' + document.querySelectorAll('iframe').length;"), "0 0", "no message under any origin");
+    h.close(&mut e);
+}
