@@ -18,16 +18,16 @@
 //! element's, its title and media are the element's attributes now; then
 //! they are what they were when it stopped being so. A sheet script
 //! disabled is left out of the cascade computed styles run
-//! (`computed_style.rs`).
+//! (`computed_style.rs`); an alternative style sheet's, of a
+//! `<link rel="alternate stylesheet">`, starts disabled.
 //!
-//! Not done: `<link rel="alternate stylesheet">` has no sheet, as the
-//! embedder fetches none; `<style>` in a shadow tree is not looked at.
+//! Not done: `<style>` in a shadow tree is not looked at.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use madcawl_css::Stylesheet;
-use madcawl_css::style::{Cors, LinkKey, Scope, SheetCache, SheetOwner, SheetSource, sheet_owner, sheet_source, source_sheet_cached};
+use madcawl_css::style::{Cors, LinkKey, Scope, SheetCache, SheetOwner, SheetSource, rel_has, sheet_owner, sheet_source, source_sheet_cached};
 use madcawl_dom::NodeId;
 use madcawl_html::Encoding;
 use madcawl_js::{ClassDef, Engine};
@@ -79,6 +79,8 @@ pub(crate) struct SheetObj {
     pub sheet: Option<Held>,
     pub snap: Option<Box<Snap>>,
     pub disabled: bool,
+    /// An alternative style sheet's, disabled until script enables it
+    pub alternate: bool,
     /// A sheet or part its element let go of
     pub detached: bool,
 }
@@ -86,7 +88,7 @@ pub(crate) struct SheetObj {
 impl SheetObj {
     pub(crate) fn new(owner: Held, generation: u32, part: u32) -> SheetObj {
         let key = (generation, part);
-        SheetObj { owner, key, generation, sheet: None, snap: None, disabled: false, detached: false }
+        SheetObj { owner, key, generation, sheet: None, snap: None, disabled: false, alternate: false, detached: false }
     }
 
     pub(crate) fn part(&self) -> u32 {
@@ -126,7 +128,8 @@ impl SheetObj {
 
 #[derive(Default)]
 pub(crate) struct SheetsState {
-    /// The sheets script disabled, each once; some maybe freed since
+    /// The sheets script disabled, or enabled when alternative, each
+    /// once; some maybe freed since
     pub disabled: Vec<SideRef>,
     generations: u32,
     /// The parts of sheets no element has, by sheet and part, until freed
@@ -189,9 +192,10 @@ impl<E: Engine> DomHost<E> {
         let snap = self.snapshot(el)?;
         self.css.cssom.generations += 1;
         let generation = self.css.cssom.generations;
+        let alternate = self.is_alternate(el);
         let r = self.element_object(el, PerElement::Sheet(0, SHEET));
         let s = self.sheet_obj_mut(r);
-        (s.generation, s.snap) = (generation, Some(Box::new(snap)));
+        (s.generation, s.snap, s.disabled, s.alternate) = (generation, Some(Box::new(snap)), alternate, alternate);
         Some(r)
     }
 
@@ -216,6 +220,10 @@ impl<E: Engine> DomHost<E> {
     /// names.
     pub(crate) fn still_named(&mut self, el: NodeId, r: SideRef) -> bool {
         let (stamp, left) = (self.stamp(), self.dom.times_left(el));
+        // a link turned alternative, or no longer so, is processed again
+        if self.sheet_obj(r).alternate != self.is_alternate(el) {
+            return false;
+        }
         let snap = self.snap(r);
         if snap.left != left {
             return false;
@@ -234,6 +242,11 @@ impl<E: Engine> DomHost<E> {
             self.sheet_obj_mut(r).snap.as_mut().expect("a style sheet's source").stamp = stamp;
         }
         same
+    }
+
+    /// Whether `el` is a link to an alternative style sheet now.
+    fn is_alternate(&self, el: NodeId) -> bool {
+        self.dom.local_name(el) == Some(atom!("link")) && rel_has(&self.dom, el, "alternate")
     }
 
     /// What `el` names now, parsed.

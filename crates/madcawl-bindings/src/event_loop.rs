@@ -65,6 +65,8 @@ pub(crate) enum Task<E: Engine> {
     Worker(crate::workers::WorkerTask<E>),
     /// Fire `change` at the media query lists the viewport flipped (`media.rs`).
     Media,
+    /// Fire `load`, or `error`, at a link whose sheet settled before it came (`link_load.rs`).
+    Link(madcawl_dom::HeldNode, bool),
 }
 
 pub enum Clock {
@@ -261,6 +263,7 @@ impl<E: Engine> DomHost<E> {
                     }
                     Task::Worker(t) => self.worker_task(e, t),
                     Task::Media => self.media_task(e),
+                    Task::Link(n, ok) => self.link_task(e, n, ok),
                 }
             } else if let Some(t) = self.event_loop.take_due(!self.fetches.waiting.is_empty()) {
                 self.run_timer(e, t);

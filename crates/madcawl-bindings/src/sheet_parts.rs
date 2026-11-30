@@ -135,11 +135,11 @@ impl<E: Engine> DomHost<E> {
             return;
         }
         s.disabled = on;
-        let detached = s.detached;
+        let (detached, flipped) = (s.detached, on != s.alternate);
         self.prune_disabled();
         let list = &mut self.css.cssom.disabled;
         list.retain(|&x| x != r);
-        if on {
+        if flipped {
             list.push(r);
         }
         if !detached {
@@ -152,7 +152,7 @@ impl<E: Engine> DomHost<E> {
     fn prune_disabled(&mut self) {
         let sides = &self.sides;
         let live = |r: &SideRef| {
-            sides.of(r.host_ref()).is_some_and(|r| matches!(&sides.get(r).data, SideData::Sheet(s) if s.part() == SHEET && s.disabled))
+            sides.of(r.host_ref()).is_some_and(|r| matches!(&sides.get(r).data, SideData::Sheet(s) if s.part() == SHEET && s.disabled != s.alternate))
         };
         self.css.cssom.disabled.retain(live);
     }
@@ -163,7 +163,8 @@ impl<E: Engine> DomHost<E> {
         self.css.cssom.disabled.len()
     }
 
-    /// The elements whose sheet script disabled: a sheet freed since is
+    /// The elements whose sheet script disabled, or enabled when
+    /// alternative: a sheet freed since is
     /// forgotten, one that no longer stands for what its element names
     /// let go of, so the element's new sheet applies.
     pub(crate) fn disabled_sheet_nodes(&mut self) -> Vec<NodeId> {

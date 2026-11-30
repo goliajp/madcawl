@@ -1,5 +1,8 @@
 //! The stylesheets a document names: its `<style>` elements (HTML and
-//! SVG) and its `<link rel=stylesheet>` elements, in tree order.
+//! SVG) and its `<link rel=stylesheet>` elements, in tree order. A link
+//! whose `rel` also has `alternate` names an alternative style sheet: it
+//! is fetched like any other, and left out of the cascade unless script
+//! enabled it.
 
 use madcawl_dom::{Dom, NodeId, NodeKind};
 use madcawl_html::Namespace;
@@ -18,6 +21,7 @@ pub enum SheetSource {
         node: NodeId,
         key: LinkKey,
         media: Option<String>,
+        alternate: bool,
     },
 }
 
@@ -62,6 +66,11 @@ impl SheetSource {
             SheetSource::Inline { node, .. } | SheetSource::Link { node, .. } => *node,
         }
     }
+
+    /// Whether it is an alternative style sheet.
+    pub fn alternate(&self) -> bool {
+        matches!(self, SheetSource::Link { alternate: true, .. })
+    }
 }
 
 /// What kind of stylesheet an element names, told from its name and
@@ -73,8 +82,8 @@ pub enum SheetOwner {
 }
 
 /// The stylesheet element `n` names, wherever it is: a `<style>` of CSS
-/// type, or a `<link>` whose `rel` has `stylesheet` and not `alternate`
-/// and that has an `href`.
+/// type, or a `<link>` whose `rel` has `stylesheet` and that has an
+/// `href`.
 pub fn sheet_owner(dom: &Dom, n: NodeId) -> Option<SheetOwner> {
     if dom.kind(n) != NodeKind::Element {
         return None;
@@ -92,11 +101,14 @@ pub fn sheet_owner(dom: &Dom, n: NodeId) -> Option<SheetOwner> {
     if name != Some(atom!("link")) || ns != Some(Namespace::Html) {
         return None;
     }
-    let rel = attr(atom!("rel")).unwrap_or_default().to_ascii_lowercase();
-    let words = || rel.split(|c: char| c.is_ascii_whitespace());
-    let sheet = words().any(|w| w == "stylesheet") && !words().any(|w| w == "alternate");
+    let sheet = rel_has(dom, n, "stylesheet");
     let cors = Cors::of(attr(atom!("crossorigin")).as_deref());
     attr(atom!("href")).filter(|_| sheet).map(|h| SheetOwner::Link(LinkKey { href: h.into_owned(), cors }))
+}
+
+/// Whether the `rel` of `n` has `word`, ignoring ASCII case.
+pub fn rel_has(dom: &Dom, n: NodeId, word: &str) -> bool {
+    dom.attribute(n, atom!("rel")).is_some_and(|r| text(r).split(|c: char| c.is_ascii_whitespace()).any(|w| w.eq_ignore_ascii_case(word)))
 }
 
 /// The stylesheet element `n` names, with its text when inline.
@@ -113,7 +125,7 @@ pub fn sheet_source(dom: &Dom, n: NodeId) -> Option<SheetSource> {
             }
             SheetSource::Inline { node: n, text: s, media }
         }
-        SheetOwner::Link(key) => SheetSource::Link { node: n, key, media },
+        SheetOwner::Link(key) => SheetSource::Link { node: n, key, media, alternate: rel_has(dom, n, "alternate") },
     })
 }
 

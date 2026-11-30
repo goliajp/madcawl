@@ -286,3 +286,18 @@ st.textContent = 'b { }'; st.sheet; return 'ok';";
     assert_eq!((h.dom.node_count(), h.side_objects()), (nodes, sides), "the let-go sheet and its parts are freed");
     h.close(&mut e);
 }
+
+#[test]
+fn a_link_whose_rel_turns_alternative_or_back_has_a_new_sheet_disabled_as_its_rel_says() {
+    let (mut e, mut h) = page("<link rel='alternate stylesheet' href=a.css id=l><p id=p>x</p>");
+    h.set_linked_sheets(HashMap::from([(key("a.css"), b"#p { color: rgb(1, 2, 3) }".to_vec())]));
+    let src = "var l = document.getElementById('l'), c = getComputedStyle(document.getElementById('p')), a = l.sheet;
+var out = [a.disabled, c.color];
+l.rel = 'stylesheet'; var b = l.sheet; out.push(b === a, b.disabled, c.color);
+l.rel = 'alternate stylesheet'; var d = l.sheet; out.push(d === b, d.disabled, c.color);
+d.disabled = false; out.push(c.color); l.rel = 'stylesheet'; out.push(l.sheet.disabled, c.color);
+return out.join('|');";
+    let want = "true|rgb(0, 0, 0)|false|false|rgb(1, 2, 3)|false|true|rgb(0, 0, 0)|rgb(1, 2, 3)|false|rgb(1, 2, 3)";
+    assert_eq!(eval(&mut e, &mut h, src), want);
+    h.close(&mut e);
+}

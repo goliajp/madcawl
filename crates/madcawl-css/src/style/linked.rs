@@ -62,11 +62,12 @@ pub fn document_sheets_cached(
     cache: &SheetCache,
     scope: Scope,
 ) -> Vec<Arc<Stylesheet>> {
-    document_sheets_cached_except(dom, device, encoding, links, cache, scope, &|_| false)
+    document_sheets_cached_except(dom, device, encoding, links, cache, scope, &|_, alternate| alternate)
 }
 
-/// [`document_sheets_cached`] without the sheets of the elements `off`
-/// names: those script disabled.
+/// [`document_sheets_cached`] without the sheets `off` names, told each
+/// sheet's element and whether it is an alternative style sheet: those
+/// script disabled, and the alternative ones it did not enable.
 pub fn document_sheets_cached_except(
     dom: &Dom,
     device: Device,
@@ -74,10 +75,10 @@ pub fn document_sheets_cached_except(
     links: &mut dyn LinkedSheets,
     cache: &SheetCache,
     scope: Scope,
-    off: &dyn Fn(NodeId) -> bool,
+    off: &dyn Fn(NodeId, bool) -> bool,
 ) -> Vec<Arc<Stylesheet>> {
     sheets_with(dom, device, &mut |source, applies| {
-        if !applies || off(source.node()) {
+        if !applies || off(source.node(), source.alternate()) {
             return None;
         }
         source_sheet_cached(source, encoding, links, cache, scope)
@@ -136,6 +137,9 @@ pub(super) fn style_parsed_by(
     parse: &mut dyn FnMut(String) -> Option<Arc<Stylesheet>>,
 ) -> Styles {
     style_with(dom, device, &mut |source, applies| {
+        if source.alternate() {
+            return None;
+        }
         let text = match source {
             SheetSource::Inline { text, .. } => Some(text),
             SheetSource::Link { key, .. } => load(&key.href),

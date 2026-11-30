@@ -55,6 +55,9 @@ pub struct Config {
     pub user_agent: String,
 }
 
+/// The default cap on a response body's bytes.
+pub const MAX_BODY: usize = 64 << 20;
+
 impl Default for Config {
     fn default() -> Self {
         Config {
@@ -63,7 +66,7 @@ impl Default for Config {
             io_timeout: Duration::from_secs(30),
             request_timeout: Duration::from_secs(300),
             max_redirects: 20,
-            max_body: 64 << 20,
+            max_body: MAX_BODY,
             max_decoded: 128 << 20,
             dns_cache: 256,
             pool: PoolLimits::default(),

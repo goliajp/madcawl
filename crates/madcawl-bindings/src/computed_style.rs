@@ -148,7 +148,7 @@ impl<E: Engine> DomHost<E> {
                 let cache = self.css.sheets.get_or_insert_with(|| SheetCache::new(SHEET_WEIGHT));
                 let scope = Scope { partition: 0, site: "" };
                 let links = &mut Linked(&self.css.linked.0);
-                let sheets = document_sheets_cached_except(&self.dom, device, Encoding::Utf8, links, cache, scope, &|n| off.contains(&n));
+                let sheets = document_sheets_cached_except(&self.dom, device, Encoding::Utf8, links, cache, scope, &|n, alternate| alternate != off.contains(&n));
                 let cascade = match self.css.kept.take() {
                     Some(k) if k.cascade.is_over(device, &sheets) => k.cascade,
                     _ => KeptCascade::new(device, sheets),

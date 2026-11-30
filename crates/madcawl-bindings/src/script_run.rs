@@ -241,14 +241,15 @@ impl<E: Engine> DomHost<E> {
     }
 
     /// `nodes` (each with what is below it) were inserted into `parent`,
-    /// or `parent` got new children: the connected iframes get their
-    /// navigables (`frames.rs`), then the connected script elements not
-    /// made by the parser are prepared, each in tree order.
+    /// or `parent` got new children: the connected links whose sheet
+    /// settled get their event queued (`link_load.rs`), the connected
+    /// iframes their navigables (`frames.rs`), then the connected script
+    /// elements not made by the parser are prepared, each in tree order.
     pub(crate) fn nodes_inserted(&mut self, e: &mut E, parent: NodeId, nodes: &[NodeId]) {
         if !self.dom.is_connected(parent) {
             return;
         }
-        let (mut found, mut iframes) = (Vec::new(), Vec::new());
+        let (mut found, mut iframes, mut links) = (Vec::new(), Vec::new(), Vec::new());
         if is_script(&self.dom, parent) {
             found.push(parent);
         }
@@ -258,9 +259,12 @@ impl<E: Engine> DomHost<E> {
                     found.push(d);
                 } else if self.dom.in_html_namespace(d) && self.dom.local_name(d) == Some(atom!("iframe")) {
                     iframes.push(d);
+                } else if self.dom.in_html_namespace(d) && self.dom.local_name(d) == Some(atom!("link")) {
+                    links.push(d);
                 }
             }
         }
+        self.links_connected(&links);
         if !iframes.is_empty() {
             let held: Vec<HeldNode> = found.iter().map(|&n| self.dom.hold(n)).collect();
             self.frames_connected(e, iframes);
