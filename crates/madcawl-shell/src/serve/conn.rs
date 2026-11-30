@@ -224,6 +224,7 @@ impl<'a> Conn<'a> {
             kind::STATS if self.shared.config.stats => self.stats(),
             internal::STATE if self.shared.link.is_some() => self.state(),
             internal::RESTORE if self.shared.link.is_some() => self.restore(f),
+            internal::ATTACH if self.shared.link.is_some() => self.attach_display(),
             _ => {
                 let r = error_frame(code::UNKNOWN, "unknown request kind");
                 self.log("-", &format!("kind-{}", f.kind), ("", ""), &r);

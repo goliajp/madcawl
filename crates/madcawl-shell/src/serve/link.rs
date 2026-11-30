@@ -11,7 +11,8 @@
 //! host too, which writes them under the session's number.
 
 use std::collections::VecDeque;
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Write as _};
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -31,6 +32,12 @@ const MAX_HELD: usize = 16;
 /// The next whole frame on `s`, kept in `buf` across reads that time
 /// out; `None` once `deadline` passes without one.
 pub fn read_until(s: &mut UnixStream, buf: &mut Vec<u8>, deadline: Instant) -> io::Result<Option<Frame>> {
+    // descriptors only the host sends; any other side's are closed here
+    read_with_fds(s, buf, &mut Vec::new(), deadline)
+}
+
+/// As [`read_until`], keeping the descriptors that come in `fds`.
+fn read_with_fds(s: &mut UnixStream, buf: &mut Vec<u8>, fds: &mut Vec<OwnedFd>, deadline: Instant) -> io::Result<Option<Frame>> {
     loop {
         match Frame::decode(buf) {
             Ok((f, used)) => {
@@ -41,7 +48,7 @@ pub fn read_until(s: &mut UnixStream, buf: &mut Vec<u8>, deadline: Instant) -> i
             Err(e) => return Err(io::Error::other(format!("a bad frame: {e:?}"))),
         }
         let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() || !fill(s, buf, Some(left))? {
+        if left.is_zero() || !fill(s, buf, fds, Some(left))? {
             return Ok(None);
         }
     }
@@ -49,7 +56,7 @@ pub fn read_until(s: &mut UnixStream, buf: &mut Vec<u8>, deadline: Instant) -> i
 
 /// Reads what `s` has into `buf`, waiting at most `wait` (forever when
 /// `None`); whether anything came.
-fn fill(s: &mut UnixStream, buf: &mut Vec<u8>, wait: Option<Duration>) -> io::Result<bool> {
+fn fill(s: &mut UnixStream, buf: &mut Vec<u8>, fds: &mut Vec<OwnedFd>, wait: Option<Duration>) -> io::Result<bool> {
     match s.set_read_timeout(wait.map(|w| w.max(Duration::from_millis(1)))) {
         // macos rejects it once the peer has closed; read without waiting
         Err(e) if e.kind() == io::ErrorKind::InvalidInput => s.set_nonblocking(true)?,
@@ -57,11 +64,15 @@ fn fill(s: &mut UnixStream, buf: &mut Vec<u8>, wait: Option<Duration>) -> io::Re
     }
     let mut chunk = [0u8; 64 << 10];
     loop {
-        return match s.read(&mut chunk) {
+        return match madcawl_wire::os::recv(s, &mut chunk, fds) {
             Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()),
             Ok(n) if buf.len() + n > MAX_FRAME + 4 => Err(io::Error::other("a frame too long")),
             Ok(n) => {
                 buf.extend_from_slice(&chunk[..n]);
+                // the host sends one at a time, each with its frame
+                if fds.len() > madcawl_wire::os::MAX_FDS {
+                    fds.drain(..fds.len() - madcawl_wire::os::MAX_FDS);
+                }
                 Ok(true)
             }
             Err(e) if matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) => Ok(false),
@@ -87,11 +98,13 @@ struct Inbox {
     buf: Vec<u8>,
     /// frames that came while a question waited for its answer
     held: VecDeque<Frame>,
+    /// descriptors the host sent, for the frames they came with
+    fds: Vec<OwnedFd>,
 }
 
 impl Link {
     pub fn new(s: UnixStream) -> Link {
-        Link(Mutex::new(Inbox { s, buf: Vec::new(), held: VecDeque::new() }))
+        Link(Mutex::new(Inbox { s, buf: Vec::new(), held: VecDeque::new(), fds: Vec::new() }))
     }
 
     fn inbox(&self) -> MutexGuard<'_, Inbox> {
@@ -102,11 +115,11 @@ impl Link {
     /// frame before it is the session's, held for `next_request`.
     pub fn ask(&self, f: &Frame) -> io::Result<Frame> {
         let mut g = self.inbox();
-        let Inbox { s, buf, held } = &mut *g;
+        let Inbox { s, buf, held, fds } = &mut *g;
         write(s, f)?;
         let deadline = Instant::now() + ASK_WAIT;
         let answer = loop {
-            match read_until(s, buf, deadline)? {
+            match read_with_fds(s, buf, fds, deadline)? {
                 Some(r) if matches!(r.kind, kind::RESULT | kind::ERROR) => break Ok(r),
                 Some(_) if held.len() == MAX_HELD => break Err(io::Error::other("the host sent more than a session's requests")),
                 Some(other) => held.push_back(other),
@@ -131,7 +144,7 @@ impl Link {
         if let Some(f) = g.held.pop_front() {
             return Got::Frame(f);
         }
-        let Inbox { s, buf, .. } = &mut *g;
+        let Inbox { s, buf, fds, .. } = &mut *g;
         let mut body_by = None;
         loop {
             if let Some(head) = buf.first_chunk::<4>() {
@@ -153,7 +166,7 @@ impl Link {
                 None => Some(*body_by.insert(Instant::now() + BODY_WAIT) - Instant::now()),
                 Some(by) => Some(by.saturating_duration_since(Instant::now())),
             };
-            match fill(s, buf, left) {
+            match fill(s, buf, fds, left) {
                 Ok(true) => {}
                 Ok(false) if buf.is_empty() => return Got::Idle,
                 Ok(false) | Err(_) => return Got::Closed,
@@ -192,6 +205,11 @@ impl Link {
     pub fn audit(&self, fields: [&str; 5]) -> io::Result<()> {
         let f = fields.iter().fold(Frame::new(internal::AUDIT), |f, v| f.str(tag::FIELD, v));
         write(&mut self.inbox().s, &f)
+    }
+
+    /// The descriptor the host sent last, taken.
+    pub fn take_fd(&self) -> Option<OwnedFd> {
+        self.inbox().fds.pop()
     }
 
     /// Tells the host the display end has spoken on the display channel.

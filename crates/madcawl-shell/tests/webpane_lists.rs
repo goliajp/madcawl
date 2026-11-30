@@ -34,6 +34,8 @@ struct ListPane {
     maps: Vec<Mapping>,
     atlases: Vec<(Mapping, AtlasShape)>,
     last: u64,
+    /// The address the last commit carried, if it carried one
+    url: Option<String>,
 }
 
 static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1000);
@@ -60,7 +62,7 @@ fn attach_lists_as(ch: Link, (w, h): (u32, u32), scale: u32, atlas: AtlasHeader,
     let surface = ListSurface { epoch, scale, width: w, height: h, lists: vec![bytes; 2], atlases: [stated; 2] };
     let borrowed: Vec<_> = fds.iter().map(|f| f.as_fd()).collect();
     ch.send_fds(&surface.frame(), &borrowed);
-    ListPane { ch, surface, maps, atlases, last: 0 }
+    ListPane { ch, surface, maps, atlases, last: 0, url: None }
 }
 
 fn attach_lists(ch: Link, px: (u32, u32), scale: u32, atlas: AtlasHeader) -> ListPane {
@@ -72,7 +74,9 @@ impl ListPane {
     /// shows the list in buffer `reading`, and the header of the list it
     /// names, checked against the atlas the list names.
     fn commit(&mut self, reading: Option<u32>) -> (Commit, Header) {
-        let c = Commit::from_frame(&self.ch.next()).unwrap();
+        let f = self.ch.next();
+        self.url = f.get_str(madcawl_wire::tag::URL).map(str::to_owned);
+        let c = Commit::from_frame(&f).unwrap();
         self.surface.check(&c, self.last, reading).unwrap();
         self.last = c.seq;
         let list = self.maps[c.buffer as usize].bytes();
@@ -151,12 +155,14 @@ fn a_full_atlas_moves_glyphs_to_the_other_and_a_pane_at_rest_sends_nothing() {
     // the first list: the atlas glyphs go to fills, the other is emptied and the list written there
     let (c1, h1) = lists.commit(None);
     assert_eq!(h1.atlas, 1, "moved to the other atlas");
+    assert!(lists.url.as_deref().is_some_and(|u| u.ends_with("big.html")), "the first commit says where the page is: {:?}", lists.url);
     let shown_on = lists.atlases[1].0.bytes().to_vec();
     // the display end shows c1 and holds it; something makes the page drawn again
     lists.ch.send(&visible(false));
     lists.ch.send(&visible(true));
     let (c2, h2) = lists.commit(Some(c1.buffer));
     assert_eq!(h2.atlas, 0, "atlas 1 is full and atlas 0 is named by no held list");
+    assert_eq!(lists.url, None, "the address is not said again while it is the same");
     assert!(lists.atlases[1].0.bytes() == shown_on.as_slice(), "the atlas the held list names is not touched");
     // the display end shows c2 and lets c1 go; nothing is owed
     lists.ch.send(&released(c1.seq));

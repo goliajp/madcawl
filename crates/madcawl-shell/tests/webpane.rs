@@ -102,6 +102,8 @@ fn a_pane_outlives_the_idle_times_while_its_display_end_is_connected() {
     let c = again.commit(None);
     assert_eq!((c.dirty.w, c.dirty.h), (640, 400));
     drop(again);
+    // a pane closed is not kept for a claim
+    d.send(&host::pane_close(opened.page));
     drop(d);
     assert!(h.exits_within(10), "with the display end gone the host leaves after its idle time");
 }
@@ -247,10 +249,11 @@ fn the_host_keeps_the_display_ends_side_of_a_channel_until_the_display_end_speak
 }
 
 /// The bound on the copy: a display end that hangs up on a channel it
-/// never spoke on leaves the pane open until its connection to the
-/// host closes, which ends the pane's content process.
+/// never spoke on leaves the pane open until it closes the pane, or its
+/// connection to the host closes and the pane is not claimed in time,
+/// which ends the pane's content process.
 #[test]
-fn a_pane_whose_channel_was_never_spoken_on_lasts_until_the_display_ends_connection_closes() {
+fn a_pane_whose_channel_was_never_spoken_on_lasts_until_the_display_end_closes_it() {
     let h = Host::start("silent", &[]);
     let mut d = display_end(&h);
     d.send(&host::PaneOpen { session: 9, url: h.page(), width: 100, height: 100, scale: 100 }.frame());
@@ -260,7 +263,7 @@ fn a_pane_whose_channel_was_never_spoken_on_lasts_until_the_display_ends_connect
     drop(ch);
     assert!(holds(h.pid(), id), "the content process's peer is still open, in the host");
     assert!(alive(opened.pid));
-    drop(d);
-    assert!(within_5s(|| !alive(opened.pid)), "the pane's content process ended with the connection");
+    d.send(&host::pane_close(opened.page));
+    assert!(within_5s(|| !alive(opened.pid)), "the pane's content process ended with the pane");
     assert!(within_5s(|| !holds(h.pid(), id)), "and the host let go of its copy");
 }

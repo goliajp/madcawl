@@ -59,6 +59,8 @@ pub(crate) struct Channel {
     pub(super) input: Vec<Frame>,
     pub(super) press: Press,
     pub(super) nav: Nav,
+    /// The page's address as the last commit that carried one said
+    sent_url: String,
 }
 
 impl Channel {
@@ -79,6 +81,7 @@ impl Channel {
             input: Vec::new(),
             press: Press::default(),
             nav: Nav::None,
+            sent_url: String::new(),
         }
     }
 
@@ -218,6 +221,18 @@ impl Conn<'_> {
     pub fn with_display(mut self, d: Option<Channel>) -> Self {
         self.display = d;
         self
+    }
+
+    /// The host's `ATTACH`: the descriptor it came with is the pane's
+    /// display channel from now on. The page is as it was; the new
+    /// display end says hello and sends a surface, and is drawn for.
+    pub(super) fn attach_display(&mut self) -> Frame {
+        let Some(link) = self.shared.link.clone() else { return crate::serve::error_frame(crate::serve::code::UNKNOWN, "no host") };
+        let Some(fd) = link.take_fd() else {
+            return crate::serve::error_frame(crate::serve::code::BAD_REQUEST, "an attach without a display channel");
+        };
+        self.display = Some(Channel::new(fd, link));
+        Frame::new(madcawl_agent::kind::RESULT)
     }
 
     /// With a display channel, serves it until the host's channel `host`

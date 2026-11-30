@@ -3,7 +3,7 @@
 
 use std::ffi::OsString;
 use std::io;
-use std::os::fd::{AsRawFd as _, OwnedFd, RawFd};
+use std::os::fd::{AsRawFd as _, BorrowedFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -118,9 +118,22 @@ impl Content {
     /// The answer to `f`. Questions the process asks meanwhile are
     /// answered with `answer`, which answers notices with nothing.
     pub fn ask(&mut self, f: &Frame, wait: Duration, answer: Answer) -> Result<Frame, Fault> {
+        self.ask_with(f, None, wait, answer)
+    }
+
+    /// As [`Content::ask`], `fd` going with the frame.
+    pub fn ask_with(&mut self, f: &Frame, fd: Option<BorrowedFd>, wait: Duration, answer: Answer) -> Result<Frame, Fault> {
         let deadline = Instant::now() + wait;
         self.idle_net = 0;
-        if write(&mut self.s, f).is_err() {
+        let sent = match fd {
+            None => write(&mut self.s, f),
+            Some(fd) => {
+                let mut out = Vec::new();
+                f.encode(&mut out);
+                madcawl_wire::os::send(&self.s, &out, &[fd])
+            }
+        };
+        if sent.is_err() {
             return Err(Fault::Ended(self.reap()));
         }
         loop {

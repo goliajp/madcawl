@@ -4,13 +4,25 @@
 //! display channel to that page's content process as a descriptor
 //! (`os::send`). Any other connection speaks the agent protocol. A
 //! refusal is the agent protocol's `ERROR`, a code and a text.
+//!
+//! From version 2 a pane outlives the connection that opened it: when
+//! the display end hangs up without `PANE_CLOSE`, the host keeps its
+//! page for [`KEEP_FOR`], and a display end that connects again takes
+//! it back with `PANE_CLAIM`, getting a new display channel to the same
+//! content process. A page whose content process ended is told of with
+//! `PANE_LOST`; the display end opens it again if it wants it.
 
 use crate::frame::Frame;
 use crate::version::{Range, num32};
 use crate::{Bad, MAX_SIDE, tag};
 
 /// The host connection versions this build speaks.
-pub const RANGE: Range = Range::new(1, 1);
+pub const RANGE: Range = Range::new(1, 2);
+/// The version from which panes are kept for a claim and lost pages
+/// are told of.
+pub const KEEP_SINCE: u32 = 2;
+/// How long a page whose display end hung up is kept for a claim.
+pub const KEEP_FOR: std::time::Duration = std::time::Duration::from_secs(60);
 
 pub mod kind {
     /// The agent protocol's refusal: `CODE`, `TEXT`
@@ -23,6 +35,16 @@ pub mod kind {
     /// Host to display end: `SESSION`, `PAGE`, `PID`; the display
     /// channel comes with it as a descriptor
     pub const PANE_OPENED: u16 = 258;
+    /// From version 2. Display end to host: `SESSION`, `PAGE`; the
+    /// answer is `PANE_OPENED` with a new display channel to the page's
+    /// content process, or a refusal when the host does not keep it
+    pub const PANE_CLAIM: u16 = 259;
+    /// From version 2. Display end to host: `PAGE`; the page closes and
+    /// nothing is answered
+    pub const PANE_CLOSE: u16 = 260;
+    /// From version 2. Host to display end, unasked: `SESSION`, `PAGE`,
+    /// `TEXT`, how its content process ended; the page is gone
+    pub const PANE_LOST: u16 = 261;
 }
 
 pub mod role {
@@ -104,6 +126,68 @@ impl PaneOpened {
     }
 }
 
+/// A claim of a page the host kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PaneClaim {
+    pub session: u64,
+    pub page: u32,
+}
+
+impl PaneClaim {
+    pub fn frame(&self) -> Frame {
+        Frame::new(kind::PANE_CLAIM).num(tag::SESSION, self.session).num(tag::PAGE, self.page.into())
+    }
+
+    pub fn from_frame(f: &Frame) -> Result<PaneClaim, Bad> {
+        if f.kind != kind::PANE_CLAIM {
+            return Err(Bad::Kind(f.kind));
+        }
+        Ok(PaneClaim { session: f.get_num(tag::SESSION).ok_or(Bad::Missing(tag::SESSION))?, page: num32(f, tag::PAGE)? })
+    }
+}
+
+pub fn pane_close(page: u32) -> Frame {
+    Frame::new(kind::PANE_CLOSE).num(tag::PAGE, page.into())
+}
+
+pub fn pane_close_page(f: &Frame) -> Result<u32, Bad> {
+    if f.kind != kind::PANE_CLOSE {
+        return Err(Bad::Kind(f.kind));
+    }
+    num32(f, tag::PAGE)
+}
+
+/// The longest account of a lost page that is read.
+pub const MAX_LOST_TEXT: usize = 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PaneLost {
+    pub session: u64,
+    pub page: u32,
+    pub why: String,
+}
+
+impl PaneLost {
+    pub fn frame(&self) -> Frame {
+        Frame::new(kind::PANE_LOST)
+            .num(tag::SESSION, self.session)
+            .num(tag::PAGE, self.page.into())
+            .str(tag::TEXT, crate::input::clip(&self.why, MAX_LOST_TEXT))
+    }
+
+    pub fn from_frame(f: &Frame) -> Result<PaneLost, Bad> {
+        if f.kind != kind::PANE_LOST {
+            return Err(Bad::Kind(f.kind));
+        }
+        let why = f.field(tag::TEXT).map(|t| String::from_utf8_lossy(&t[..t.len().min(MAX_LOST_TEXT)]).into_owned());
+        Ok(PaneLost {
+            session: f.get_num(tag::SESSION).ok_or(Bad::Missing(tag::SESSION))?,
+            page: num32(f, tag::PAGE)?,
+            why: why.unwrap_or_default(),
+        })
+    }
+}
+
 /// A refusal's code and text, when `f` is one.
 pub fn refusal(f: &Frame) -> Option<(u64, &str)> {
     (f.kind == kind::ERROR).then(|| (f.get_num(tag::CODE).unwrap_or(0), f.get_str(tag::TEXT).unwrap_or("")))
@@ -127,6 +211,19 @@ mod tests {
         let d = PaneOpened { session: 41, page: 7, pid: 4242 };
         assert_eq!(PaneOpened::from_frame(&trip(&d.frame().num(201, 1))), Ok(d));
         assert_eq!(PaneOpened::from_frame(&o_frame()), Err(Bad::Kind(kind::PANE_OPEN)));
+    }
+
+    #[test]
+    fn keeping_frames_round_trip() {
+        let c = PaneClaim { session: 41, page: 7 };
+        assert_eq!(PaneClaim::from_frame(&trip(&c.frame().num(200, 3))), Ok(c));
+        assert_eq!(pane_close_page(&trip(&pane_close(9))), Ok(9));
+        let l = PaneLost { session: 41, page: 7, why: "it was ended by signal 9".into() };
+        assert_eq!(PaneLost::from_frame(&trip(&l.frame())), Ok(l));
+        let long = PaneLost { session: 1, page: 1, why: "x".repeat(MAX_LOST_TEXT * 2) };
+        assert_eq!(PaneLost::from_frame(&trip(&long.frame())).unwrap().why.len(), MAX_LOST_TEXT);
+        assert_eq!(PaneClaim::from_frame(&pane_close(1)), Err(Bad::Kind(kind::PANE_CLOSE)));
+        assert_eq!(pane_close_page(&Frame::new(kind::PANE_CLOSE)), Err(Bad::Missing(tag::PAGE)));
     }
 
     fn o_frame() -> Frame {
