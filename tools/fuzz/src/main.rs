@@ -1,21 +1,24 @@
 //! Mutation fuzzing of the HTML tokenizer and tree builder, of the CSS
-//! tokenizer and selector parser and of the Brotli decoder, with no
+//! tokenizer and selector parser, of the Brotli decoder and of the
+//! display list check and the compositor's instance building, with no
 //! fuzzing library: inputs are the inputs of the test suites, mutated by
 //! a seeded generator, so a run is reproducible from its seed. Each input
 //! is checked three ways: the parser does not panic; fed the second way
 //! it gives what it gives fed whole (HTML: in random chunks; CSS: see
 //! `css.rs`; Brotli: see `brotli.rs`); its work (`madcawl_html::steps`,
-//! `madcawl_css::steps`) stays under a fixed multiple of its length. The
+//! `madcawl_css::steps`) stays under a fixed multiple of its length (the
+//! display list target: see `dlist.rs`). The
 //! tree target also audits the counts and links of both DOMs it built
 //! (`madcawl_dom::Dom::audit`).
 //!
-//!   madcawl-fuzz <tokenizer|tree|css-tokenizer|css-selectors|brotli> --seconds N [--seed S] [--out DIR] [--steps-per-byte K]
+//!   madcawl-fuzz <tokenizer|tree|css-tokenizer|css-selectors|brotli|dlist> --seconds N [--seed S] [--out DIR] [--steps-per-byte K]
 //!
 //! Prints one JSON line with the counts at the end; every input that
 //! failed a check is written to DIR with what it failed.
 
 mod brotli;
 mod css;
+mod dlist;
 #[allow(dead_code)]
 #[path = "../../../crates/madcawl-html/tests/support/json.rs"]
 mod json;
@@ -151,11 +154,13 @@ fn main() {
         "css-tokenizer" => css::tokenizer,
         "css-selectors" => css::selectors,
         "brotli" => brotli::decode,
-        t => panic!("no target {t:?}: tokenizer, tree, css-tokenizer, css-selectors or brotli"),
+        "dlist" => dlist::check_list,
+        t => panic!("no target {t:?}: tokenizer, tree, css-tokenizer, css-selectors, brotli or dlist"),
     };
     let is_css = a.target.starts_with("css-");
     let pieces = match a.target.as_str() {
         "brotli" => brotli::PIECES,
+        "dlist" => dlist::PIECES,
         _ if is_css => mutate::CSS,
         _ => mutate::HTML,
     };
@@ -163,6 +168,7 @@ fn main() {
     std::panic::set_hook(Box::new(|_| {}));
     let seeds = match a.target.as_str() {
         "brotli" => brotli::corpus(),
+        "dlist" => dlist::corpus(),
         _ if is_css => css_corpus(),
         _ => corpus(),
     };

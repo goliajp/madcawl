@@ -13,7 +13,7 @@ use crate::version::{Range, num32};
 use crate::{Bad, tag};
 
 /// The display channel versions this build speaks.
-pub const RANGE: Range = Range::new(2, 3);
+pub const RANGE: Range = Range::new(2, 4);
 /// The most buffers a surface has.
 pub const MAX_BUFFERS: usize = 2;
 /// The largest document size a commit may state, CSS px.
@@ -25,7 +25,9 @@ pub mod kind {
     pub const HELLO: u16 = 1;
     /// Display end to content: `EPOCH`, `SCALE` and a `BUFFER` field a
     /// buffer, each buffer's descriptor with the frame, in the same
-    /// order; each surface on a channel has a larger epoch than the last
+    /// order; each surface on a channel has a larger epoch than the last.
+    /// From version 4 a `MODE` of lists makes it a list surface
+    /// (`display_list.rs`)
     pub const SURFACE: u16 = 2;
     /// Content to display end: `EPOCH` of the surface drawn into, `SEQ`,
     /// `BUFFER` (its index), `DIRTY`, `DOC_WIDTH`, `DOC_HEIGHT`; from

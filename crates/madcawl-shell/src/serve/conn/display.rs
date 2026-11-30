@@ -10,10 +10,14 @@
 //! viewport is the surface's size over its scale, so a pane made larger
 //! or smaller sends a new surface and nothing else.
 //!
+//! From version 4 the display end may give list buffers and an atlas
+//! instead (`display_lists.rs`); a later surface of either kind replaces
+//! the one before.
+//!
 //! The display end is checked as any peer is: a frame that breaks the
 //! protocol closes the channel, and the page goes on without it.
 
-use std::os::fd::{AsFd as _, AsRawFd as _, OwnedFd, RawFd};
+use std::os::fd::{AsRawFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Instant;
@@ -32,6 +36,9 @@ use crate::serve::link::Link;
 use crate::serve::page::Page;
 use crate::serve::wire::Got;
 
+#[path = "display_lists.rs"]
+mod lists;
+
 pub(crate) struct Channel {
     s: UnixStream,
     /// The host, told once the display end is first heard from
@@ -41,6 +48,7 @@ pub(crate) struct Channel {
     /// The version agreed in the hello, 0 before it
     version: u32,
     surface: Option<(Surface, Vec<Mapping>)>,
+    lists: Option<lists::Lists>,
     /// The commit each buffer holds until the display end releases it
     held: [Option<u64>; MAX_BUFFERS],
     seq: u64,
@@ -63,6 +71,7 @@ impl Channel {
             fds: Vec::new(),
             version: 0,
             surface: None,
+            lists: None,
             held: [None; MAX_BUFFERS],
             seq: 0,
             owed: false,
@@ -105,7 +114,8 @@ impl Channel {
         {
             eprintln!("madcawl-shell: telling the host the display end spoke: {e}");
         }
-        if self.buf.len() + n > MAX_FRAME + 4 || self.fds.len() > MAX_BUFFERS {
+        // a list surface brings its atlases besides its buffers
+        if self.buf.len() + n > MAX_FRAME + 4 || self.fds.len() > MAX_BUFFERS + madcawl_wire::atlas::PER_PANE as usize {
             return Err("more than a frame's worth".into());
         }
         self.buf.extend_from_slice(&chunk[..n]);
@@ -174,32 +184,12 @@ impl Channel {
         }
     }
 
-    /// Takes a new surface: its buffers mapped once their headers are
-    /// found to be what the frame states. The old one goes, and nothing
-    /// it held is waited on.
-    fn surface(&mut self, f: &Frame) -> Result<(), String> {
-        let fds = std::mem::take(&mut self.fds);
-        let s = Surface::from_frame(f, fds.len()).map_err(|e| e.to_string())?;
-        if let Some((old, _)) = &self.surface
-            && s.epoch <= old.epoch
-        {
-            return Err(format!("surface epoch {} after {}", s.epoch, old.epoch));
-        }
-        let mut maps = Vec::with_capacity(fds.len());
-        for (i, fd) in fds.iter().enumerate() {
-            let m = Mapping::map(fd.as_fd(), s.buffers[i].bytes).map_err(|e| format!("buffer {i}: {e}"))?;
-            s.check_header(i, m.bytes(), m.len() as u64).map_err(|e| format!("buffer {i}: {e}"))?;
-            maps.push(m);
-        }
-        self.surface = Some((s, maps));
-        self.held = [None; MAX_BUFFERS];
-        self.owed = true;
-        Ok(())
-    }
-
     /// Draws `page` into a free buffer and commits it, when a drawing is
     /// owed and a buffer is free.
     pub(super) fn draw(&mut self, page: &mut Page) -> Result<(), String> {
+        if self.lists.is_some() {
+            return self.draw_list(page);
+        }
         let Some((s, maps)) = &mut self.surface else { return Ok(()) };
         let Some(i) = (0..maps.len()).find(|&i| self.held[i].is_none()) else { return Ok(()) };
         if !self.owed || self.hidden {

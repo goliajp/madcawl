@@ -9,17 +9,28 @@
 //!   the content process of one pane (`HELLO`, `SURFACE`, `COMMIT`,
 //!   `RELEASED`), with the checks a commit must pass before its pixels
 //!   are used
+//! - `display_list`: from version 4, a pane shown from display lists
+//!   and a glyph atlas instead of pixels
 //! - `input`: from version 3 of the display channel, what the person
 //!   does to a pane and what the content process says back about it
 //! - `version`: version ranges and what two of them come to
 //! - `shm`: the header of a shared-memory surface and its checks
+//! - `dlist`: from version 4 of the display channel, a whole page's
+//!   display list in a list buffer, which `dlist_write` writes and
+//!   `dlist_check` checks before a compositor draws it
+//! - `atlas`: the glyph atlas a pane's display lists point into
 //! - `os`: shared memory and passing descriptors over a Unix socket
 //!
 //! Every reader treats the other side as untrusted: lengths, counts and
 //! rectangles are checked before anything is allocated or touched, and
 //! kinds and tags it does not know are skipped.
 
+pub mod atlas;
 pub mod display;
+pub mod display_list;
+pub mod dlist;
+pub mod dlist_check;
+pub mod dlist_write;
 pub mod frame;
 pub mod host;
 pub mod input;
@@ -79,6 +90,14 @@ pub mod tag {
     /// Where the viewport is scrolled to, CSS px
     pub const SCROLL_X: u8 = 86;
     pub const SCROLL_Y: u8 = 87;
+    /// What a surface is made of: pixels or display lists
+    pub const MODE: u8 = 88;
+    /// One list buffer's size in bytes, repeated
+    pub const LIST: u8 = 89;
+    /// The glyph atlas's size in bytes
+    pub const ATLAS: u8 = 90;
+    /// A viewport's width and height, device pixels
+    pub const VIEW: u8 = 91;
 }
 
 /// Why a frame was refused.

@@ -1,0 +1,22 @@
+[package]
+name = "madcawl-compositor"
+description = "A display list from shared memory to Metal: checked, scrolled and drawn into the host's texture"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+madcawl-wire = { path = "../madcawl-wire" }
+
+[dev-dependencies]
+madcawl-css = { path = "../madcawl-css" }
+madcawl-dom = { path = "../madcawl-dom" }
+madcawl-html = { path = "../madcawl-html" }
+madcawl-layout = { path = "../madcawl-layout" }
+madcawl-paint = { path = "../madcawl-paint" }

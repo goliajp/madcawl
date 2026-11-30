@@ -2,7 +2,7 @@
 //! premultiplied BGRA bitmap tagged sRGB; ImageIO writes it as PNG.
 
 mod border;
-mod ffi;
+pub(crate) mod ffi;
 mod marks;
 mod png;
 

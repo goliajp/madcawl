@@ -39,6 +39,11 @@ fn put_varint(out: &mut Vec<u8>, mut v: u64) {
     }
 }
 
+/// A number field's value: the whole field one varint.
+pub fn leb(b: &[u8]) -> Option<u64> {
+    get_varint(b).filter(|&(_, n)| n == b.len()).map(|(v, _)| v)
+}
+
 fn get_varint(b: &[u8]) -> Option<(u64, usize)> {
     let mut v = 0u64;
     for (i, &x) in b.iter().enumerate().take(10) {
@@ -91,8 +96,7 @@ impl Frame {
     }
 
     pub fn get_num(&self, tag: u8) -> Option<u64> {
-        let b = self.field(tag)?;
-        get_varint(b).filter(|&(_, n)| n == b.len()).map(|(v, _)| v)
+        leb(self.field(tag)?)
     }
 
     pub fn encode(&self, out: &mut Vec<u8>) {

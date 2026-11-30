@@ -39,6 +39,7 @@ pub struct CGAffineTransform {
 }
 
 pub const kCGImageAlphaPremultipliedFirst: u32 = 2;
+pub const kCGImageAlphaOnly: u32 = 7;
 pub const kCGBitmapByteOrder32Little: u32 = 2 << 12;
 pub const kCGLineCapRound: i32 = 1;
 pub const kCGLineCapButt: i32 = 0;
@@ -114,6 +115,7 @@ unsafe extern "C" {
     pub fn CGContextSetShouldSubpixelPositionFonts(ctx: Ref, on: bool);
     pub fn CGContextSetShouldSubpixelQuantizeFonts(ctx: Ref, on: bool);
     pub fn CGContextSetRGBFillColor(ctx: Ref, r: f64, g: f64, b: f64, a: f64);
+    pub fn CGContextSetGrayFillColor(ctx: Ref, gray: f64, a: f64);
     pub fn CGContextSetRGBStrokeColor(ctx: Ref, r: f64, g: f64, b: f64, a: f64);
     pub fn CGContextFillRect(ctx: Ref, r: CGRect);
     pub fn CGContextStrokeRectWithWidth(ctx: Ref, r: CGRect, w: f64);
@@ -152,6 +154,13 @@ unsafe extern "C" {
         n: isize,
     ) -> f64;
     pub fn CTFontGetAscent(font: Ref) -> f64;
+    pub fn CTFontGetBoundingRectsForGlyphs(
+        font: Ref,
+        orientation: u32,
+        glyphs: *const u16,
+        rects: *mut CGRect,
+        n: isize,
+    ) -> CGRect;
     pub fn CTFontGetDescent(font: Ref) -> f64;
 }
 
