@@ -13,7 +13,7 @@ use crate::version::{Range, num32};
 use crate::{Bad, tag};
 
 /// The display channel versions this build speaks.
-pub const RANGE: Range = Range::new(2, 3);
+pub const RANGE: Range = Range::new(2, 4);
 /// The most buffers a surface has.
 pub const MAX_BUFFERS: usize = 2;
 /// The largest document size a commit may state, CSS px.
