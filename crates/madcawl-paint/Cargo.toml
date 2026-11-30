@@ -1,6 +1,6 @@
 [package]
 name = "madcawl-paint"
-description = "The fragment tree to a display list in paint order, and an offscreen raster of it to PNG"
+description = "The fragment tree to a display list in paint order, an offscreen raster of it to PNG, and its wire form for a compositor"
 version.workspace = true
 publish = false
 edition.workspace = true
@@ -17,6 +17,7 @@ madcawl-dom = { path = "../madcawl-dom" }
 madcawl-layout = { path = "../madcawl-layout" }
 madcawl-str = { path = "../madcawl-str" }
 madcawl-text = { path = "../madcawl-text" }
+madcawl-wire = { path = "../madcawl-wire" }
 
 [dev-dependencies]
 madcawl-html = { path = "../madcawl-html" }

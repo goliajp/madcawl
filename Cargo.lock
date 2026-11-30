@@ -164,6 +164,7 @@ dependencies = [
  "madcawl-layout",
  "madcawl-str",
  "madcawl-text",
+ "madcawl-wire",
 ]
 
 [[package]]
