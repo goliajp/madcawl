@@ -187,7 +187,7 @@ impl Link {
 pub fn display_end(h: &Host) -> Link {
     let mut l = Link::new(UnixStream::connect(&h.socket).unwrap());
     let a = l.hello(host::kind::HELLO, host::RANGE, Some(role::DISPLAY));
-    assert_eq!(host::RANGE.negotiate(a.range), Outcome::Agreed(1));
+    assert_eq!(host::RANGE.negotiate(a.range), Outcome::Agreed(host::RANGE.cur));
     l
 }
 

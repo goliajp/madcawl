@@ -27,6 +27,10 @@ pub const AUDIT: u16 = 246;
 /// pane's display channel, so it holds its side, and the host lets go
 /// of the copy it kept
 pub const DISPLAY_HEARD: u16 = 247;
+/// Host to content, a descriptor with it: the pane page's display
+/// channel from now on, in place of the one before, for a display end
+/// that claimed the page after the last one hung up
+pub const ATTACH: u16 = 248;
 
 /// The tag the host sets on a request naming a page another session
 /// holds, which the content process then refuses as such; the host

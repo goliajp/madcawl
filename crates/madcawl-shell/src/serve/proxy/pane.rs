@@ -3,20 +3,32 @@
 //! display end. The host opens it as it opens an agent session's page
 //! (page numbers, audit lines, network registrations alike) and keeps
 //! nothing of the pixels. A pane whose content process ends is gone:
-//! starting it again with a new display channel is not done here.
+//! the display end is told, and opens it again if it wants it. A display
+//! end that claims the pane after the last one hung up is given a new
+//! display channel to the same content process (`attach`).
 
-use std::os::fd::{OwnedFd, RawFd};
+use std::os::fd::{AsFd as _, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
 
 use madcawl_agent::{Frame, kind, tag};
 use madcawl_wire::host::PaneOpen;
 
 use super::Proxy;
+use crate::serve::link::internal;
 use crate::serve::{Shared, code, error_frame};
 
 pub(crate) struct Pane<'a> {
     proxy: Proxy<'a>,
     pub page: u32,
+}
+
+/// A display channel: the host's end, kept until the content process
+/// hears from the display end on it, and the display end's.
+fn channel() -> Result<(OwnedFd, OwnedFd, OwnedFd), String> {
+    let (ours, theirs) = UnixStream::pair().map_err(|e| format!("no display channel: {e}"))?;
+    let ours = OwnedFd::from(ours);
+    let kept = ours.try_clone().map_err(|e| format!("no display channel: {e}"))?;
+    Ok((kept, ours, OwnedFd::from(theirs)))
 }
 
 impl<'a> Pane<'a> {
@@ -27,11 +39,10 @@ impl<'a> Pane<'a> {
         if shared.config.isolate.is_none() {
             return Err(error_frame(code::NOT_ALLOWED, "pane pages need a host started with --isolate"));
         }
-        let (ours, theirs) = UnixStream::pair().map_err(|e| error_frame(code::IO, &format!("no display channel: {e}")))?;
+        let (kept, ours, theirs) = channel().map_err(|e| error_frame(code::IO, &e))?;
         let mut proxy = Proxy::new(id, shared);
-        let ours = OwnedFd::from(ours);
-        proxy.display_end = Some(ours.try_clone().map_err(|e| error_frame(code::IO, &format!("no display channel: {e}")))?);
-        proxy.display = Some(OwnedFd::from(theirs));
+        proxy.display_end = Some(kept);
+        proxy.display = Some(theirs);
         let f = Frame::new(kind::OPEN)
             .str(tag::URL, &o.url)
             .num(tag::WIDTH, o.width.into())
@@ -51,6 +62,28 @@ impl<'a> Pane<'a> {
         Ok((Pane { proxy, page }, ours))
     }
 
+    /// A new display channel to the page's content process, in place of
+    /// the one before; the display end's side of it. How it failed, when
+    /// the process did not take it: the pane is to be ended.
+    pub fn attach(&mut self) -> Result<OwnedFd, String> {
+        let (kept, ours, theirs) = channel()?;
+        let p = &mut self.proxy;
+        let mut c = p.child.take().ok_or("the content process has ended")?;
+        let wait = p.shared.config.hang;
+        let r = c.ask_with(&Frame::new(internal::ATTACH), Some(theirs.as_fd()), wait, &mut |q| p.answer(q));
+        p.child = Some(c);
+        drop(theirs);
+        match r {
+            Ok(r) if r.kind == kind::RESULT => {
+                p.display_end = Some(kept);
+                p.log("pane-claim", "ok");
+                Ok(ours)
+            }
+            Ok(r) => Err(r.get_str(tag::TEXT).unwrap_or("the content process refused the channel").to_owned()),
+            Err(fault) => Err(p.ended(fault)),
+        }
+    }
+
     /// The content process's channel, while it runs.
     pub fn fd(&self) -> Option<RawFd> {
         self.proxy.child.as_ref().map(super::Content::fd)
@@ -60,21 +93,21 @@ impl<'a> Pane<'a> {
         self.proxy.child.as_ref().map_or(0, super::Content::pid)
     }
 
-    /// Reads what the content process said while idle; false once it has
-    /// ended, which ends the pane.
-    pub fn spoke(&mut self) -> bool {
+    /// Reads what the content process said while idle; how it ended,
+    /// once it has, which ends the pane.
+    pub fn spoke(&mut self) -> Option<String> {
         let p = &mut self.proxy;
-        let Some(mut c) = p.child.take() else { return false };
+        let Some(mut c) = p.child.take() else { return Some("the content process has ended".into()) };
         let ended = c.idle_read(&mut |q| p.answer(q));
         match ended {
             None => {
                 p.child = Some(c);
-                true
+                None
             }
             Some(how) => {
                 p.log("pane-lost", &how);
                 eprintln!("madcawl-shell: pane p{} of session {}: the content process ended ({how})", self.page, p.id);
-                false
+                Some(how)
             }
         }
     }

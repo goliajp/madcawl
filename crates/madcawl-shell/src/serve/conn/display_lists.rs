@@ -152,7 +152,14 @@ impl Channel {
         self.held[i] = Some(seq);
         self.owed = again;
         let dirty = PxRect { x: 0, y: 0, w, h };
-        self.send(&Commit { epoch, seq, buffer: i as u32, dirty, doc_width, doc_height, scroll_x, scroll_y }.frame_for(self.version))
+        let mut f = Commit { epoch, seq, buffer: i as u32, dirty, doc_width, doc_height, scroll_x, scroll_y }.frame_for(self.version);
+        // the display end opens the page again at this address when its
+        // content process ends
+        if page.url != self.sent_url {
+            f = f.str(madcawl_wire::tag::URL, madcawl_wire::input::clip(&page.url, madcawl_wire::input::MAX_URL));
+            self.sent_url.clone_from(&page.url);
+        }
+        self.send(&f)
     }
 }
 
