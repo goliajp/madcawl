@@ -65,7 +65,7 @@ def idl_type(t, names):
         return 'NullableString' if t.endswith('?') else 'String'
     if t in ('undefined', 'boolean', 'any'):
         return t.capitalize()
-    if t.removeprefix('[EnforceRange] ') in ('unsigned short', 'short', 'unsigned long', 'long', 'unsigned long long', 'double',
+    if t.removeprefix('[EnforceRange] ') in ('unsigned short', 'short', 'unsigned long', 'long', 'unsigned long long', 'double', 'unrestricted double',
                                              'DOMHighResTimeStamp'):
         return 'Number'
     if t in ('EventListener?', 'EventHandler'):

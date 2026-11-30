@@ -1,4 +1,4 @@
-// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/mutation.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
+// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/geometry.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/mutation.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
 //! The class tables of the bound interfaces, and the glue between
 //! script values and the implementations in `impls`.
 
@@ -1169,6 +1169,7 @@ impl<E: Engine> NodeClass<E> {
             Operation { name: "insertBefore", length: 2, call: unsafe { Bound::host_fn(node_insert_before_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::NullableObject], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "appendChild", length: 1, call: unsafe { Bound::host_fn(node_append_child_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "removeChild", length: 1, call: unsafe { Bound::host_fn(node_remove_child_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "getRootNode", length: 0, call: unsafe { Bound::host_fn(node_get_root_node_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS } },
         ],
         statics: &[],
         constants: &[
@@ -1378,6 +1379,17 @@ fn node_remove_child<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, a
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn node_remove_child_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_remove_child::<E>) } }
+
+fn node_get_root_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.getRootNode")?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::node::get_root_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn node_get_root_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_get_root_node::<E>) } }
 
 pub struct AttrClass<E>(PhantomData<E>);
 
@@ -1659,6 +1671,14 @@ impl<E: Engine> ElementClass<E> {
             Attribute { name: "firstElementChild", get: unsafe { Bound::host_fn(element_get_first_element_child_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "lastElementChild", get: unsafe { Bound::host_fn(element_get_last_element_child_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "childElementCount", get: unsafe { Bound::host_fn(element_get_child_element_count_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "scrollTop", get: unsafe { Bound::host_fn(element_get_scroll_top_abi::<E>) }, set: Some(unsafe { Bound::host_fn(element_set_scroll_top_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "scrollLeft", get: unsafe { Bound::host_fn(element_get_scroll_left_abi::<E>) }, set: Some(unsafe { Bound::host_fn(element_set_scroll_left_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "scrollWidth", get: unsafe { Bound::host_fn(element_get_scroll_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "scrollHeight", get: unsafe { Bound::host_fn(element_get_scroll_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "clientTop", get: unsafe { Bound::host_fn(element_get_client_top_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "clientLeft", get: unsafe { Bound::host_fn(element_get_client_left_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "clientWidth", get: unsafe { Bound::host_fn(element_get_client_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "clientHeight", get: unsafe { Bound::host_fn(element_get_client_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
         ],
         operations: &[
             Operation { name: "hasAttributes", length: 0, call: unsafe { Bound::host_fn(element_has_attributes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
@@ -1683,6 +1703,8 @@ impl<E: Engine> ElementClass<E> {
             Operation { name: "append", length: 0, call: unsafe { Bound::host_fn(element_append_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "querySelector", length: 1, call: unsafe { Bound::host_fn(element_query_selector_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::NullableObject, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "querySelectorAll", length: 1, call: unsafe { Bound::host_fn(element_query_selector_all_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
+            Operation { name: "getClientRects", length: 0, call: unsafe { Bound::host_fn(element_get_client_rects_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Object, effects: Effects::NONE } },
+            Operation { name: "getBoundingClientRect", length: 0, call: unsafe { Bound::host_fn(element_get_bounding_client_rect_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
         ],
         statics: &[],
         constants: &[],
@@ -1919,6 +1941,108 @@ fn element_get_child_element_count<E: Engine>(e: &mut E, h: &mut DomHost<E>, thi
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_get_child_element_count_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_child_element_count::<E>) } }
+
+fn element_get_scroll_top<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollTop getter")?;
+        impls::element::scroll_top(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_scroll_top_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_scroll_top::<E>) } }
+
+fn element_set_scroll_top<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollTop setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::element::set_scroll_top(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_set_scroll_top_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, element_set_scroll_top::<E>) } }
+
+fn element_get_scroll_left<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollLeft getter")?;
+        impls::element::scroll_left(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_scroll_left_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_scroll_left::<E>) } }
+
+fn element_set_scroll_left<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollLeft setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::element::set_scroll_left(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_set_scroll_left_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, element_set_scroll_left::<E>) } }
+
+fn element_get_scroll_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollWidth getter")?;
+        impls::element::scroll_width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_scroll_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_scroll_width::<E>) } }
+
+fn element_get_scroll_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.scrollHeight getter")?;
+        impls::element::scroll_height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_scroll_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_scroll_height::<E>) } }
+
+fn element_get_client_top<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.clientTop getter")?;
+        impls::element::client_top(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_client_top_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_client_top::<E>) } }
+
+fn element_get_client_left<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.clientLeft getter")?;
+        impls::element::client_left(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_client_left_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_client_left::<E>) } }
+
+fn element_get_client_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.clientWidth getter")?;
+        impls::element::client_width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_client_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_client_width::<E>) } }
+
+fn element_get_client_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.clientHeight getter")?;
+        impls::element::client_height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_client_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, element_get_client_height::<E>) } }
 
 fn element_has_attributes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -2181,6 +2305,26 @@ fn element_query_selector_all<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E:
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_query_selector_all_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_query_selector_all::<E>) } }
 
+fn element_get_client_rects<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getClientRects")?;
+        impls::element::get_client_rects(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_client_rects_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_get_client_rects::<E>) } }
+
+fn element_get_bounding_client_rect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getBoundingClientRect")?;
+        impls::element::get_bounding_client_rect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_bounding_client_rect_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_get_bounding_client_rect::<E>) } }
+
 pub struct HTMLElementClass<E>(PhantomData<E>);
 
 impl<E: Engine> HTMLElementClass<E> {
@@ -2199,6 +2343,11 @@ impl<E: Engine> HTMLElementClass<E> {
             Attribute { name: "onclick", get: unsafe { Bound::host_fn(html_element_get_onclick_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_element_set_onclick_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
             Attribute { name: "onerror", get: unsafe { Bound::host_fn(html_element_get_onerror_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_element_set_onerror_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
             Attribute { name: "onload", get: unsafe { Bound::host_fn(html_element_get_onload_abi::<E>) }, set: Some(unsafe { Bound::host_fn(html_element_set_onload_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "offsetParent", get: unsafe { Bound::host_fn(html_element_get_offset_parent_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "offsetTop", get: unsafe { Bound::host_fn(html_element_get_offset_top_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "offsetLeft", get: unsafe { Bound::host_fn(html_element_get_offset_left_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "offsetWidth", get: unsafe { Bound::host_fn(html_element_get_offset_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "offsetHeight", get: unsafe { Bound::host_fn(html_element_get_offset_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
         ],
         operations: &[],
         statics: &[],
@@ -2377,6 +2526,56 @@ fn html_element_set_onload<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Va
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn html_element_set_onload_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, html_element_set_onload::<E>) } }
+
+fn html_element_get_offset_parent<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.offsetParent getter")?;
+        impls::html_element::offset_parent(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn html_element_get_offset_parent_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, html_element_get_offset_parent::<E>) } }
+
+fn html_element_get_offset_top<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.offsetTop getter")?;
+        impls::html_element::offset_top(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn html_element_get_offset_top_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, html_element_get_offset_top::<E>) } }
+
+fn html_element_get_offset_left<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.offsetLeft getter")?;
+        impls::html_element::offset_left(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn html_element_get_offset_left_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, html_element_get_offset_left::<E>) } }
+
+fn html_element_get_offset_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.offsetWidth getter")?;
+        impls::html_element::offset_width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn html_element_get_offset_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, html_element_get_offset_width::<E>) } }
+
+fn html_element_get_offset_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &HTMLElementClass::<E>::DEF, "HTMLElement.offsetHeight getter")?;
+        impls::html_element::offset_height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn html_element_get_offset_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, html_element_get_offset_height::<E>) } }
 
 pub struct HTMLUnknownElementClass<E>(PhantomData<E>);
 
@@ -6543,14 +6742,345 @@ fn blob_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, a
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn blob_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, blob_constructor::<E>) } }
 
+pub struct DOMRectReadOnlyClass<E>(PhantomData<E>);
+
+impl<E: Engine> DOMRectReadOnlyClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "DOMRectReadOnly",
+        id: ClassId(57),
+        last: ClassId(58),
+        parent: None,
+        attributes: &[
+            Attribute { name: "x", get: unsafe { Bound::host_fn(dom_rect_read_only_get_x_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "y", get: unsafe { Bound::host_fn(dom_rect_read_only_get_y_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "width", get: unsafe { Bound::host_fn(dom_rect_read_only_get_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "height", get: unsafe { Bound::host_fn(dom_rect_read_only_get_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "top", get: unsafe { Bound::host_fn(dom_rect_read_only_get_top_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "right", get: unsafe { Bound::host_fn(dom_rect_read_only_get_right_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "bottom", get: unsafe { Bound::host_fn(dom_rect_read_only_get_bottom_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "left", get: unsafe { Bound::host_fn(dom_rect_read_only_get_left_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "toJSON", length: 0, call: unsafe { Bound::host_fn(dom_rect_read_only_to_json_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(dom_rect_read_only_constructor_abi::<E>) }),
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn dom_rect_read_only_get_x<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.x getter")?;
+        impls::dom_rect_read_only::x(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_x_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_x::<E>) } }
+
+fn dom_rect_read_only_get_y<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.y getter")?;
+        impls::dom_rect_read_only::y(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_y_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_y::<E>) } }
+
+fn dom_rect_read_only_get_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.width getter")?;
+        impls::dom_rect_read_only::width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_width::<E>) } }
+
+fn dom_rect_read_only_get_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.height getter")?;
+        impls::dom_rect_read_only::height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_height::<E>) } }
+
+fn dom_rect_read_only_get_top<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.top getter")?;
+        impls::dom_rect_read_only::top(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_top_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_top::<E>) } }
+
+fn dom_rect_read_only_get_right<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.right getter")?;
+        impls::dom_rect_read_only::right(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_right_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_right::<E>) } }
+
+fn dom_rect_read_only_get_bottom<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.bottom getter")?;
+        impls::dom_rect_read_only::bottom(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_bottom_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_bottom::<E>) } }
+
+fn dom_rect_read_only_get_left<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.left getter")?;
+        impls::dom_rect_read_only::left(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_get_left_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_read_only_get_left::<E>) } }
+
+fn dom_rect_read_only_to_json<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectReadOnlyClass::<E>::DEF, "DOMRectReadOnly.toJSON")?;
+        impls::dom_rect_read_only::to_json(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_to_json_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_rect_read_only_to_json::<E>) } }
+
+fn dom_rect_read_only_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        let a2 = cv::arg::<E>(args, 2);
+        let a3 = cv::arg::<E>(args, 3);
+        impls::dom_rect_read_only::constructor(e, h, a0, a1, a2, a3)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_read_only_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_rect_read_only_constructor::<E>) } }
+
+pub struct DOMRectClass<E>(PhantomData<E>);
+
+impl<E: Engine> DOMRectClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "DOMRect",
+        id: ClassId(58),
+        last: ClassId(58),
+        parent: Some(&DOMRectReadOnlyClass::<E>::DEF),
+        attributes: &[
+            Attribute { name: "x", get: unsafe { Bound::host_fn(dom_rect_get_x_abi::<E>) }, set: Some(unsafe { Bound::host_fn(dom_rect_set_x_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "y", get: unsafe { Bound::host_fn(dom_rect_get_y_abi::<E>) }, set: Some(unsafe { Bound::host_fn(dom_rect_set_y_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "width", get: unsafe { Bound::host_fn(dom_rect_get_width_abi::<E>) }, set: Some(unsafe { Bound::host_fn(dom_rect_set_width_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+            Attribute { name: "height", get: unsafe { Bound::host_fn(dom_rect_get_height_abi::<E>) }, set: Some(unsafe { Bound::host_fn(dom_rect_set_height_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(dom_rect_constructor_abi::<E>) }),
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn dom_rect_get_x<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.x getter")?;
+        impls::dom_rect::x(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_get_x_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_get_x::<E>) } }
+
+fn dom_rect_set_x<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.x setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::dom_rect::set_x(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_set_x_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, dom_rect_set_x::<E>) } }
+
+fn dom_rect_get_y<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.y getter")?;
+        impls::dom_rect::y(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_get_y_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_get_y::<E>) } }
+
+fn dom_rect_set_y<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.y setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::dom_rect::set_y(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_set_y_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, dom_rect_set_y::<E>) } }
+
+fn dom_rect_get_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.width getter")?;
+        impls::dom_rect::width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_get_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_get_width::<E>) } }
+
+fn dom_rect_set_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.width setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::dom_rect::set_width(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_set_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, dom_rect_set_width::<E>) } }
+
+fn dom_rect_get_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.height getter")?;
+        impls::dom_rect::height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_get_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_get_height::<E>) } }
+
+fn dom_rect_set_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, value: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectClass::<E>::DEF, "DOMRect.height setter")?;
+        let value = cv::to_double(e, h, value)?;
+        impls::dom_rect::set_height(e, h, this, value)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_set_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::set(ctx, this, argv, argc, dom_rect_set_height::<E>) } }
+
+fn dom_rect_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        let a2 = cv::arg::<E>(args, 2);
+        let a3 = cv::arg::<E>(args, 3);
+        impls::dom_rect::constructor(e, h, a0, a1, a2, a3)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_rect_constructor::<E>) } }
+
+pub struct DOMRectListClass<E>(PhantomData<E>);
+
+impl<E: Engine> DOMRectListClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "DOMRectList",
+        id: ClassId(59),
+        last: ClassId(59),
+        parent: None,
+        attributes: &[
+            Attribute { name: "length", get: unsafe { Bound::host_fn(dom_rect_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "item", length: 1, call: unsafe { Bound::host_fn(dom_rect_list_item_abi::<E>) }, sig: Signature { args: &[IdlType::Number], result: IdlType::NullableObject, effects: Effects::THROWS } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: Some(&Self::INTERCEPTORS),
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+
+    // SAFETY: as for DEF
+    const INTERCEPTORS: Interceptors<E, DomHost<E>> = Interceptors {
+        index: Some(unsafe { Bound::index(dom_rect_list_index_abi::<E>) }),
+        length: Some(unsafe { Bound::length(dom_rect_list_count_abi::<E>) }),
+        named: None,
+        iterable: false,
+        map: None,
+    };
+}
+
+fn dom_rect_list_index<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, index: u32) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectListClass::<E>::DEF, "DOMRectList index getter")?;
+        impls::dom_rect_list::item(e, h, this, index).map(lists::OrAbsent)
+    })
+}
+
+// SAFETY: called as the index getter of its table
+unsafe extern "C" fn dom_rect_list_index_abi<E: Engine>(ctx: *mut Ctx, this: u64, index: u32) -> u64 { unsafe { shell::index(ctx, this, index, dom_rect_list_index::<E>) } }
+
+fn dom_rect_list_count<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> u32 {
+    lists::count(e, h, this, &DOMRectListClass::<E>::DEF, impls::dom_rect_list::length)
+}
+
+// SAFETY: called as the length of its table
+unsafe extern "C" fn dom_rect_list_count_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u32 { unsafe { shell::count(ctx, this, dom_rect_list_count::<E>) } }
+
+fn dom_rect_list_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectListClass::<E>::DEF, "DOMRectList.length getter")?;
+        impls::dom_rect_list::length(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_list_get_length_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, dom_rect_list_get_length::<E>) } }
+
+fn dom_rect_list_item<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMRectListClass::<E>::DEF, "DOMRectList.item")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::to_uint32(e, h, cv::arg::<E>(args, 0))?;
+        impls::dom_rect_list::item(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_rect_list_item_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_rect_list_item::<E>) } }
+
 pub struct DOMStringMapClass<E>(PhantomData<E>);
 
 impl<E: Engine> DOMStringMapClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMStringMap",
-        id: ClassId(57),
-        last: ClassId(57),
+        id: ClassId(60),
+        last: ClassId(60),
         parent: None,
         attributes: &[],
         operations: &[],
@@ -6628,8 +7158,8 @@ impl<E: Engine> MutationObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MutationObserver",
-        id: ClassId(58),
-        last: ClassId(58),
+        id: ClassId(61),
+        last: ClassId(61),
         parent: None,
         attributes: &[],
         operations: &[
@@ -6697,8 +7227,8 @@ impl<E: Engine> MutationRecordClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MutationRecord",
-        id: ClassId(59),
-        last: ClassId(59),
+        id: ClassId(62),
+        last: ClassId(62),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(mutation_record_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -6818,8 +7348,8 @@ impl<E: Engine> ReadableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStream",
-        id: ClassId(60),
-        last: ClassId(60),
+        id: ClassId(63),
+        last: ClassId(63),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -6915,8 +7445,8 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultReader",
-        id: ClassId(61),
-        last: ClassId(61),
+        id: ClassId(64),
+        last: ClassId(64),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -6994,8 +7524,8 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultController",
-        id: ClassId(62),
-        last: ClassId(62),
+        id: ClassId(65),
+        last: ClassId(65),
         parent: None,
         attributes: &[
             Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7063,8 +7593,8 @@ impl<E: Engine> WritableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStream",
-        id: ClassId(63),
-        last: ClassId(63),
+        id: ClassId(66),
+        last: ClassId(66),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -7142,8 +7672,8 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultWriter",
-        id: ClassId(64),
-        last: ClassId(64),
+        id: ClassId(67),
+        last: ClassId(67),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7255,8 +7785,8 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultController",
-        id: ClassId(65),
-        last: ClassId(65),
+        id: ClassId(68),
+        last: ClassId(68),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7289,8 +7819,8 @@ impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(66),
-        last: ClassId(66),
+        id: ClassId(69),
+        last: ClassId(69),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -7639,8 +8169,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(67),
-        last: ClassId(67),
+        id: ClassId(70),
+        last: ClassId(70),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7834,8 +8364,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(68),
-        last: ClassId(68),
+        id: ClassId(71),
+        last: ClassId(71),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -8026,8 +8556,8 @@ impl<E: Engine> NavigatorClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Navigator",
-        id: ClassId(69),
-        last: ClassId(69),
+        id: ClassId(72),
+        last: ClassId(72),
         parent: None,
         attributes: &[
             Attribute { name: "appCodeName", get: unsafe { Bound::host_fn(navigator_get_app_code_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -8247,8 +8777,8 @@ impl<E: Engine> ScreenClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Screen",
-        id: ClassId(70),
-        last: ClassId(70),
+        id: ClassId(73),
+        last: ClassId(73),
         parent: None,
         attributes: &[
             Attribute { name: "availWidth", get: unsafe { Bound::host_fn(screen_get_avail_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8335,8 +8865,8 @@ impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(71),
-        last: ClassId(71),
+        id: ClassId(74),
+        last: ClassId(74),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8444,8 +8974,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(72),
-        last: ClassId(72),
+        id: ClassId(75),
+        last: ClassId(75),
         parent: None,
         attributes: &[],
         operations: &[
@@ -8490,8 +9020,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(73),
-        last: ClassId(73),
+        id: ClassId(76),
+        last: ClassId(76),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8626,8 +9156,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(74),
-        last: ClassId(76),
+        id: ClassId(77),
+        last: ClassId(79),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -8704,8 +9234,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(75),
-        last: ClassId(75),
+        id: ClassId(78),
+        last: ClassId(78),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8749,8 +9279,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(76),
-        last: ClassId(76),
+        id: ClassId(79),
+        last: ClassId(79),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8782,8 +9312,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(77),
-        last: ClassId(77),
+        id: ClassId(80),
+        last: ClassId(80),
         parent: None,
         attributes: &[],
         operations: &[
@@ -8849,8 +9379,8 @@ impl<E: Engine> StorageClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Storage",
-        id: ClassId(78),
-        last: ClassId(78),
+        id: ClassId(81),
+        last: ClassId(81),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },

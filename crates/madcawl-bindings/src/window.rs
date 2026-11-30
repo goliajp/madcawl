@@ -107,6 +107,7 @@ impl<E: Engine> DomHost<E> {
         &g::ScreenClass::<E>::DEF,
         &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
         &g::MutationObserverClass::<E>::DEF, &g::MutationRecordClass::<E>::DEF,
+        &g::DOMRectReadOnlyClass::<E>::DEF, &g::DOMRectClass::<E>::DEF, &g::DOMRectListClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's

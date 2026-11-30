@@ -14,6 +14,10 @@ pub(crate) use super::attributes::{
     has_attributes, remove_attribute, remove_attribute_node, set_attribute, set_attribute_node, set_attribute_node_ns,
     set_class_name, set_id, toggle_attribute,
 };
+pub(crate) use super::element_geometry::{
+    client_height, client_left, client_top, client_width, get_bounding_client_rect, get_client_rects, scroll_height, scroll_left, scroll_top,
+    scroll_width, set_scroll_left, set_scroll_top,
+};
 pub(crate) use super::markup::{inner_html, outer_html, set_inner_html, set_outer_html};
 pub(crate) use super::parent::{append, closest, matches, matches as webkit_matches_selector, prepend, query_selector, query_selector_all};
 

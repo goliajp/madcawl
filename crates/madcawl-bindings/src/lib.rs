@@ -36,6 +36,7 @@ mod frame_load;
 mod frame_wrappers;
 mod frame_window;
 mod frames;
+mod geometry;
 mod header_list;
 mod gc;
 mod holds;

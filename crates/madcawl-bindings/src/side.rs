@@ -89,6 +89,9 @@ pub(crate) enum SideData {
     Mutation(Box<crate::mutation::MutationSide>),
     /// A style sheet, a sheet list, a media list, a rule list or a rule (`sheets.rs`).
     Sheet(Box<crate::sheets::SheetObj>),
+    /// A DOMRect or DOMRectReadOnly, and a DOMRectList of DOMRects, each by a count (`impls/rects.rs`).
+    Rect(Box<crate::impls::rects::RectData>),
+    RectList(Vec<Held>),
 }
 
 impl SideData {
@@ -105,6 +108,7 @@ impl SideData {
             SideData::Url(u) => u.params.iter().for_each(f),
             SideData::SearchParams(p) => p.url.iter().for_each(f),
             SideData::Mutation(m) => m.held(f),
+            SideData::RectList(l) => l.iter().for_each(f),
             _ => {}
         }
     }
@@ -122,6 +126,7 @@ impl SideData {
             SideData::Url(u) => out.extend(u.params.take()),
             SideData::SearchParams(p) => out.extend(p.url.take()),
             SideData::Mutation(m) => m.release(out),
+            SideData::RectList(l) => out.append(l),
             _ => {}
         }
     }
@@ -168,6 +173,8 @@ impl SideData {
             SideData::WritableWriter(_) => &g::WritableStreamDefaultWriterClass::<E>::DEF,
             SideData::Mutation(m) => m.class::<E>(),
             SideData::Sheet(s) => s.class::<E>(),
+            SideData::Rect(r) => r.class::<E>(),
+            SideData::RectList(_) => &g::DOMRectListClass::<E>::DEF,
         }
     }
 }

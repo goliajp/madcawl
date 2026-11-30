@@ -29,6 +29,7 @@ dependencies = [
  "madcawl-html",
  "madcawl-js",
  "madcawl-js-stub",
+ "madcawl-layout",
  "madcawl-str",
 ]
 

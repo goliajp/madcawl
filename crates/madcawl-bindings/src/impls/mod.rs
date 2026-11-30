@@ -19,6 +19,7 @@ pub(crate) mod dom_string_map;
 pub(crate) mod dom_token_list;
 pub(crate) mod error_event;
 pub(crate) mod element;
+mod element_geometry;
 pub(crate) mod event;
 pub(crate) mod event_target;
 pub(crate) mod headers;
@@ -53,6 +54,7 @@ mod streams;
 mod text_content;
 pub(crate) use streams::{readable_stream, readable_stream_default_controller, readable_stream_default_reader};
 pub(crate) mod reflect;
+pub(crate) mod rects;
 pub(crate) mod text_decoder;
 pub(crate) mod text_encoder;
 pub(crate) mod url;
@@ -91,4 +93,16 @@ pub(crate) mod performance_mark {
 
 pub(crate) mod comment {
     pub(crate) use super::character_data::new_comment as constructor;
+}
+
+pub(crate) mod dom_rect_read_only {
+    pub(crate) use super::rects::{bottom, constructor, height, left, right, to_json, top, width, x, y};
+}
+
+pub(crate) mod dom_rect {
+    pub(crate) use super::rects::{height, new_writable as constructor, set_height, set_width, set_x, set_y, width, x, y};
+}
+
+pub(crate) mod dom_rect_list {
+    pub(crate) use super::rects::{item, length};
 }

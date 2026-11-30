@@ -7,6 +7,7 @@ use madcawl_html::AttrNamespace;
 use madcawl_js::{Engine, ValueKind};
 use madcawl_str::{Atom, DomString, atom};
 
+pub(crate) use super::element_geometry::{offset_height, offset_left, offset_parent, offset_top, offset_width};
 use super::attributes::{set, take_off};
 use super::reflect::{keyword, string};
 use crate::convert::{Any, Thrown, dom_string};

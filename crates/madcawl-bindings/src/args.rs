@@ -103,3 +103,8 @@ pub(crate) fn dom_string_null_empty_or<E: Engine>(e: &mut E, h: &mut DomHost<E>,
 pub(crate) fn or_empty(s: Option<DomString>) -> DomString {
     s.unwrap_or_else(DomString::empty)
 }
+
+/// A Web IDL `unrestricted double`: ECMAScript ToNumber.
+pub(crate) fn to_double<E: Engine>(e: &mut E, h: &mut DomHost<E>, v: E::Value) -> Result<f64, Thrown> {
+    e.to_number(h, v).ok_or(Thrown)
+}

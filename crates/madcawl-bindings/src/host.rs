@@ -97,6 +97,8 @@ pub struct DomHost<E: Engine> {
     pub(crate) media: crate::media::MediaLists<E>,
     /// The mutation observers' registrations and records (`mutation.rs`).
     pub(crate) mutations: crate::mutation::Mutations<E>,
+    /// The boxes script reads geometry from (`geometry.rs`).
+    pub(crate) geometry: crate::geometry::GeometryState,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -152,6 +154,7 @@ impl<E: Engine> DomHost<E> {
             modules: crate::modules::Modules::new(),
             media: Default::default(),
             mutations: Default::default(),
+            geometry: Default::default(),
             time_origin_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("a clock after 1970").as_secs_f64() * 1e3,
         };
         if E::PLACES_WRAPPERS {
