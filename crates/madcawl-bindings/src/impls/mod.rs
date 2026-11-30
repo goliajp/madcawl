@@ -25,6 +25,7 @@ pub(crate) mod event_target;
 pub(crate) mod headers;
 pub(crate) mod history;
 pub(crate) mod html_element;
+pub(crate) mod intersection_observer;
 mod html_elements;
 pub(crate) mod html_script_element;
 pub(crate) mod location;
@@ -45,6 +46,7 @@ pub(crate) mod performance_measure;
 pub(crate) mod performance_observer;
 pub(crate) mod progress_event;
 pub(crate) mod request;
+pub(crate) mod resize_observer;
 pub(crate) mod response;
 pub(crate) mod screen;
 pub(crate) mod storage;
@@ -105,4 +107,18 @@ pub(crate) mod dom_rect {
 
 pub(crate) mod dom_rect_list {
     pub(crate) use super::rects::{item, length};
+}
+
+pub(crate) mod intersection_observer_entry {
+    pub(crate) use super::intersection_observer::{
+        bounding_client_rect, intersection_ratio, intersection_rect, is_intersecting, is_visible, root_bounds, target, time,
+    };
+}
+
+pub(crate) mod resize_observer_entry {
+    pub(crate) use super::resize_observer::{border_box_size, content_box_size, content_rect, device_pixel_content_box_size, target};
+}
+
+pub(crate) mod resize_observer_size {
+    pub(crate) use super::resize_observer::{block_size, inline_size};
 }

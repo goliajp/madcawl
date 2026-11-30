@@ -47,6 +47,7 @@ fn traverse<E: Engine>(h: &DomHost<E>, obj: HostRef, t: &mut E::Tracer) {
     for r in h.mutations.regs.get(&n.index()).into_iter().flatten() {
         r.keep.trace(t);
     }
+    h.trace_kept_boxes(n, t);
     let w = h.dom.wrapper(n);
     if w & 1 != 0 {
         t.value(E::wrapper_value(w & !1));
@@ -67,6 +68,7 @@ fn unlink<E: Engine>(h: &mut DomHost<E>, obj: HostRef, u: &mut E::Unlinker) {
     for r in h.mutations.regs.get_mut(&n.index()).into_iter().flatten() {
         r.keep.unlink(u);
     }
+    h.unlink_kept_boxes(n, u);
     let w = h.dom.wrapper(n);
     if w & 1 != 0 {
         h.dom.set_wrapper_preserved(n, false);
@@ -96,6 +98,7 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn forget_node(&mut self, e: &mut E, n: NodeId) {
         self.forget_script(n);
         self.forget_observed(e, n);
+        self.forget_observed_box(e, n);
         if !self.nonces.is_empty() {
             self.nonces.remove(&n.index());
         }

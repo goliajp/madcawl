@@ -60,6 +60,7 @@ impl<E: Engine> DomHost<E> {
         };
         self.css.linked.0.insert(key, bytes);
         self.css.linked.1 += 1;
+        self.note_render_change();
     }
 
     /// The stylesheet `key` names came (`ok`) or failed: fire `load` or

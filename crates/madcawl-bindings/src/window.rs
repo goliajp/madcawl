@@ -108,6 +108,8 @@ impl<E: Engine> DomHost<E> {
         &g::HeadersClass::<E>::DEF, &g::RequestClass::<E>::DEF, &g::ResponseClass::<E>::DEF,
         &g::MutationObserverClass::<E>::DEF, &g::MutationRecordClass::<E>::DEF,
         &g::DOMRectReadOnlyClass::<E>::DEF, &g::DOMRectClass::<E>::DEF, &g::DOMRectListClass::<E>::DEF,
+        &g::IntersectionObserverClass::<E>::DEF, &g::IntersectionObserverEntryClass::<E>::DEF,
+        &g::ResizeObserverClass::<E>::DEF, &g::ResizeObserverEntryClass::<E>::DEF, &g::ResizeObserverSizeClass::<E>::DEF,
     ];
 
     /// Put the window's members on the global object of this host's

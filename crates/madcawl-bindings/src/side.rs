@@ -92,6 +92,8 @@ pub(crate) enum SideData {
     /// A DOMRect or DOMRectReadOnly, and a DOMRectList of DOMRects, each by a count (`impls/rects.rs`).
     Rect(Box<crate::impls::rects::RectData>),
     RectList(Vec<Held>),
+    /// An IntersectionObserver or ResizeObserver, an entry or a size (`observe.rs`).
+    Observe(crate::observe::ObsSide),
 }
 
 impl SideData {
@@ -109,6 +111,7 @@ impl SideData {
             SideData::SearchParams(p) => p.url.iter().for_each(f),
             SideData::Mutation(m) => m.held(f),
             SideData::RectList(l) => l.iter().for_each(f),
+            SideData::Observe(o) => o.held(f),
             _ => {}
         }
     }
@@ -127,6 +130,7 @@ impl SideData {
             SideData::SearchParams(p) => out.extend(p.url.take()),
             SideData::Mutation(m) => m.release(out),
             SideData::RectList(l) => out.append(l),
+            SideData::Observe(o) => o.release(out),
             _ => {}
         }
     }
@@ -175,6 +179,7 @@ impl SideData {
             SideData::Sheet(s) => s.class::<E>(),
             SideData::Rect(r) => r.class::<E>(),
             SideData::RectList(_) => &g::DOMRectListClass::<E>::DEF,
+            SideData::Observe(o) => o.class::<E>(),
         }
     }
 }

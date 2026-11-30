@@ -23,6 +23,7 @@ impl<E: Engine> DomHost<E> {
             l.callback.forget();
         }
         self.forget_observer(r);
+        self.forget_box_observer(r);
     }
 
     /// Give back every side object's preserved wrapper edge, its members

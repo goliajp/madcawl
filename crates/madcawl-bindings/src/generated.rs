@@ -1,4 +1,4 @@
-// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/geometry.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/mutation.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
+// CODEGEN: tools/gen-bindings.py from crates/madcawl-bindings/idl/attr.webidl, crates/madcawl-bindings/idl/cssom.webidl, crates/madcawl-bindings/idl/dom.webidl, crates/madcawl-bindings/idl/encoding.webidl, crates/madcawl-bindings/idl/fetch.webidl, crates/madcawl-bindings/idl/file.webidl, crates/madcawl-bindings/idl/geometry.webidl, crates/madcawl-bindings/idl/html.webidl, crates/madcawl-bindings/idl/mutation.webidl, crates/madcawl-bindings/idl/observers.webidl, crates/madcawl-bindings/idl/streams.webidl, crates/madcawl-bindings/idl/url.webidl, crates/madcawl-bindings/idl/window.webidl, crates/madcawl-bindings/idl/worker.webidl, crates/madcawl-bindings/idl/xhr.webidl
 //! The class tables of the bound interfaces, and the glue between
 //! script values and the implementations in `impls`.
 
@@ -7342,14 +7342,465 @@ fn mutation_record_get_old_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this:
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn mutation_record_get_old_value_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, mutation_record_get_old_value::<E>) } }
 
+pub struct IntersectionObserverClass<E>(PhantomData<E>);
+
+impl<E: Engine> IntersectionObserverClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "IntersectionObserver",
+        id: ClassId(63),
+        last: ClassId(63),
+        parent: None,
+        attributes: &[
+            Attribute { name: "root", get: unsafe { Bound::host_fn(intersection_observer_get_root_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "rootMargin", get: unsafe { Bound::host_fn(intersection_observer_get_root_margin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "scrollMargin", get: unsafe { Bound::host_fn(intersection_observer_get_scroll_margin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "thresholds", get: unsafe { Bound::host_fn(intersection_observer_get_thresholds_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "delay", get: unsafe { Bound::host_fn(intersection_observer_get_delay_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "trackVisibility", get: unsafe { Bound::host_fn(intersection_observer_get_track_visibility_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[
+            Operation { name: "observe", length: 1, call: unsafe { Bound::host_fn(intersection_observer_observe_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "unobserve", length: 1, call: unsafe { Bound::host_fn(intersection_observer_unobserve_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "disconnect", length: 0, call: unsafe { Bound::host_fn(intersection_observer_disconnect_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::NONE } },
+            Operation { name: "takeRecords", length: 0, call: unsafe { Bound::host_fn(intersection_observer_take_records_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Any, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(intersection_observer_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn intersection_observer_get_root<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.root getter")?;
+        impls::intersection_observer::root(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_root_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_root::<E>) } }
+
+fn intersection_observer_get_root_margin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.rootMargin getter")?;
+        impls::intersection_observer::root_margin(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_root_margin_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_root_margin::<E>) } }
+
+fn intersection_observer_get_scroll_margin<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.scrollMargin getter")?;
+        impls::intersection_observer::scroll_margin(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_scroll_margin_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_scroll_margin::<E>) } }
+
+fn intersection_observer_get_thresholds<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.thresholds getter")?;
+        impls::intersection_observer::thresholds(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_thresholds_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_thresholds::<E>) } }
+
+fn intersection_observer_get_delay<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.delay getter")?;
+        impls::intersection_observer::delay(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_delay_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_delay::<E>) } }
+
+fn intersection_observer_get_track_visibility<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.trackVisibility getter")?;
+        impls::intersection_observer::track_visibility(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_get_track_visibility_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_get_track_visibility::<E>) } }
+
+fn intersection_observer_observe<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.observe")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &ElementClass::<E>::DEF)?;
+        impls::intersection_observer::observe(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_observe_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, intersection_observer_observe::<E>) } }
+
+fn intersection_observer_unobserve<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.unobserve")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &ElementClass::<E>::DEF)?;
+        impls::intersection_observer::unobserve(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_unobserve_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, intersection_observer_unobserve::<E>) } }
+
+fn intersection_observer_disconnect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.disconnect")?;
+        impls::intersection_observer::disconnect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_disconnect_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, intersection_observer_disconnect::<E>) } }
+
+fn intersection_observer_take_records<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverClass::<E>::DEF, "IntersectionObserver.takeRecords")?;
+        impls::intersection_observer::take_records(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_take_records_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, intersection_observer_take_records::<E>) } }
+
+fn intersection_observer_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        let a1 = cv::arg::<E>(args, 1);
+        impls::intersection_observer::constructor(e, h, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, intersection_observer_constructor::<E>) } }
+
+pub struct IntersectionObserverEntryClass<E>(PhantomData<E>);
+
+impl<E: Engine> IntersectionObserverEntryClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "IntersectionObserverEntry",
+        id: ClassId(64),
+        last: ClassId(64),
+        parent: None,
+        attributes: &[
+            Attribute { name: "time", get: unsafe { Bound::host_fn(intersection_observer_entry_get_time_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "rootBounds", get: unsafe { Bound::host_fn(intersection_observer_entry_get_root_bounds_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "boundingClientRect", get: unsafe { Bound::host_fn(intersection_observer_entry_get_bounding_client_rect_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "intersectionRect", get: unsafe { Bound::host_fn(intersection_observer_entry_get_intersection_rect_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "isIntersecting", get: unsafe { Bound::host_fn(intersection_observer_entry_get_is_intersecting_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "isVisible", get: unsafe { Bound::host_fn(intersection_observer_entry_get_is_visible_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "intersectionRatio", get: unsafe { Bound::host_fn(intersection_observer_entry_get_intersection_ratio_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "target", get: unsafe { Bound::host_fn(intersection_observer_entry_get_target_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn intersection_observer_entry_get_time<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.time getter")?;
+        impls::intersection_observer_entry::time(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_time_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_time::<E>) } }
+
+fn intersection_observer_entry_get_root_bounds<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.rootBounds getter")?;
+        impls::intersection_observer_entry::root_bounds(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_root_bounds_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_root_bounds::<E>) } }
+
+fn intersection_observer_entry_get_bounding_client_rect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.boundingClientRect getter")?;
+        impls::intersection_observer_entry::bounding_client_rect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_bounding_client_rect_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_bounding_client_rect::<E>) } }
+
+fn intersection_observer_entry_get_intersection_rect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.intersectionRect getter")?;
+        impls::intersection_observer_entry::intersection_rect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_intersection_rect_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_intersection_rect::<E>) } }
+
+fn intersection_observer_entry_get_is_intersecting<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.isIntersecting getter")?;
+        impls::intersection_observer_entry::is_intersecting(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_is_intersecting_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_is_intersecting::<E>) } }
+
+fn intersection_observer_entry_get_is_visible<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.isVisible getter")?;
+        impls::intersection_observer_entry::is_visible(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_is_visible_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_is_visible::<E>) } }
+
+fn intersection_observer_entry_get_intersection_ratio<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.intersectionRatio getter")?;
+        impls::intersection_observer_entry::intersection_ratio(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_intersection_ratio_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_intersection_ratio::<E>) } }
+
+fn intersection_observer_entry_get_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &IntersectionObserverEntryClass::<E>::DEF, "IntersectionObserverEntry.target getter")?;
+        impls::intersection_observer_entry::target(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn intersection_observer_entry_get_target_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, intersection_observer_entry_get_target::<E>) } }
+
+pub struct ResizeObserverClass<E>(PhantomData<E>);
+
+impl<E: Engine> ResizeObserverClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ResizeObserver",
+        id: ClassId(65),
+        last: ClassId(65),
+        parent: None,
+        attributes: &[],
+        operations: &[
+            Operation { name: "observe", length: 1, call: unsafe { Bound::host_fn(resize_observer_observe_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::Any], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "unobserve", length: 1, call: unsafe { Bound::host_fn(resize_observer_unobserve_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Undefined, effects: Effects::THROWS } },
+            Operation { name: "disconnect", length: 0, call: unsafe { Bound::host_fn(resize_observer_disconnect_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Undefined, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: Some(unsafe { Bound::host_fn(resize_observer_constructor_abi::<E>) }),
+        length: 1,
+        error_prototype: false,
+    };
+}
+
+fn resize_observer_observe<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverClass::<E>::DEF, "ResizeObserver.observe")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &ElementClass::<E>::DEF)?;
+        let a1 = cv::arg::<E>(args, 1);
+        impls::resize_observer::observe(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_observe_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, resize_observer_observe::<E>) } }
+
+fn resize_observer_unobserve<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverClass::<E>::DEF, "ResizeObserver.unobserve")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::node(e, h, cv::arg::<E>(args, 0), &ElementClass::<E>::DEF)?;
+        impls::resize_observer::unobserve(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_unobserve_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, resize_observer_unobserve::<E>) } }
+
+fn resize_observer_disconnect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverClass::<E>::DEF, "ResizeObserver.disconnect")?;
+        impls::resize_observer::disconnect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_disconnect_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, resize_observer_disconnect::<E>) } }
+
+fn resize_observer_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::resize_observer::constructor(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, resize_observer_constructor::<E>) } }
+
+pub struct ResizeObserverEntryClass<E>(PhantomData<E>);
+
+impl<E: Engine> ResizeObserverEntryClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ResizeObserverEntry",
+        id: ClassId(66),
+        last: ClassId(66),
+        parent: None,
+        attributes: &[
+            Attribute { name: "target", get: unsafe { Bound::host_fn(resize_observer_entry_get_target_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "contentRect", get: unsafe { Bound::host_fn(resize_observer_entry_get_content_rect_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "borderBoxSize", get: unsafe { Bound::host_fn(resize_observer_entry_get_border_box_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "contentBoxSize", get: unsafe { Bound::host_fn(resize_observer_entry_get_content_box_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "devicePixelContentBoxSize", get: unsafe { Bound::host_fn(resize_observer_entry_get_device_pixel_content_box_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn resize_observer_entry_get_target<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverEntryClass::<E>::DEF, "ResizeObserverEntry.target getter")?;
+        impls::resize_observer_entry::target(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_entry_get_target_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_entry_get_target::<E>) } }
+
+fn resize_observer_entry_get_content_rect<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverEntryClass::<E>::DEF, "ResizeObserverEntry.contentRect getter")?;
+        impls::resize_observer_entry::content_rect(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_entry_get_content_rect_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_entry_get_content_rect::<E>) } }
+
+fn resize_observer_entry_get_border_box_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverEntryClass::<E>::DEF, "ResizeObserverEntry.borderBoxSize getter")?;
+        impls::resize_observer_entry::border_box_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_entry_get_border_box_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_entry_get_border_box_size::<E>) } }
+
+fn resize_observer_entry_get_content_box_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverEntryClass::<E>::DEF, "ResizeObserverEntry.contentBoxSize getter")?;
+        impls::resize_observer_entry::content_box_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_entry_get_content_box_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_entry_get_content_box_size::<E>) } }
+
+fn resize_observer_entry_get_device_pixel_content_box_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverEntryClass::<E>::DEF, "ResizeObserverEntry.devicePixelContentBoxSize getter")?;
+        impls::resize_observer_entry::device_pixel_content_box_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_entry_get_device_pixel_content_box_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_entry_get_device_pixel_content_box_size::<E>) } }
+
+pub struct ResizeObserverSizeClass<E>(PhantomData<E>);
+
+impl<E: Engine> ResizeObserverSizeClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "ResizeObserverSize",
+        id: ClassId(67),
+        last: ClassId(67),
+        parent: None,
+        attributes: &[
+            Attribute { name: "inlineSize", get: unsafe { Bound::host_fn(resize_observer_size_get_inline_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "blockSize", get: unsafe { Bound::host_fn(resize_observer_size_get_block_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn resize_observer_size_get_inline_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverSizeClass::<E>::DEF, "ResizeObserverSize.inlineSize getter")?;
+        impls::resize_observer_size::inline_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_size_get_inline_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_size_get_inline_size::<E>) } }
+
+fn resize_observer_size_get_block_size<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ResizeObserverSizeClass::<E>::DEF, "ResizeObserverSize.blockSize getter")?;
+        impls::resize_observer_size::block_size(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn resize_observer_size_get_block_size_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, resize_observer_size_get_block_size::<E>) } }
+
 pub struct ReadableStreamClass<E>(PhantomData<E>);
 
 impl<E: Engine> ReadableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStream",
-        id: ClassId(63),
-        last: ClassId(63),
+        id: ClassId(68),
+        last: ClassId(68),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -7445,8 +7896,8 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultReader",
-        id: ClassId(64),
-        last: ClassId(64),
+        id: ClassId(69),
+        last: ClassId(69),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7524,8 +7975,8 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultController",
-        id: ClassId(65),
-        last: ClassId(65),
+        id: ClassId(70),
+        last: ClassId(70),
         parent: None,
         attributes: &[
             Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7593,8 +8044,8 @@ impl<E: Engine> WritableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStream",
-        id: ClassId(66),
-        last: ClassId(66),
+        id: ClassId(71),
+        last: ClassId(71),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -7672,8 +8123,8 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultWriter",
-        id: ClassId(67),
-        last: ClassId(67),
+        id: ClassId(72),
+        last: ClassId(72),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7785,8 +8236,8 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultController",
-        id: ClassId(68),
-        last: ClassId(68),
+        id: ClassId(73),
+        last: ClassId(73),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7819,8 +8270,8 @@ impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(69),
-        last: ClassId(69),
+        id: ClassId(74),
+        last: ClassId(74),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -8169,8 +8620,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(70),
-        last: ClassId(70),
+        id: ClassId(75),
+        last: ClassId(75),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8364,8 +8815,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(71),
-        last: ClassId(71),
+        id: ClassId(76),
+        last: ClassId(76),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -8556,8 +9007,8 @@ impl<E: Engine> NavigatorClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Navigator",
-        id: ClassId(72),
-        last: ClassId(72),
+        id: ClassId(77),
+        last: ClassId(77),
         parent: None,
         attributes: &[
             Attribute { name: "appCodeName", get: unsafe { Bound::host_fn(navigator_get_app_code_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -8777,8 +9228,8 @@ impl<E: Engine> ScreenClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Screen",
-        id: ClassId(73),
-        last: ClassId(73),
+        id: ClassId(78),
+        last: ClassId(78),
         parent: None,
         attributes: &[
             Attribute { name: "availWidth", get: unsafe { Bound::host_fn(screen_get_avail_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8865,8 +9316,8 @@ impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(74),
-        last: ClassId(74),
+        id: ClassId(79),
+        last: ClassId(79),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8974,8 +9425,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(75),
-        last: ClassId(75),
+        id: ClassId(80),
+        last: ClassId(80),
         parent: None,
         attributes: &[],
         operations: &[
@@ -9020,8 +9471,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(76),
-        last: ClassId(76),
+        id: ClassId(81),
+        last: ClassId(81),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -9156,8 +9607,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(77),
-        last: ClassId(79),
+        id: ClassId(82),
+        last: ClassId(84),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -9234,8 +9685,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(78),
-        last: ClassId(78),
+        id: ClassId(83),
+        last: ClassId(83),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -9279,8 +9730,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(79),
-        last: ClassId(79),
+        id: ClassId(84),
+        last: ClassId(84),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -9312,8 +9763,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(80),
-        last: ClassId(80),
+        id: ClassId(85),
+        last: ClassId(85),
         parent: None,
         attributes: &[],
         operations: &[
@@ -9379,8 +9830,8 @@ impl<E: Engine> StorageClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Storage",
-        id: ClassId(81),
-        last: ClassId(81),
+        id: ClassId(86),
+        last: ClassId(86),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },

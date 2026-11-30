@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use madcawl_css::style::{Device, Lp, Styles};
 use madcawl_dom::{Dom, NodeId};
 use madcawl_js::Engine;
+use madcawl_layout::tree::Kind;
 use madcawl_layout::{Au, Child, FragKind, Layout, Point};
 
 use crate::host::DomHost;
@@ -33,6 +34,8 @@ pub(crate) struct NodeBox {
     /// The right and bottom edges of its border box and what overflows
     /// it, on the canvas
     pub reach: (f64, f64),
+    /// It is a non-replaced inline box
+    pub inline: bool,
 }
 
 impl NodeBox {
@@ -41,11 +44,17 @@ impl NodeBox {
         let b = self.pieces.first().copied().unwrap_or_default();
         ((b[2] - self.borders[1] - self.borders[3]).max(0.0), (b[3] - self.borders[0] - self.borders[2]).max(0.0))
     }
+
+    /// The width and height of its first fragment's content box.
+    pub fn content(&self) -> (f64, f64) {
+        let (w, h) = self.client();
+        ((w - self.padding[1] - self.padding[3]).max(0.0), (h - self.padding[0] - self.padding[2]).max(0.0))
+    }
 }
 
 /// What a layout was made from.
 #[derive(Clone, Copy, PartialEq)]
-struct Stamp {
+pub(crate) struct Stamp {
     tree: u64,
     attributes: u64,
     text: u64,
@@ -53,12 +62,19 @@ struct Stamp {
     device: Device,
 }
 
-#[derive(Default)]
-pub(crate) struct GeometryState {
+pub(crate) struct GeometryState<E: Engine> {
     stamp: Option<Stamp>,
     boxes: HashMap<NodeId, NodeBox>,
     /// How many times the document was laid out for script
     pub layouts: u64,
+    /// The intersection and resize observers (`observe.rs`)
+    pub observers: crate::observe::Observers<E>,
+}
+
+impl<E: Engine> Default for GeometryState<E> {
+    fn default() -> Self {
+        GeometryState { stamp: None, boxes: HashMap::new(), layouts: 0, observers: Default::default() }
+    }
 }
 
 fn px(a: Au) -> f64 {
@@ -108,6 +124,15 @@ fn lay_out(dom: &Dom, styles: &Styles, d: Device) -> HashMap<NodeId, NodeBox> {
     for (n, r) in layout.border_boxes().into_iter().flatten() {
         out.entry(*n).or_default().border = [px(r.x), px(r.y), px(r.w), px(r.h)];
     }
+    let tree = layout.boxes();
+    for b in 0..tree.len() as u32 {
+        let x = tree.get(b);
+        if x.kind == Kind::Inline && x.pseudo == 0
+            && let Some(nb) = out.get_mut(&x.node)
+        {
+            nb.inline = true;
+        }
+    }
     out
 }
 
@@ -116,13 +141,7 @@ impl<E: Engine> DomHost<E> {
     /// anything they depend on changed since they were.
     pub(crate) fn layout_boxes(&mut self) -> &HashMap<NodeId, NodeBox> {
         self.computed_styles();
-        let stamp = Stamp {
-            tree: self.dom.tree_version(),
-            attributes: self.dom.attribute_version(),
-            text: self.dom.text_version(),
-            linked: self.css.linked.1,
-            device: self.media.device,
-        };
+        let stamp = self.geometry_stamp();
         if self.geometry.stamp != Some(stamp) {
             let styles = &self.css.kept.as_ref().expect("styled just now").styles;
             self.geometry.boxes = lay_out(&self.dom, styles, stamp.device);
@@ -130,6 +149,12 @@ impl<E: Engine> DomHost<E> {
             self.geometry.layouts += 1;
         }
         &self.geometry.boxes
+    }
+
+    /// What the boxes depend on, as it is now.
+    pub(crate) fn geometry_stamp(&self) -> Stamp {
+        let d = &self.dom;
+        Stamp { tree: d.tree_version(), attributes: d.attribute_version(), text: d.text_version(), linked: self.css.linked.1, device: self.media.device }
     }
 
     /// `n`'s boxes, when it has any.

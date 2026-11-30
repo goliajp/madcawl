@@ -98,7 +98,7 @@ pub struct DomHost<E: Engine> {
     /// The mutation observers' registrations and records (`mutation.rs`).
     pub(crate) mutations: crate::mutation::Mutations<E>,
     /// The boxes script reads geometry from (`geometry.rs`).
-    pub(crate) geometry: crate::geometry::GeometryState,
+    pub(crate) geometry: crate::geometry::GeometryState<E>,
 }
 
 impl<E: Engine> DomHost<E> {
@@ -194,10 +194,9 @@ impl<E: Engine> DomHost<E> {
         v
     }
 
-    /// Pass on to the engine what changed: deliver its notices of dead
-    /// wrappers, free the nodes no one counts, drop what they held, and
-    /// hand over the nodes that left a document still counted. Called
-    /// after every call into the engine and every tree change.
+    /// After every engine call and tree change: deliver dead wrappers, free
+    /// uncounted nodes and what they held, hand over counted nodes that
+    /// left a document, and ask for a frame when observed boxes may move.
     pub fn settle(&mut self, e: &mut E) {
         loop {
             self.clear_released(e);
@@ -223,6 +222,7 @@ impl<E: Engine> DomHost<E> {
             self.freed.clear();
         }
         self.settle_fixed(e);
+        self.note_render_change();
     }
 
     /// Give back everything this host holds in the engine: listeners,
@@ -243,6 +243,7 @@ impl<E: Engine> DomHost<E> {
         self.close_scripts(e);
         self.close_window(e);
         self.close_mutations(e);
+        self.close_observers(e);
         for (_, list) in std::mem::take(&mut self.listeners) {
             for mut l in list {
                 l.callback.close(e);
