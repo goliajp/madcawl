@@ -82,6 +82,7 @@ impl<E: Engine> DomHost<E> {
                 }
                 Task::Script(_) | Task::Fetched(_) | Task::Media => {}
                 Task::Worker(t) => t.release(e),
+                Task::Message(p) => p.release(e),
                 Task::Link(n, _) => self.dom.let_go(n),
             }
         }

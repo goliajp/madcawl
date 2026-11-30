@@ -11,6 +11,8 @@ use crate::convert::Thrown;
 use crate::host::DomHost;
 use crate::side::SideRef;
 
+pub(crate) use super::node_order::attr_compare_document_position as compare_document_position;
+
 /// The namespaces an attribute of this DOM can be in, by URI.
 pub(crate) const NAMESPACES: [(AttrNamespace, &str); 3] = [
     (AttrNamespace::XLink, "http://www.w3.org/1999/xlink"),

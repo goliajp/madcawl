@@ -38,6 +38,7 @@ interface Attr : Node {
   readonly attribute Node? parentNode;
   readonly attribute Element? parentElement;
   boolean hasChildNodes();
+  [Throws] unsigned short compareDocumentPosition(any other);
   readonly attribute Node? firstChild;
   readonly attribute Node? lastChild;
   readonly attribute Node? previousSibling;

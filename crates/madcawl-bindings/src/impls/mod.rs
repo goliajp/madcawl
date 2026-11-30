@@ -39,6 +39,7 @@ pub(crate) mod mutation_record;
 pub(crate) mod named_node_map;
 pub(crate) mod navigator;
 pub(crate) mod node;
+mod node_order;
 pub(crate) mod parent;
 pub(crate) mod performance;
 pub(crate) mod performance_entry;

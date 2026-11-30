@@ -39,6 +39,9 @@ pub enum Note {
     NavigationTooLong,
     /// An iframe got no navigable: as many as a host keeps were alive.
     FrameLimit,
+    /// A message posted to a window was dropped: as many wait for it as
+    /// a window may have.
+    MessageLimit,
     /// A `console.error`, `warn`, `info` or `log` call (`console.rs`).
     Console(crate::console::ConsoleCall),
     /// Console calls and notes not kept since the last take, as more were.
@@ -51,6 +54,7 @@ impl fmt::Display for Note {
             Note::Exception(x) => write!(f, "uncaught exception: {x}"),
             Note::Navigation(n) => write!(f, "navigation not followed: {n}"),
             Note::NavigationTooLong => f.write_str("navigation not followed: URL over 2 MiB"),
+            Note::MessageLimit => write!(f, "message to a window dropped: {} wait for it", crate::window_messages::MAX_PENDING),
             Note::FrameLimit => write!(f, "iframe left without a document: {} are alive", crate::frames::MAX_FRAMES),
             Note::Console(c) if c.stack.is_empty() => write!(f, "console.{}: {}", c.level, c.text),
             Note::Console(c) => write!(f, "console.{}: {} stack: {}", c.level, c.text, c.stack),

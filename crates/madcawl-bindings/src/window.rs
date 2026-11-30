@@ -1,9 +1,9 @@
 //! The window's own members, put on the realm's global object: `window`,
 //! `self` and `frames`, `parent` and `top` (a top-level window's own),
-//! `opener`, `frameElement`, `length` (`frame_window.rs`), `document`,
-//! `location`, `history`, `crypto`, `performance`, `navigator`, the
-//! storages and `screen` (`objects.rs`), the viewport's size and scale
-//! (`view.rs`), the
+//! `opener`, `frameElement`, `length` (`frame_window.rs`), `postMessage`
+//! and `onmessage` (`window_messages.rs`), `document`, `location`,
+//! `history`, `crypto`, `performance`, `navigator`, the storages and
+//! `screen` (`objects.rs`), the viewport's size and scale (`view.rs`), the
 //! interface objects, the timers, `queueMicrotask`, the animation frame
 //! functions (`event_loop/frames.rs`), `atob` and `btoa`, `matchMedia`
 //! (`media.rs`), `getComputedStyle` (`computed_style.rs`), `scroll`,
@@ -127,7 +127,7 @@ impl<E: Engine> DomHost<E> {
         let ok = e.define_interfaces(self, self.realm, global.get(), Self::INTERFACES);
         assert!(ok, "putting the interface objects on the global object");
         self.install_functions(e, self.realm, global.get(), 0);
-        self.install_length(e, self.realm, global.get(), 0);
+        self.install_tree_members(e, self.realm, global.get(), 0);
         self.install_objects(e, global.get());
         self.install_view(e, global.get());
         self.install_console(e, global.get());

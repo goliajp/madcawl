@@ -1165,6 +1165,7 @@ impl<E: Engine> NodeClass<E> {
         ],
         operations: &[
             Operation { name: "hasChildNodes", length: 0, call: unsafe { Bound::host_fn(node_has_child_nodes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
+            Operation { name: "compareDocumentPosition", length: 1, call: unsafe { Bound::host_fn(node_compare_document_position_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Number, effects: Effects::THROWS } },
             Operation { name: "contains", length: 1, call: unsafe { Bound::host_fn(node_contains_abi::<E>) }, sig: Signature { args: &[IdlType::NullableObject], result: IdlType::Boolean, effects: Effects::THROWS } },
             Operation { name: "insertBefore", length: 2, call: unsafe { Bound::host_fn(node_insert_before_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::NullableObject], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "appendChild", length: 1, call: unsafe { Bound::host_fn(node_append_child_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -1181,6 +1182,12 @@ impl<E: Engine> NodeClass<E> {
             Constant { name: "DOCUMENT_NODE", value: 9.0 },
             Constant { name: "DOCUMENT_TYPE_NODE", value: 10.0 },
             Constant { name: "DOCUMENT_FRAGMENT_NODE", value: 11.0 },
+            Constant { name: "DOCUMENT_POSITION_DISCONNECTED", value: 1.0 },
+            Constant { name: "DOCUMENT_POSITION_PRECEDING", value: 2.0 },
+            Constant { name: "DOCUMENT_POSITION_FOLLOWING", value: 4.0 },
+            Constant { name: "DOCUMENT_POSITION_CONTAINS", value: 8.0 },
+            Constant { name: "DOCUMENT_POSITION_CONTAINED_BY", value: 16.0 },
+            Constant { name: "DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC", value: 32.0 },
         ],
         interceptors: None,
         ops: Some(&NodeOps::<E>::OPS),
@@ -1331,6 +1338,18 @@ fn node_has_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn node_has_child_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_has_child_nodes::<E>) } }
 
+fn node_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.compareDocumentPosition")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::node::compare_document_position(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn node_compare_document_position_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_compare_document_position::<E>) } }
+
 fn node_contains<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
         let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.contains")?;
@@ -1422,6 +1441,7 @@ impl<E: Engine> AttrClass<E> {
         ],
         operations: &[
             Operation { name: "hasChildNodes", length: 0, call: unsafe { Bound::host_fn(attr_has_child_nodes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
+            Operation { name: "compareDocumentPosition", length: 1, call: unsafe { Bound::host_fn(attr_compare_document_position_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Number, effects: Effects::THROWS } },
         ],
         statics: &[],
         constants: &[],
@@ -1644,6 +1664,18 @@ fn attr_has_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn attr_has_child_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, attr_has_child_nodes::<E>) } }
+
+fn attr_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.compareDocumentPosition")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::attr::compare_document_position(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn attr_compare_document_position_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, attr_compare_document_position::<E>) } }
 
 pub struct ElementClass<E>(PhantomData<E>);
 
