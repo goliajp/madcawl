@@ -53,13 +53,15 @@ pub(crate) enum SideData {
     /// A `MediaQueryList` (`media.rs`).
     MediaList(Box<crate::media::MediaState>),
     /// The window's `Location`, `History`, `Crypto`, `Performance`,
-    /// `Navigator` and `Storage`s: what they read is the host's (`nav.rs`).
+    /// `Navigator`, `Storage`s and `Screen`: what they read is the host's
+    /// (`nav.rs`, the viewport of `media.rs` for `Screen`).
     Location,
     History,
     Crypto,
     Performance,
     Navigator,
     Storage(crate::storage::Kind),
+    Screen,
     /// A Headers, Request or Response (`fetch_body.rs`); a mark or measure (`user_timing.rs`).
     Fetch(Box<crate::fetch_body::FetchData>),
     Entry(Box<crate::user_timing::EntryState>),
@@ -147,6 +149,7 @@ impl SideData {
             SideData::Performance => &g::PerformanceClass::<E>::DEF,
             SideData::Navigator => &g::NavigatorClass::<E>::DEF,
             SideData::Storage(_) => &g::StorageClass::<E>::DEF,
+            SideData::Screen => &g::ScreenClass::<E>::DEF,
             SideData::Entry(s) => s.class::<E>(),
             SideData::Fetch(f) => f.class::<E>(),
             SideData::Observer(_) => &g::PerformanceObserverClass::<E>::DEF,

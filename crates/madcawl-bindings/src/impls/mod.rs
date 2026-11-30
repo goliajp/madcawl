@@ -45,6 +45,7 @@ pub(crate) mod performance_observer;
 pub(crate) mod progress_event;
 pub(crate) mod request;
 pub(crate) mod response;
+pub(crate) mod screen;
 pub(crate) mod storage;
 mod style_sheets;
 pub(crate) use style_sheets::{css_rule, css_rule_list, css_style_rule, css_style_sheet, media_list, style_sheet, style_sheet_list};

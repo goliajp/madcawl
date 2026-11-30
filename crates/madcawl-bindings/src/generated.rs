@@ -8241,14 +8241,102 @@ fn navigator_java_enabled<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Val
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn navigator_java_enabled_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, navigator_java_enabled::<E>) } }
 
+pub struct ScreenClass<E>(PhantomData<E>);
+
+impl<E: Engine> ScreenClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "Screen",
+        id: ClassId(70),
+        last: ClassId(70),
+        parent: None,
+        attributes: &[
+            Attribute { name: "availWidth", get: unsafe { Bound::host_fn(screen_get_avail_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "availHeight", get: unsafe { Bound::host_fn(screen_get_avail_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "width", get: unsafe { Bound::host_fn(screen_get_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "height", get: unsafe { Bound::host_fn(screen_get_height_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "colorDepth", get: unsafe { Bound::host_fn(screen_get_color_depth_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "pixelDepth", get: unsafe { Bound::host_fn(screen_get_pixel_depth_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
+        ],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn screen_get_avail_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.availWidth getter")?;
+        impls::screen::avail_width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_avail_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_avail_width::<E>) } }
+
+fn screen_get_avail_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.availHeight getter")?;
+        impls::screen::avail_height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_avail_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_avail_height::<E>) } }
+
+fn screen_get_width<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.width getter")?;
+        impls::screen::width(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_width_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_width::<E>) } }
+
+fn screen_get_height<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.height getter")?;
+        impls::screen::height(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_height_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_height::<E>) } }
+
+fn screen_get_color_depth<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.colorDepth getter")?;
+        impls::screen::color_depth(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_color_depth_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_color_depth::<E>) } }
+
+fn screen_get_pixel_depth<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &ScreenClass::<E>::DEF, "Screen.pixelDepth getter")?;
+        impls::screen::pixel_depth(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn screen_get_pixel_depth_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, screen_get_pixel_depth::<E>) } }
+
 pub struct HistoryClass<E>(PhantomData<E>);
 
 impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(70),
-        last: ClassId(70),
+        id: ClassId(71),
+        last: ClassId(71),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8356,8 +8444,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(71),
-        last: ClassId(71),
+        id: ClassId(72),
+        last: ClassId(72),
         parent: None,
         attributes: &[],
         operations: &[
@@ -8402,8 +8490,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(72),
-        last: ClassId(72),
+        id: ClassId(73),
+        last: ClassId(73),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8538,8 +8626,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(73),
-        last: ClassId(75),
+        id: ClassId(74),
+        last: ClassId(76),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -8616,8 +8704,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(74),
-        last: ClassId(74),
+        id: ClassId(75),
+        last: ClassId(75),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8661,8 +8749,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(75),
-        last: ClassId(75),
+        id: ClassId(76),
+        last: ClassId(76),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8694,8 +8782,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(76),
-        last: ClassId(76),
+        id: ClassId(77),
+        last: ClassId(77),
         parent: None,
         attributes: &[],
         operations: &[
@@ -8761,8 +8849,8 @@ impl<E: Engine> StorageClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Storage",
-        id: ClassId(77),
-        last: ClassId(77),
+        id: ClassId(78),
+        last: ClassId(78),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },

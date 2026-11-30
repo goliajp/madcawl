@@ -62,7 +62,7 @@ pub(crate) struct Nav<E: Engine> {
     /// The window's Location, History, Crypto, Performance, Navigator
     /// and its two Storage objects, each held by a count from install to
     /// the host's end
-    pub objects: Option<[SideRef; 7]>,
+    pub objects: Option<[SideRef; 8]>,
     /// What those Storage objects hold
     pub storage: crate::storage::WebStorage,
     /// The User-Agent string the embedder's requests carry, which

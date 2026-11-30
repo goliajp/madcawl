@@ -58,6 +58,20 @@ interface Navigator {
   readonly attribute boolean webdriver;
 };
 
+// CSSOM View's Screen. A windowless page's screen is its viewport: width
+// and availWidth, height and availHeight are the viewport's size in CSS
+// pixels, as the embedder gives it (`DomHost::set_viewport`); colorDepth
+// and pixelDepth are the 24 every engine reports
+[Exposed=Window, Side]
+interface Screen {
+  readonly attribute long availWidth;
+  readonly attribute long availHeight;
+  readonly attribute long width;
+  readonly attribute long height;
+  readonly attribute unsigned long colorDepth;
+  readonly attribute unsigned long pixelDepth;
+};
+
 // scrollRestoration is not bound yet; go's delta has no written default,
 // as undefined converts to the standard's 0
 [Exposed=Window, Side]

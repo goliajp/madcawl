@@ -86,6 +86,7 @@ mod style_attr;
 mod trees;
 mod url_parts;
 mod user_timing;
+mod view;
 mod window_lookup;
 mod window;
 mod window_events;
