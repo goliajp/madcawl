@@ -163,6 +163,8 @@ pub(crate) struct Loader {
     pub inflight: Vec<(u64, Pending)>,
     /// `href` as written and CORS mode, to the request of its bytes
     pub(super) sheets: HashMap<LinkKey, u64>,
+    /// Those whose `data:` URL was decoded instead
+    pub(super) data_sheets: HashMap<LinkKey, Vec<u8>>,
     /// What the scripts stage noted for the request log (`scripts.rs`)
     pub(crate) script_notes: Vec<String>,
     /// The network and agent session a document's `document.cookie` uses
@@ -202,6 +204,7 @@ impl Loader {
             log.push(old.entry());
         }
         self.sheets.clear();
+        self.data_sheets.clear();
         self.inflight.push((id, p));
         self.stage = Stage::Document(id, script_limit);
     }
@@ -276,7 +279,7 @@ impl Loader {
             Stage::Scripts(_) => self.scripts_step(conn),
             Stage::Sheets(_) if self.sheets.values().all(|id| self.done(*id)) => {
                 let Stage::Sheets(parsed) = std::mem::take(&mut self.stage) else { unreachable!() };
-                let (mut got, mut opaque) = (HashMap::new(), HashSet::new());
+                let (mut got, mut opaque) = (std::mem::take(&mut self.data_sheets), HashSet::new());
                 for (href, id) in self.sheets.drain() {
                     if let Some(i) = self.inflight.iter().position(|(x, _)| *x == id) {
                         let (_, p) = self.inflight.remove(i);

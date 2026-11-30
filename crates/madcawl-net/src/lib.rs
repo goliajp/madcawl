@@ -8,6 +8,7 @@
 
 pub mod connect;
 pub mod cookie;
+pub mod data_url;
 pub mod decode;
 pub mod dns;
 pub mod error;

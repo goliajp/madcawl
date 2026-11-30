@@ -3,18 +3,30 @@
 //! (`add_linked_sheet`) and says when it came or failed
 //! (`sheet_loaded`); each link in the document with that `href`, as
 //! written, and CORS mode then gets `load`, or `error` when the fetch
-//! failed, as a loader waiting on its links expects. The embedder also
+//! failed, as a loader waiting on its links expects. A link connected
+//! after its sheet came or failed gets its event in a task of its own,
+//! unless it left the document before the task ran; at most
+//! `MAX_SETTLED` sheets that came and `MAX_SETTLED_FAILED` that failed
+//! are remembered for that. The embedder also
 //! says which sheets' responses were opaque, fetched no-cors from
 //! another origin: their rules are not script's to read.
 
 use std::collections::HashSet;
 
 use madcawl_css::style::{LinkKey, SheetOwner, sheet_owner};
-use madcawl_js::Engine;
+use madcawl_dom::{HeldNode, NodeId};
+use madcawl_js::{Engine, Owned};
 use madcawl_str::atom;
 
 use crate::event::Target;
+use crate::event_loop::Task;
 use crate::host::DomHost;
+
+/// The most sheets whose coming, or failing, is remembered for links
+/// connected later; a link connected later to a sheet past them gets no
+/// event.
+const MAX_SETTLED: usize = 256;
+const MAX_SETTLED_FAILED: usize = 64;
 
 impl<E: Engine> DomHost<E> {
     /// The linked stylesheets whose response was opaque, from now on;
@@ -69,9 +81,38 @@ impl<E: Engine> DomHost<E> {
         for h in held {
             self.let_go_held(h);
         }
+        let m = &mut self.css.markup;
+        let room = if ok { m.settled.len() - m.settled_failed < MAX_SETTLED } else { m.settled_failed < MAX_SETTLED_FAILED };
+        if room && m.settled.insert(key.clone()) && !ok {
+            m.settled_failed += 1;
+        }
         if self.css.markup.pending.remove(key) {
             self.check_load();
         }
         links.len()
+    }
+
+    /// `links` were connected: each that names a sheet that came or
+    /// failed already gets `load` or `error` in a task.
+    pub(crate) fn links_connected(&mut self, links: &[NodeId]) {
+        for &n in links {
+            let Some(SheetOwner::Link(key)) = sheet_owner(&self.dom, n) else { continue };
+            if !self.css.markup.settled.contains(&key) || !self.dom.in_main_tree(n) {
+                continue;
+            }
+            let ok = self.css.linked.0.contains_key(&key);
+            let held = self.dom.hold(n);
+            self.event_loop.tasks.push_back(Task::Link(held, ok));
+        }
+    }
+
+    pub(crate) fn link_task(&mut self, e: &mut E, n: HeldNode, ok: bool) {
+        if self.dom.in_main_tree(n.id()) {
+            let ty = if ok { atom!("load") } else { atom!("error") };
+            self.fire_simple(e, Target::Node(n.id()), ty, false);
+        }
+        self.dom.let_go(n);
+        // SAFETY: undefined carries no count
+        self.finish_task(e, unsafe { Owned::from_raw(E::undefined()) });
     }
 }
