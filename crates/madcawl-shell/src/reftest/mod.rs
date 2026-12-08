@@ -11,10 +11,10 @@
 //! could not run. A case that crashes the process ends the run; the
 //! caller starts again after the last id answered.
 //!
-//! A case passes as WPT judges it: one of its `==` references, if it has
-//! any, matches, and every `!=` reference differs, matching under the
-//! fuzzy allowance in both cases (see [`Fuzzy::equal`]); colors are
-//! compared without alpha.
+//! A case passes as wptrunner judges it (see `verdict`): roughly, one
+//! of its `==` references, if it has any, matches under the fuzzy
+//! allowance (see [`Fuzzy::equal`]), and every `!=` reference differs;
+//! colors are compared without alpha.
 //!
 //! Pages are styled and laid out in an 800x600 viewport at scale 1, as
 //! WPT renders reference tests. A path in a stylesheet `href` that
@@ -38,10 +38,12 @@ use crate::load;
 
 mod case;
 mod font;
+mod verdict;
 mod xhtml;
 
 pub use case::{Case, Fuzzy};
 pub use font::register_font;
+use verdict::{Pic, verdict};
 
 pub const VIEWPORT: (f32, f32) = (800.0, 600.0);
 /// Reference pictures kept for later cases that share a reference.
@@ -205,9 +207,28 @@ fn picture<'k>(
     Ok(&kept[path])
 }
 
+/// `a` and `b` painted, from `kept` or into it, and compared. Making
+/// room keeps the other of the two.
+fn diff(
+    kept: &mut HashMap<PathBuf, Bitmap>,
+    a: &Path,
+    b: &Path,
+    root: Option<&Path>,
+) -> std::io::Result<(u64, u8)> {
+    for p in [a, b] {
+        if !kept.contains_key(p) {
+            if kept.len() >= KEPT {
+                kept.retain(|k, _| k == a || k == b);
+            }
+            kept.insert(p.to_path_buf(), render(p, root)?);
+        }
+    }
+    Ok(compare(&kept[a], &kept[b]))
+}
+
 /// Whether case `c` passes, with the difference that decided it and
-/// whether the test page painted one color only. A `==` reference left
-/// after one matched is not painted.
+/// whether the test page painted one color only. A reference no
+/// comparison reached is not painted, and no pair is compared twice.
 fn judge(
     c: &Case,
     root: Option<&Path>,
@@ -215,26 +236,24 @@ fn judge(
 ) -> std::io::Result<(bool, u64, u8, bool)> {
     let test = render(&c.test, root)?;
     let flat = uniform(&test);
-    let (mut matched, mut missed, mut differed) = (None, None, (0, 0));
-    for (must_match, path) in &c.refs {
-        if *must_match && matched.is_some() {
-            continue;
+    let must: Vec<bool> = c.refs.iter().map(|(m, _)| *m).collect();
+    let mut seen: HashMap<(Pic, Pic), (u64, u8)> = HashMap::new();
+    let (ok, n, max) = verdict(&must, c.fuzzy, |a, b| {
+        let key = match (a, b) {
+            (Pic::Ref(_), Pic::Test) => (b, a),
+            _ => (a, b),
+        };
+        if let Some(&d) = seen.get(&key) {
+            return Ok(d);
         }
-        let (n, max) = compare(&test, picture(kept, path, root)?);
-        match (*must_match, c.fuzzy.equal(n, max)) {
-            (false, true) => return Ok((false, n, max, flat)),
-            (false, false) => differed = (n, max),
-            (true, true) => matched = Some((n, max)),
-            (true, false) => {
-                missed.get_or_insert((n, max));
-            }
-        }
-    }
-    let (ok, (n, max)) = match (matched, missed) {
-        (Some(d), _) => (true, d),
-        (None, Some(d)) => (false, d),
-        (None, None) => (true, differed),
-    };
+        let d = match key {
+            (Pic::Test, Pic::Ref(i)) => compare(&test, picture(kept, &c.refs[i].1, root)?),
+            (Pic::Ref(i), Pic::Ref(j)) => diff(kept, &c.refs[i].1, &c.refs[j].1, root)?,
+            (_, Pic::Test) => unreachable!("the test page is never compared with itself"),
+        };
+        seen.insert(key, d);
+        Ok(d)
+    })?;
     Ok((ok, n, max, flat))
 }
 
