@@ -7,7 +7,8 @@
 //! What waits for the socket: the requests' own frames (their headers, at
 //! most `BODY_BUDGET` of body at a time, resets and window updates as
 //! they read), and the answers to the server's frames, which the core
-//! bounds by `MAX_REPLIES` from one complete write to the next.
+//! bounds by `MAX_REPLIES` from one complete write to the next. At most
+//! `READ_BUDGET` is read between two writes.
 
 use super::core::{Core, code};
 use super::{Conn, Shared, State};
@@ -25,6 +26,9 @@ const SOCKET: Token = Token(0);
 const WAKE: Token = Token(1);
 /// request body bytes queued for the socket at a time
 const BODY_BUDGET: usize = 64 << 10;
+/// bytes read from the socket before what the reads queued is written:
+/// a server that sends without pause would otherwise never be answered
+pub(super) const READ_BUDGET: usize = 256 << 10;
 
 fn os(e: grpcx_io::IoError) -> NetError {
     NetError::Io(format!("kqueue: {e:?}"))
@@ -63,29 +67,29 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
     let mut wbuf: Vec<u8> = Vec::new();
     let mut lost: Option<NetError> = None;
     loop {
-        let mut eof = false;
         // all output so far went out: the replies queued before it did too
         let mut flushed = wbuf.is_empty();
-        while lost.is_none() && !eof {
-            match stream.read_nb(&mut rbuf) {
-                Ok(0) => eof = true,
-                Ok(n) => {
-                    let mut s = shared.lock();
-                    if std::mem::take(&mut flushed) {
-                        s.core.replies = 0;
-                    }
-                    s.core.feed(&rbuf[..n]);
-                    s.last_heard = Instant::now();
-                    s.notify();
-                    if s.core.error.is_some() {
-                        break;
-                    }
+        let read = read_some(
+            |buf| stream.read_nb(buf),
+            &mut rbuf,
+            |bytes| {
+                let mut s = shared.lock();
+                if std::mem::take(&mut flushed) {
+                    s.core.replies = 0;
                 }
-                Err(e) if e.kind() == ErrorKind::WouldBlock => break,
-                Err(e) if e.kind() == ErrorKind::Interrupted => {}
-                Err(e) => lost = Some(e.into()),
+                s.core.feed(bytes);
+                s.last_heard = Instant::now();
+                s.notify();
+                s.core.error.is_none()
+            },
+        );
+        let (eof, more) = match read {
+            Ok(r) => (r == Read::Eof, r == Read::More),
+            Err(e) => {
+                lost = Some(e.into());
+                (false, false)
             }
-        }
+        };
         let done = {
             let mut s = shared.lock();
             if wbuf.len() < BODY_BUDGET {
@@ -103,6 +107,11 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
         }
         if done || lost.is_some() {
             break;
+        }
+        // the socket stays readable past the budget, and kqueue reports
+        // edges only: read again before sleeping
+        if more {
+            continue;
         }
         if let Err(e) = poll.poll(&mut events, None)
             && e.kind() != grpcx_io::IoErrorKind::Interrupted
@@ -128,6 +137,43 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
     if let Some(f) = changed {
         f();
     }
+}
+
+/// How a turn of reading ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Read {
+    /// nothing more to read for now
+    Drained,
+    /// `READ_BUDGET` was read; there may be more
+    More,
+    Eof,
+    /// `feed` said to stop
+    Stopped,
+}
+
+/// Reads into `rbuf` and hands what came to `feed`, which returns false
+/// to stop, until the socket has nothing more or `READ_BUDGET` was read.
+pub(super) fn read_some(
+    mut read: impl FnMut(&mut [u8]) -> std::io::Result<usize>,
+    rbuf: &mut [u8],
+    mut feed: impl FnMut(&[u8]) -> bool,
+) -> std::io::Result<Read> {
+    let mut budget = READ_BUDGET;
+    while budget > 0 {
+        match read(rbuf) {
+            Ok(0) => return Ok(Read::Eof),
+            Ok(n) => {
+                budget = budget.saturating_sub(n);
+                if !feed(&rbuf[..n]) {
+                    return Ok(Read::Stopped);
+                }
+            }
+            Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(Read::Drained),
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(Read::More)
 }
 
 /// Writes what the socket takes now.
