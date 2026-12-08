@@ -13,6 +13,9 @@ use grpcx_h2::frame::{TYPE_PUSH_PROMISE, TYPE_RST_STREAM, TYPE_SETTINGS, TYPE_WI
 /// them is malformed.
 const CONNECTION_SPECIFIC: &[&str] = &["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade"];
 
+/// RFC 9218 §7.1; only a client may send it.
+const TYPE_PRIORITY_UPDATE: u8 = 0x10;
+
 fn bad(why: &str) -> NetError {
     NetError::Http(format!("http/2: {why}"))
 }
@@ -86,6 +89,8 @@ impl Core {
                 *self.pending_block() = Some((sid, block, end));
                 Ok(())
             }
+            // a server's PRIORITY_UPDATE is a protocol error (RFC 9218 §7.1)
+            TYPE_PRIORITY_UPDATE => Err((code::PROTOCOL, "PRIORITY_UPDATE from a server")),
             // PRIORITY is advisory and unknown types are ignored (§5.5)
             _ => Ok(()),
         }
