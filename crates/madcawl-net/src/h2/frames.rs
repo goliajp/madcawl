@@ -53,6 +53,9 @@ impl Core {
             TYPE_RST_STREAM => self.rst_stream(f.stream_id, &f.payload),
             TYPE_PUSH_PROMISE => Err((code::PROTOCOL, "PUSH_PROMISE with push disabled")),
             TYPE_PRIORITY if f.stream_id == 0 => Err((code::PROTOCOL, "PRIORITY on stream 0")),
+            // a stream error by RFC 9113 §6.3, which §5.4.1 lets us treat
+            // as one of the connection
+            TYPE_PRIORITY if f.payload.len() != 5 => Err((code::FRAME_SIZE, "PRIORITY of a bad length")),
             TYPE_DATA => {
                 let body = frame::payload_body(TYPE_DATA, f.flags, &f.payload).map_err(|_| (code::PROTOCOL, "bad DATA padding"))?;
                 self.data(f.stream_id, f.payload.len(), body, f.flags & FLAG_END_STREAM != 0)
@@ -97,6 +100,12 @@ impl Core {
         }
         let Some(st) = self.stream_mut(sid) else { return Ok(()) };
         if st.cut.is_some() {
+            return Ok(());
+        }
+        if st.end {
+            // half-closed (remote): only WINDOW_UPDATE, PRIORITY and
+            // RST_STREAM may come (RFC 9113 §5.1)
+            self.fail_stream(sid, code::STREAM_CLOSED, bad("HEADERS after the end of the stream"));
             return Ok(());
         }
         let has_head = st.head.is_some();

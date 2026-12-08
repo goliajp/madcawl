@@ -3,6 +3,11 @@
 //! requests and the state queued, sleeping in kqueue in between with no
 //! timeout. It ends when the connection fails, the server closes it, or
 //! the pool closed it and its last stream is done.
+//!
+//! What waits for the socket: the requests' own frames (their headers, at
+//! most `BODY_BUDGET` of body at a time, resets and window updates as
+//! they read), and the answers to the server's frames, which the core
+//! bounds by `MAX_REPLIES` from one complete write to the next.
 
 use super::core::{Core, code};
 use super::{Conn, Shared, State};
@@ -20,9 +25,6 @@ const SOCKET: Token = Token(0);
 const WAKE: Token = Token(1);
 /// request body bytes queued for the socket at a time
 const BODY_BUDGET: usize = 64 << 10;
-/// frames waiting for a server that does not read; past it the
-/// connection ends
-const MAX_UNSENT: usize = 1 << 20;
 
 fn os(e: grpcx_io::IoError) -> NetError {
     NetError::Io(format!("kqueue: {e:?}"))
@@ -43,6 +45,7 @@ pub(super) fn start(mut stream: Stream) -> Result<Conn, NetError> {
         gone: false,
         idle_since: Some(Instant::now()),
         last_heard: Instant::now(),
+        on_change: None,
     };
     let shared = Arc::new(Shared { state: Mutex::new(state), waker });
     let s = shared.clone();
@@ -60,14 +63,22 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
     let mut lost: Option<NetError> = None;
     loop {
         let mut eof = false;
+        // all output so far went out: the replies queued before it did too
+        let mut flushed = wbuf.is_empty();
         while lost.is_none() && !eof {
             match stream.read_nb(&mut rbuf) {
                 Ok(0) => eof = true,
                 Ok(n) => {
                     let mut s = shared.lock();
+                    if std::mem::take(&mut flushed) {
+                        s.core.replies = 0;
+                    }
                     s.core.feed(&rbuf[..n]);
                     s.last_heard = Instant::now();
                     s.notify();
+                    if s.core.error.is_some() {
+                        break;
+                    }
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => break,
                 Err(e) if e.kind() == ErrorKind::Interrupted => {}
@@ -78,10 +89,6 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
             let mut s = shared.lock();
             if wbuf.len() < BODY_BUDGET {
                 s.core.fill(BODY_BUDGET - wbuf.len());
-            }
-            if wbuf.len() + s.core.out.len() > MAX_UNSENT {
-                s.core.fail(code::ENHANCE_YOUR_CALM, NetError::Http("http/2: the server does not read".into()));
-                s.notify();
             }
             let idle = s.core.is_idle();
             if idle && s.closing {
@@ -114,8 +121,12 @@ fn run(shared: &Shared, mut stream: Stream, mut poll: Poll) {
     }
     s.gone = true;
     s.notify();
+    let changed = s.on_change.clone();
     drop(s);
     stream.close();
+    if let Some(f) = changed {
+        f();
+    }
 }
 
 /// Writes what the socket takes now.

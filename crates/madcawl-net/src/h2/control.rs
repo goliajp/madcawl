@@ -166,6 +166,9 @@ impl Core {
         st.body.extend_from_slice(body);
         st.received += body.len() as u64;
         st.unacked += padding;
+        // nobody takes padding: its share of the stream window goes back
+        // here, or a body of padding alone would never give it back
+        self.give_back(sid);
         self.credit(padding);
         self.touched.push(sid);
         if end {

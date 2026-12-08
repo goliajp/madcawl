@@ -72,7 +72,14 @@ pub fn decode(block: &[u8], table: &mut DynamicTable, limit: usize) -> Result<Bl
     let mut size = 0usize;
     let mut over = false;
     let mut at = 0;
+    let mut fields_seen = false;
     while at < block.len() {
+        // a dynamic table size update may only open a block (RFC 7541 §4.2)
+        let size_update = block[at] & 0xe0 == 0x20;
+        if size_update && fields_seen {
+            return Err(Corrupt);
+        }
+        fields_seen |= !size_update;
         let end = field_end(block, at)?;
         let one = decode_header_block(&block[at..end], table).map_err(|_| Corrupt)?;
         at = end;
@@ -124,6 +131,14 @@ mod tests {
         block.extend(std::iter::repeat_n(0x80 | 62, 1000));
         let mut table = DynamicTable::new(4096);
         assert!(matches!(decode(&block, &mut table, 64 << 10), Ok(Block::TooLarge)));
+    }
+
+    #[test]
+    fn a_table_size_update_only_opens_a_block() {
+        let mut table = DynamicTable::new(4096);
+        assert!(matches!(decode(&[0x3f, 0xe1, 0x1f, 0x88], &mut table, 1 << 16), Ok(Block::Fields(_))));
+        let mut table = DynamicTable::new(4096);
+        assert!(decode(&[0x88, 0x3f, 0xe1, 0x1f], &mut table, 1 << 16).is_err());
     }
 
     #[test]

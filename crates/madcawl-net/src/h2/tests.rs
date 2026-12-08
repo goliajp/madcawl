@@ -1,7 +1,7 @@
-use super::core::{Core, Cut, MAX_BLOCK, STREAM_WINDOW};
+use super::core::{Core, Cut, MAX_BLOCK, MAX_REPLIES, MAX_STREAMS, STREAM_WINDOW, code};
 use crate::error::NetError;
-use grpcx_h2::frame::{FLAG_END_HEADERS, FLAG_END_STREAM, TYPE_CONTINUATION, TYPE_DATA, TYPE_GOAWAY, TYPE_HEADERS};
-use grpcx_h2::frame::{TYPE_PUSH_PROMISE, TYPE_SETTINGS, TYPE_WINDOW_UPDATE, encode_frame, try_decode_frame};
+use grpcx_h2::frame::{FLAG_END_HEADERS, FLAG_END_STREAM, FLAG_PADDED, TYPE_CONTINUATION, TYPE_DATA, TYPE_GOAWAY, TYPE_HEADERS};
+use grpcx_h2::frame::{TYPE_PING, TYPE_PRIORITY, TYPE_PUSH_PROMISE, TYPE_SETTINGS, TYPE_WINDOW_UPDATE, encode_frame, try_decode_frame};
 use grpcx_h2::hpack::encode_header_block;
 
 fn req() -> Vec<(String, Vec<u8>)> {
@@ -162,4 +162,81 @@ fn closing_an_unfinished_stream_resets_it_and_frees_its_place() {
     // a late frame for it is ignored
     c.feed(&data(s[0], b"late", true));
     assert!(c.error.is_none());
+}
+
+#[test]
+fn padding_alone_gives_the_stream_window_back() {
+    let (mut c, s) = ready(1);
+    c.feed(&headers(s[0], &[(":status", "200")], false));
+    // 255 bytes of padding and no body, four windows' worth
+    let mut padded = vec![255u8];
+    padded.extend_from_slice(&[0u8; 255]);
+    for _ in 0..4 * STREAM_WINDOW as usize / padded.len() {
+        let mut f = Vec::new();
+        encode_frame(TYPE_DATA, FLAG_PADDED, s[0], &padded, &mut f);
+        c.feed(&f);
+    }
+    assert_eq!(c.stream(s[0]).unwrap().cut, None);
+    assert!(c.error.is_none());
+    assert!(frame_types(&c.out).contains(&(TYPE_WINDOW_UPDATE, s[0])));
+}
+
+#[test]
+fn a_ping_flood_ends_at_the_bound_however_it_is_fed() {
+    let mut flood = Vec::new();
+    for _ in 0..2 * MAX_REPLIES / 17 {
+        encode_frame(TYPE_PING, 0, 0, &[7u8; 8], &mut flood);
+    }
+    let (mut c, _) = ready(0);
+    c.feed(&flood);
+    assert!(c.error.is_some());
+    assert!(c.out.len() <= MAX_REPLIES + 64, "{} bytes queued", c.out.len());
+    // the I/O thread setting the count back after a complete write lets
+    // a server that reads ping as often as it likes
+    let (mut c, _) = ready(0);
+    for piece in flood.chunks(17 * 100) {
+        c.feed(piece);
+        c.out.clear();
+        c.replies = 0;
+    }
+    assert!(c.error.is_none());
+}
+
+#[test]
+fn the_requests_own_headers_do_not_count_as_replies() {
+    let (mut c, _) = ready(0);
+    for i in 0..MAX_STREAMS.min(100) {
+        let cookie = format!("{i}{}", "c".repeat(8000)).into_bytes();
+        c.open(&[(":method".to_string(), b"GET".to_vec()), ("cookie".to_string(), cookie)], None, false);
+    }
+    assert!(c.out.len() > 2 * MAX_REPLIES);
+    let mut f = Vec::new();
+    encode_frame(TYPE_PING, 0, 0, &[1u8; 8], &mut f);
+    c.feed(&f);
+    assert!(c.error.is_none());
+}
+
+#[test]
+fn priority_of_a_bad_length_ends_the_connection() {
+    let (mut c, s) = ready(1);
+    let mut f = Vec::new();
+    encode_frame(TYPE_PRIORITY, 0, s[0], &[0, 0, 0, 0, 16], &mut f);
+    c.feed(&f);
+    assert!(c.error.is_none());
+    f.clear();
+    encode_frame(TYPE_PRIORITY, 0, s[0], &[0, 0, 0, 0], &mut f);
+    c.feed(&f);
+    assert!(c.error.is_some());
+}
+
+#[test]
+fn headers_after_the_end_of_the_stream_fail_it() {
+    let (mut c, s) = ready(1);
+    c.feed(&headers(s[0], &[(":status", "200")], true));
+    assert!(c.stream(s[0]).unwrap().end);
+    c.out.clear();
+    c.feed(&headers(s[0], &[("x-late", "1")], true));
+    assert!(matches!(c.stream(s[0]).unwrap().cut, Some(Cut::Failed(_))));
+    let rst = code::STREAM_CLOSED.to_be_bytes();
+    assert!(c.out.ends_with(&rst), "reset with STREAM_CLOSED");
 }

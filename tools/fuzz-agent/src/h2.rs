@@ -3,12 +3,13 @@
 //! one of them still sending a body. Fed whole and in chunks it must
 //! leave the same connection and streams; either way no stream may hold
 //! more than its window, all of them together no more than the
-//! connection's, and the frames queued for the server stay within a
-//! fixed multiple of the input.
+//! connection's, and the frames queued for the server in answer to its
+//! own stay within `MAX_REPLIES` and the answers to one frame, however
+//! long the input.
 
 use grpcx_h2::frame::{self, FLAG_ACK, FLAG_END_HEADERS, FLAG_END_STREAM, FLAG_PADDED};
 use grpcx_h2::hpack::encode_header_block;
-use madcawl_net::h2::{CONN_WINDOW, Core, Cut, STREAM_WINDOW};
+use madcawl_net::h2::{CONN_WINDOW, Core, Cut, MAX_REPLIES, STREAM_WINDOW};
 
 use crate::wpt::{Feed, Rng};
 
@@ -84,8 +85,18 @@ pub fn corpus() -> Vec<Vec<u8>> {
     dyn_block.extend(std::iter::repeat_n(0xbe, 64));
     frame::encode_frame(frame::TYPE_HEADERS, FLAG_END_HEADERS, 5, &dyn_block, &mut e);
     frame::encode_frame(frame::TYPE_HEADERS, FLAG_END_HEADERS | FLAG_END_STREAM, 7, &[0x88, 0xbe, 0x20], &mut e);
-    vec![a, b, c, d, e]
+    // a server that pings past the bound on unanswered replies
+    let mut f = Vec::new();
+    settings(&[], &mut f);
+    for i in 0..MAX_REPLIES / 17 + 64 {
+        frame::encode_frame(frame::TYPE_PING, 0, 0, &(i as u64).to_be_bytes(), &mut f);
+    }
+    vec![a, b, c, d, e, f]
 }
+
+/// The most one frame from the server can queue in answer: a reset, two
+/// window updates and a GOAWAY.
+const ONE_FRAME: usize = 64;
 
 /// A stream: its id, its head's status, the body bytes taken, whether it
 /// ended, and how it was cut short.
@@ -127,7 +138,8 @@ pub fn run(input: &[u8], feed: Feed) -> Outcome {
         let held: Vec<usize> = sids.iter().filter_map(|s| c.stream(*s)).map(|st| st.body.len()).collect();
         assert!(held.iter().all(|&n| n <= STREAM_WINDOW as usize), "a stream holds more than its window: {held:?}");
         assert!(held.iter().sum::<usize>() <= CONN_WINDOW as usize, "the streams hold more than the connection window");
-        assert!(c.out.len() <= start + 2 * input.len() + 64, "{} bytes queued for {} in", c.out.len(), input.len());
+        let replies = c.out.len() - start;
+        assert!(replies <= MAX_REPLIES + ONE_FRAME, "{replies} bytes queued in answer to {} in", input.len());
     }
     let streams = sids
         .iter()
