@@ -157,5 +157,6 @@ fn between_requests_a_busy_page_wakes_about_once_a_second_and_an_idle_one_not_at
     eprintln!("tick: {:?} CPU, {} wakeups, {before} to {after} ticks in 3 s", cpu1 - cpu0, woke1 - woke0);
     assert!((2..=5).contains(&(after - before)), "about one tick a second: {before} then {after}");
     assert!(cpu1 - cpu0 < Duration::from_millis(100), "tick: {:?} CPU in 3 s", cpu1 - cpu0);
-    assert!(woke1 - woke0 < 60, "tick: {} wakeups in 3 s", woke1 - woke0);
+    // a few wakeups per tick; the engine allocator's own thread, if it ran, would add ten a second
+    assert!(woke1 - woke0 < 30, "tick: {} wakeups in 3 s", woke1 - woke0);
 }

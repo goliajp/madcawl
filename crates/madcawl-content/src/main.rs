@@ -29,7 +29,12 @@ fn main() -> ExitCode {
         },
         ["--netd", rest @ ..] => serve::netproc::child_main(rest),
         ["--content", rest @ ..] => match checked() {
-            Ok(()) => serve::content::child_main(rest),
+            Ok(()) => {
+                // before the first isolate
+                madcawl_js_jsc::hold_memory_returns();
+                serve::memory::set_give_back(madcawl_js_jsc::return_memory);
+                serve::content::child_main(rest)
+            }
             Err(code) => code,
         },
         _ => usage(),

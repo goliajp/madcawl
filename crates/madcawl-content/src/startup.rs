@@ -4,8 +4,8 @@
 use madcawl_js_jsc::Missing;
 
 /// `Err` naming the missing entry points the engine needs; otherwise
-/// the lines to log, one for each missing entry point that only
-/// diagnostics use.
+/// the lines to log, one for each missing optional entry point with
+/// what goes without it.
 pub fn entry_points(m: &Missing) -> Result<Vec<String>, String> {
     if !m.required.is_empty() {
         return Err(format!(
@@ -15,12 +15,7 @@ pub fn entry_points(m: &Missing) -> Result<Vec<String>, String> {
     }
     Ok(m.optional
         .iter()
-        .map(|n| {
-            format!(
-                "the system JavaScriptCore does not export {n}; console notes and the text of uncaught exceptions \
-                 describe every object that is no error, node or event as \"an object\""
-            )
-        })
+        .map(|n| format!("the system JavaScriptCore does not export {n}; {}", madcawl_js_jsc::without_entry_point(n)))
         .collect())
 }
 
@@ -42,6 +37,8 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains("JSObjectGetProxyTarget"), "{}", lines[0]);
         assert_eq!(entry_points(&Missing::default()).unwrap(), Vec::<String>::new());
+        let m = Missing { required: vec![], optional: vec!["_ZN7bmalloc3api8scavengeEv"] };
+        assert!(entry_points(&m).unwrap()[0].contains("wakes ten times a second"));
     }
 
     #[test]

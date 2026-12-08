@@ -4,10 +4,12 @@
 //! one live host per isolate requires, which lives as long as the page
 //! keeps the document.
 
+mod returns;
 mod startup;
 
 pub use startup::entry_points;
 
+use std::mem::ManuallyDrop;
 use std::time::{Duration, Instant};
 
 use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, LinkKey, MAX_NOTES, Mode, Navigation, Note, Redirect};
@@ -20,7 +22,8 @@ use madcawl_shell::serve::scripts::{FrameFetch, ScriptNavigation, ScriptPage};
 use madcawl_str::DomString;
 
 pub struct JscPage {
-    e: Jsc,
+    /// Dropped by hand, before the memory it held is given back.
+    e: ManuallyDrop<Jsc>,
     /// `None` once closed.
     h: Option<DomHost<Jsc>>,
     /// Note lines not taken yet.
@@ -68,7 +71,8 @@ pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Op
     h.fetch_markup_sheets();
     h.parse_document(&mut e, html);
     h.cookies_idle();
-    Box::new(JscPage { e, h: Some(h), notes: Vec::new(), navigation: None, sheets: Vec::new() })
+    returns::after_use(h.next_work_in().map(Duration::from_nanos));
+    Box::new(JscPage { e: ManuallyDrop::new(e), h: Some(h), notes: Vec::new(), navigation: None, sheets: Vec::new() })
 }
 
 /// What media queries are evaluated against, as the document is styled.
@@ -168,7 +172,11 @@ impl ScriptPage for JscPage {
             ran += 1;
         }
         h.cookies_idle();
-        (h.is_loaded(), ran)
+        let loaded = h.is_loaded();
+        if ran > 0 || !sheets.is_empty() {
+            returns::after_use(self.due());
+        }
+        (loaded, ran)
     }
 
     fn due(&self) -> Option<Duration> {
@@ -207,6 +215,7 @@ impl ScriptPage for JscPage {
     fn key(&mut self, target: madcawl_dom::NodeId) {
         let (e, h) = self.host();
         h.fire_key(e, target);
+        returns::after_use(self.due());
     }
 
     fn resize(&mut self, size: (f32, f32)) {
@@ -216,6 +225,7 @@ impl ScriptPage for JscPage {
     fn set_frames_stopped(&mut self, stopped: bool) {
         let (e, h) = self.host();
         h.set_frames_stopped(e, stopped);
+        returns::after_use(self.due());
     }
 
     fn close(mut self: Box<Self>, dom: &mut Dom) {
@@ -230,6 +240,10 @@ impl Drop for JscPage {
         if let Some(h) = self.h.take() {
             h.close(&mut self.e);
         }
+        // SAFETY: the host that used the isolate is gone, and nothing
+        // reaches the field after this
+        unsafe { ManuallyDrop::drop(&mut self.e) };
+        returns::after_use(None);
     }
 }
 

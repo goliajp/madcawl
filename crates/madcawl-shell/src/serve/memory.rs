@@ -7,8 +7,12 @@
 //! its pages again in a new process (`proxy`) instead of the machine
 //! running short. The footprint is read after every request and, while a
 //! request runs, by the watchdog's periodic check; an idle process reads
-//! nothing.
+//! nothing. A footprint at the soft cap or past it is judged only after
+//! the memory the process holds free has gone back to the system
+//! ([`set_give_back`]), so free memory an allocator keeps neither drops
+//! the cache nor ends the process.
 
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::rusage;
@@ -49,6 +53,29 @@ pub fn level(cap: Cap, footprint: u64) -> Level {
     }
 }
 
+/// Gives back the memory the process holds free, from any thread.
+static GIVE_BACK: OnceLock<fn()> = OnceLock::new();
+
+/// Have `give` give back the memory the process holds free before a
+/// footprint at the soft cap is judged, from now on in this process:
+/// for an allocator that no longer does so on a thread of its own. Set
+/// once; later calls are ignored.
+pub fn set_give_back(give: fn()) {
+    let _first = GIVE_BACK.set(give);
+}
+
+/// The footprint to judge against `cap`: `fp` under the soft cap, read
+/// again with `read` after `give` otherwise.
+fn judged(cap: Cap, fp: u64, give: Option<&fn()>, read: impl FnOnce() -> u64) -> u64 {
+    match give {
+        Some(give) if level(cap, fp) != Level::Under => {
+            give();
+            read()
+        }
+        _ => fp,
+    }
+}
+
 /// Set once the process is on its way out, so only one thread says so.
 static LEAVING: AtomicBool = AtomicBool::new(false);
 /// Whether passing the soft cap drops the stylesheet cache.
@@ -70,7 +97,7 @@ fn drop_now(armed: &AtomicBool, cap: Cap, fp: u64) -> bool {
 /// Reads this process's footprint against `cap`: logs what was dropped
 /// past the soft cap, and past the hard one logs and exits.
 pub fn check(cap: Cap, session: u32) {
-    let fp = rusage::footprint();
+    let fp = judged(cap, rusage::footprint(), GIVE_BACK.get(), rusage::footprint);
     match level(cap, fp) {
         Level::Hard => {
             if !LEAVING.swap(true, Ordering::SeqCst) {
@@ -118,5 +145,19 @@ mod tests {
         assert!(!drop_now(&armed, cap, 800), "not rearmed yet");
         assert!(!drop_now(&armed, cap, 599));
         assert!(drop_now(&armed, cap, 760), "rearmed");
+    }
+
+    #[test]
+    fn free_memory_goes_back_before_a_footprint_at_the_soft_cap_is_judged() {
+        static GAVE: AtomicBool = AtomicBool::new(false);
+        fn give() {
+            GAVE.store(true, Ordering::SeqCst);
+        }
+        let cap = Cap::new(1000);
+        assert_eq!(judged(cap, 749, Some(&(give as fn())), || unreachable!("under the soft cap")), 749);
+        assert!(!GAVE.load(Ordering::SeqCst));
+        assert_eq!(judged(cap, 1200, Some(&(give as fn())), || 300), 300);
+        assert!(GAVE.load(Ordering::SeqCst));
+        assert_eq!(judged(cap, 1200, None, || unreachable!("nothing to give back")), 1200);
     }
 }

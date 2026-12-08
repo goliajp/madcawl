@@ -10,11 +10,15 @@
 //! - `JSObjectSetPrivateProperty`: a property script cannot see, on a
 //!   wrapper, that holds its members ([`set_private_property`]).
 //!
-//! Optional, for diagnostics only:
+//! Optional, the adapter works without them:
 //! - `JSObjectGetProxyTarget`: whether an object is a proxy, so that a
 //!   console note describes it without running a trap ([`proxy_target`]);
 //!   without it console notes and the text of uncaught exceptions
 //!   describe every object that is no error, node or event as "an object".
+//! - `bmalloc::api::disableScavenger` and `bmalloc::api::scavenge`: the
+//!   framework allocator's free memory given back when the host says
+//!   (`memory.rs`); without them the allocator's own thread gives it back,
+//!   waking ten times a second while script allocates.
 
 use std::ffi::{CStr, c_void};
 use std::sync::atomic::Ordering;
@@ -29,6 +33,8 @@ const SET_TIME_LIMIT: &CStr = c"JSContextGroupSetExecutionTimeLimit";
 const SET_PRIVATE_PROPERTY: &CStr = c"JSObjectSetPrivateProperty";
 type SetPrivateProperty = unsafe extern "C" fn(JSContextRef, JSObjectRef, JSStringRef, JSValueRef) -> bool;
 const PROXY_TARGET: &CStr = c"JSObjectGetProxyTarget";
+pub(crate) const HOLD_SCAVENGER: &CStr = c"_ZN7bmalloc3api16disableScavengerEv";
+pub(crate) const SCAVENGE: &CStr = c"_ZN7bmalloc3api8scavengeEv";
 /// The target of a proxy (also a revoked one) or of the global object's
 /// proxy, null for any other object.
 pub(crate) type ProxyTarget = unsafe extern "C" fn(JSObjectRef) -> JSObjectRef;
@@ -37,13 +43,18 @@ pub(crate) type ProxyTarget = unsafe extern "C" fn(JSObjectRef) -> JSObjectRef;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Need {
     Required,
-    /// Used for diagnostics only.
+    /// The adapter works without it.
     Optional,
 }
 
 /// Every entry point of the list, each with its mark.
-const ENTRIES: [(&CStr, Need); 3] =
-    [(SET_TIME_LIMIT, Need::Required), (SET_PRIVATE_PROPERTY, Need::Required), (PROXY_TARGET, Need::Optional)];
+const ENTRIES: [(&CStr, Need); 5] = [
+    (SET_TIME_LIMIT, Need::Required),
+    (SET_PRIVATE_PROPERTY, Need::Required),
+    (PROXY_TARGET, Need::Optional),
+    (HOLD_SCAVENGER, Need::Optional),
+    (SCAVENGE, Need::Optional),
+];
 
 /// How often running script looks at the interrupt flags, in seconds of
 /// the thread's CPU time: the bound on how long a stop request waits,
@@ -56,7 +67,7 @@ unsafe extern "C" {
 
 const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
 
-fn lookup(name: &CStr) -> *mut c_void {
+pub(crate) fn lookup(name: &CStr) -> *mut c_void {
     // SAFETY: a lookup by name in the images loaded
     unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) }
 }
@@ -67,7 +78,7 @@ pub struct Missing {
     /// Needed to run script at all: a content process without one
     /// refuses to start.
     pub required: Vec<&'static str>,
-    /// Needed only for diagnostics: the adapter works without them.
+    /// The adapter works without them, with what each gives missing.
     pub optional: Vec<&'static str>,
 }
 
@@ -86,6 +97,18 @@ fn missing_in(find: impl Fn(&CStr) -> *mut c_void) -> Missing {
         }
     }
     m
+}
+
+/// What the adapter goes without while optional entry point `name`, of
+/// [`Missing::optional`], is missing.
+pub fn without_entry_point(name: &str) -> &'static str {
+    if [HOLD_SCAVENGER, SCAVENGE].iter().any(|n| n.to_str() == Ok(name)) {
+        "its allocator gives free memory back from a thread of its own, which wakes ten times a second while script \
+         allocates"
+    } else {
+        "console notes and the text of uncaught exceptions describe every object that is no error, node or event as \
+         \"an object\""
+    }
 }
 
 /// The proxy-target entry point, `None` when the system does not
@@ -110,6 +133,7 @@ unsafe extern "C" fn should_terminate(_: JSContextRef, data: *mut c_void) -> boo
     // SAFETY: the flags the isolate keeps alive while its group lives
     let flags = unsafe { &*data.cast::<Flags>() };
     arm(flags.group.load(Ordering::Relaxed) as JSContextGroupRef, data.cast());
+    crate::memory::while_script_runs();
     let limit = flags.limit.load(Ordering::Relaxed);
     if limit != 0 && flags.ticks.fetch_add(1, Ordering::Relaxed) + 1 >= limit {
         flags.bits.fetch_or(ABORT | TIMED, Ordering::AcqRel);
@@ -212,6 +236,15 @@ mod tests {
     fn an_absent_proxy_target_is_none_and_only_optional() {
         assert!(proxy_target_in(without(PROXY_TARGET)).is_none());
         assert_eq!(missing_in(without(PROXY_TARGET)), Missing { required: vec![], optional: vec!["JSObjectGetProxyTarget"] });
+    }
+
+    #[test]
+    fn absent_allocator_entry_points_are_only_optional() {
+        let m = missing_in(|n| if n == HOLD_SCAVENGER || n == SCAVENGE { std::ptr::null_mut() } else { lookup(n) });
+        assert_eq!(m.required, Vec::<&str>::new());
+        assert_eq!(m.optional.len(), 2, "{m:?}");
+        assert!(m.optional.iter().all(|n| without_entry_point(n).contains("wakes ten times a second")), "{m:?}");
+        assert!(without_entry_point("JSObjectGetProxyTarget").contains("an object"));
     }
 
     #[test]
