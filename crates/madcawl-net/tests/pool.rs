@@ -68,12 +68,13 @@ fn fifty_requests_to_one_origin_wait_past_the_connect_timeout_and_all_complete()
     let (n, p) = (now.clone(), peak.clone());
     let f = serve(Arc::new(move |_: &Req| {
         p.fetch_max(n.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-        std::thread::sleep(Duration::from_secs(2));
+        std::thread::sleep(Duration::from_millis(100));
         n.fetch_sub(1, Ordering::SeqCst);
         Some(reply(200, &[], b"ok"))
     }));
-    let c = Client::new(Config::default());
-    assert_eq!(c.config.connect_timeout, Duration::from_secs(15));
+    assert_eq!(Config::default().connect_timeout, Duration::from_secs(15));
+    // nine rounds of six at 100 ms each: the last requests wait ~800 ms for a slot
+    let c = Client::new(Config { connect_timeout: Duration::from_millis(300), ..Config::default() });
     let start = Instant::now();
     std::thread::scope(|s| {
         let all: Vec<_> = (0..50).map(|_| s.spawn(|| get(&c, &f.url("/")).map(|r| r.status))).collect();
@@ -81,7 +82,7 @@ fn fifty_requests_to_one_origin_wait_past_the_connect_timeout_and_all_complete()
             assert_eq!(h.join().unwrap(), Ok(200));
         }
     });
-    assert!(start.elapsed() >= Duration::from_secs(16), "the last requests waited past 15 s: {:?}", start.elapsed());
+    assert!(start.elapsed() >= Duration::from_millis(400), "the last requests waited past 300 ms: {:?}", start.elapsed());
     assert_eq!(peak.load(Ordering::SeqCst), 6, "six at a time");
     assert_eq!(f.connections(), 6, "each later request reused an idle connection");
 }
@@ -157,10 +158,12 @@ fn a_waiting_request_ends_on_cancel_and_at_its_deadline() {
     assert_eq!(pool.waiting(), 0);
 }
 
+// macOS only: there 127.0.0.2 is not configured on lo0 unless someone added
+// the alias, so a connect to it waits without an answer and no packet leaves
+// the machine; Linux answers the whole 127/8 on lo and refuses at once
+#[cfg(target_os = "macos")]
 #[test]
 fn the_connect_timeout_still_bounds_the_connect_of_a_new_socket() {
-    // 127.0.0.2 is not configured on macOS's loopback: a connect to it
-    // waits without an answer and no packet leaves the machine
     let c = Client::new(Config { connect_timeout: Duration::from_millis(500), ..Config::default() });
     let start = Instant::now();
     assert_eq!(get(&c, "http://127.0.0.2:9/"), Err(NetError::ConnectTimeout));
