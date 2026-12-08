@@ -10,7 +10,7 @@ use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 use madcawl_agent::{Frame, kind, tag};
-use madcawl_shell::rusage::usage_of;
+use madcawl_shell::rusage::{thread_change, threads_of, usage_of};
 use madcawl_wire::display::{Commit, CommitError, released};
 use madcawl_wire::{Hello, host};
 use display_end::{Host, Link, alive, attach, attach_with, display_end, holds, open_pane, png, socket_of, within_5s};
@@ -149,11 +149,14 @@ fn an_idle_pane_costs_no_cpu_in_any_process() {
     // that one); a periodic one still shows in both windows
     std::thread::sleep(Duration::from_millis(500));
     let pids = [("host", h.pid()), ("content", opened.pid), ("netd", netd)];
+    // each process's CPU time and wakeups, and what happened to the
+    // content process's threads
     let window = || {
-        let before: Vec<_> = pids.iter().map(|&(_, p)| cpu(p)).collect();
+        let (before, threads): (Vec<_>, _) = (pids.iter().map(|&(_, p)| cpu(p)).collect(), threads_of(opened.pid).unwrap());
         std::thread::sleep(Duration::from_secs(10));
         let after: Vec<_> = pids.iter().map(|&(_, p)| cpu(p)).collect();
-        before.iter().zip(&after).map(|(b, a)| (a.0 - b.0, a.1 - b.1)).collect::<Vec<_>>()
+        let change = thread_change(&threads, &threads_of(opened.pid).unwrap());
+        (before.iter().zip(&after).map(|(b, a)| (a.0 - b.0, a.1 - b.1)).collect::<Vec<_>>(), change)
     };
     let show = |d: &[(u64, u64)]| {
         let parts: Vec<String> = pids.iter().zip(d).map(|((n, _), (ns, w))| format!("{n} {ns} ns {w} wakeups")).collect();
@@ -161,14 +164,20 @@ fn an_idle_pane_costs_no_cpu_in_any_process() {
     };
     // the first ten seconds may hold the system ending those threads,
     // about five seconds later, at a wakeup or two in the content
-    // process; the next ten are held to zero
-    let first = window();
+    // process
+    let (first, _) = window();
     eprintln!("the first 10 s after the first commit: {}", show(&first));
     assert!(first[0] == (0, 0) && first[2] == (0, 0), "the host or netd ran: {}", show(&first));
     assert!(first[1].1 <= 2, "the content process woke more than twice: {}", show(&first));
-    let second = window();
-    eprintln!("the next 10 s: {}", show(&second));
-    assert!(second.iter().all(|&d| d == (0, 0)), "a process ran while the pane was idle: {}", show(&second));
+    // in the next ten the host and netd stay at zero; in the content
+    // process only a thread ending may wake it (the system starts one
+    // for a message from outside the process, with no wakeup of its
+    // own, and it ends idle seconds later), and no thread that stays
+    // may run
+    let (second, change) = window();
+    eprintln!("the next 10 s: {}, content threads {change:?}", show(&second));
+    let quiet = second[0] == (0, 0) && second[2] == (0, 0) && second[1].1 <= change.ended && change.ran.is_empty();
+    assert!(quiet, "a process ran while the pane was idle: {}, content threads {change:?}", show(&second));
     drop(pane);
 }
 
