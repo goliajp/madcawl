@@ -1,10 +1,12 @@
-//! One request and its response over a pooled or new connection.
+//! One request and its response over a pooled or new connection: the
+//! origin's HTTP/2 connection when it has one, else HTTP/1.1.
 
 use super::Client;
 use crate::connect::connect;
 use crate::error::NetError;
+use crate::h2;
 use crate::http1::{self, BodySink, RawResponse, ReadLimits};
-use crate::pool::Key;
+use crate::pool::{Key, Route, Slot};
 use crate::sock::{Attached, Bounds, Cancel, Tcp};
 use crate::stream::Stream;
 use crate::tls::TlsStream;
@@ -95,20 +97,68 @@ impl Client {
             fields.push(("Origin", o.as_bytes()));
         }
         let target = target(url);
-        let limits = ReadLimits { max_body: self.config.max_body };
         let bounds = Bounds { io: self.config.io_timeout, deadline: Some(extra.deadline), cancel: extra.cancel.cloned() };
-        let (slot, idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
-        let mut reused = idle.is_some();
-        let mut stream = match idle {
-            Some(s) => s,
-            None => self.open(&key, &bounds)?,
-        };
+        let one = One { method, target: &target, fields: &fields, extra: &extra, bounds: &bounds };
+        let mut retried = false;
         loop {
-            stream.set_bounds(bounds.clone());
-            let attached = attach(extra.cancel, stream.tcp())?;
-            let sent = http1::write_request(&mut stream, method, &target, &fields, extra.body);
+            let (slot, stream, reused) = match self.pool.route(&key, extra.deadline, extra.cancel.map(Arc::as_ref))? {
+                Route::H2(conn) => match self.h2(&conn, &one, sink) {
+                    Ok(raw) => return Ok(raw),
+                    Err(f) if f.retry && !retried => {
+                        retried = true;
+                        continue;
+                    }
+                    Err(f) => return Err(f.error),
+                },
+                Route::Open(opening) => {
+                    let stream = self.open(&key, &bounds)?;
+                    if stream.alpn() == Some(b"h2") {
+                        self.pool.adopt(&key, h2::Conn::start(stream)?);
+                        continue;
+                    }
+                    self.pool.forget(&key);
+                    drop(opening);
+                    let (slot, _idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
+                    (slot, stream, false)
+                }
+                Route::H1 => {
+                    let (slot, idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
+                    match idle {
+                        Some(s) => (slot, s, true),
+                        None => (slot, self.open(&key, &bounds)?, false),
+                    }
+                }
+            };
+            if let Some(raw) = self.h1(&key, slot, stream, reused, &one, sink)? {
+                return Ok(raw);
+            }
+        }
+    }
+
+    /// HTTP/1.1 over `stream`; `None` when `stream` is new and its server
+    /// chose HTTP/2, which leaves the stream to the pool as the origin's
+    /// HTTP/2 connection.
+    fn h1(
+        &self,
+        key: &Key,
+        slot: Slot<'_>,
+        mut stream: Stream,
+        mut reused: bool,
+        one: &One<'_>,
+        sink: &mut dyn BodySink,
+    ) -> Result<Option<RawResponse>, NetError> {
+        if stream.alpn() == Some(b"h2") {
+            drop(slot);
+            self.pool.adopt(key, h2::Conn::start(stream)?);
+            return Ok(None);
+        }
+        let limits = ReadLimits { max_body: self.config.max_body };
+        loop {
+            stream.set_bounds(one.bounds.clone());
+            let attached = attach(one.extra.cancel, stream.tcp())?;
+            let sent = http1::write_request(&mut stream, one.method, one.target, one.fields, one.extra.body);
             let result = match sent {
-                Ok(()) => http1::read_response(&mut stream, method, &limits, sink),
+                Ok(()) => http1::read_response(&mut stream, one.method, &limits, sink),
                 Err(error) => Err(http1::ExchangeError { error, nothing_received: true }),
             };
             drop(attached);
@@ -120,14 +170,54 @@ impl Client {
                     } else {
                         stream.close();
                     }
-                    return Ok(raw);
+                    return Ok(Some(raw));
                 }
                 Err(e) if reused && e.nothing_received && !matches!(e.error, NetError::Deadline | NetError::Cancelled) => {
-                    stream = self.open(&key, &bounds)?;
+                    stream = self.open(key, one.bounds)?;
                     reused = false;
+                    if stream.alpn() == Some(b"h2") {
+                        drop(slot);
+                        self.pool.adopt(key, h2::Conn::start(stream)?);
+                        return Ok(None);
+                    }
                 }
                 Err(e) => return Err(e.error),
             }
         }
     }
+
+    fn h2(&self, conn: &h2::Conn, one: &One<'_>, sink: &mut dyn BodySink) -> Result<RawResponse, h2::Failure> {
+        let authority = one.fields.iter().find(|(n, _)| *n == "Host").map_or(&b""[..], |(_, v)| v);
+        let mut fields: Vec<(String, Vec<u8>)> = vec![
+            (":method".into(), one.method.as_bytes().to_vec()),
+            (":scheme".into(), b"https".to_vec()),
+            (":authority".into(), authority.to_vec()),
+            (":path".into(), one.target.as_bytes().to_vec()),
+        ];
+        for (n, v) in one.fields.iter().filter(|(n, _)| *n != "Host") {
+            let name = n.to_ascii_lowercase();
+            if !matches!(name.as_str(), "connection" | "keep-alive" | "proxy-connection" | "transfer-encoding" | "upgrade" | "te") {
+                fields.push((name, v.to_vec()));
+            }
+        }
+        let x = h2::Exchange {
+            method: one.method,
+            fields,
+            body: one.extra.body,
+            io: self.config.io_timeout,
+            deadline: one.extra.deadline,
+            cancel: one.extra.cancel,
+            max_body: self.config.max_body,
+        };
+        conn.exchange(&x, sink)
+    }
+}
+
+/// One request as both protocols take it.
+struct One<'a> {
+    method: &'a str,
+    target: &'a str,
+    fields: &'a [(&'a str, &'a [u8])],
+    extra: &'a Extra<'a>,
+    bounds: &'a Bounds,
 }

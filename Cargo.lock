@@ -7,6 +7,14 @@ name = "alt-url"
 version = "0.1.0"
 
 [[package]]
+name = "grpcx-h2"
+version = "0.3.0"
+
+[[package]]
+name = "grpcx-io"
+version = "1.4.0"
+
+[[package]]
 name = "madcawl-agent"
 version = "0.0.1"
 dependencies = [
@@ -148,6 +156,8 @@ name = "madcawl-net"
 version = "0.0.1"
 dependencies = [
  "alt-url",
+ "grpcx-h2",
+ "grpcx-io",
  "madcawl-brotli",
  "torajs-flate",
  "torajs-http1",

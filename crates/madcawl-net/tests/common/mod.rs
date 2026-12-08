@@ -14,6 +14,7 @@ use torajs_tls::server::{Connection, RECOMMENDED_BUFFER_LEN, ServerConfig, Signi
 use torajs_tls::torajs_crypto::cpu::CpuFeatures;
 
 mod certs;
+pub mod h2;
 
 pub use certs::CA;
 use certs::{KEY, LEAF};
@@ -82,6 +83,11 @@ pub fn serve_tls(handler: Handler) -> Fixture {
     start("127.0.0.1:0", handler, true, None)
 }
 
+/// TLS whose server picks from `alpn` what the client offers.
+pub fn serve_tls_alpn(handler: Handler, alpn: &'static [&'static [u8]]) -> Fixture {
+    start_with("127.0.0.1:0", handler, true, None, alpn)
+}
+
 /// TLS on `bind`, which the certificate may not name.
 pub fn serve_tls_at(bind: &str, handler: Handler) -> Fixture {
     start(bind, handler, true, None)
@@ -94,6 +100,10 @@ pub fn serve_tls_dribbling(handler: Handler, delay: Duration) -> Fixture {
 }
 
 fn start(bind: &str, handler: Handler, tls: bool, dribble: Option<Duration>) -> Fixture {
+    start_with(bind, handler, tls, dribble, &[])
+}
+
+fn start_with(bind: &str, handler: Handler, tls: bool, dribble: Option<Duration>, alpn: &'static [&'static [u8]]) -> Fixture {
     let listener = TcpListener::bind(bind).unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -107,7 +117,7 @@ fn start(bind: &str, handler: Handler, tls: bool, dribble: Option<Duration>) -> 
             std::thread::spawn(move || {
                 tcp.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
                 if tls {
-                    let _ = serve_tls_conn(tcp, n, &h, &s, dribble);
+                    let _ = tls_session(tcp, alpn, dribble, |t| serve_conn(t, n, &h, &s));
                 } else {
                     let mut tcp = tcp;
                     let _ = serve_conn(&mut tcp, n, &h, &s);
@@ -163,7 +173,7 @@ fn serve_conn(io: &mut (impl Read + Write), n: usize, h: &Handler, seen: &Mutex<
     }
 }
 
-struct ServerTls<'c, 'b> {
+pub struct ServerTls<'c, 'b> {
     conn: Connection<'c, 'b>,
     tcp: TcpStream,
     dribble: Option<Duration>,
@@ -225,10 +235,17 @@ impl Write for ServerTls<'_, '_> {
     }
 }
 
-fn serve_tls_conn(tcp: TcpStream, n: usize, h: &Handler, seen: &Mutex<Vec<Req>>, dribble: Option<Duration>) -> io::Result<()> {
+/// Runs `f` over the server side of a TLS connection on `tcp` whose
+/// server picks from `alpn`; `dribble` sends its records a byte at a time.
+pub fn tls_session(
+    tcp: TcpStream,
+    alpn: &[&[u8]],
+    dribble: Option<Duration>,
+    f: impl FnOnce(&mut ServerTls) -> io::Result<()>,
+) -> io::Result<()> {
     let key = SigningKey::from_pkcs8_der(KEY).unwrap();
     let chain: [&[u8]; 1] = [LEAF];
-    let config = ServerConfig::new(&chain, &key).unwrap();
+    let config = ServerConfig::new(&chain, &key).unwrap().with_alpn(alpn).unwrap();
     let mut recv = vec![0u8; RECOMMENDED_BUFFER_LEN];
     let mut send = vec![0u8; RECOMMENDED_BUFFER_LEN];
     let conn = Connection::new(config, &mut madcawl_net::tls::OsEntropy, CpuFeatures::compile_time(), &mut recv, &mut send)
@@ -244,5 +261,5 @@ fn serve_tls_conn(tcp: TcpStream, n: usize, h: &Handler, seen: &Mutex<Vec<Req>>,
         s.flush_records()?;
         acked.map_err(|e| io::Error::other(format!("{e:?}")))?;
     }
-    serve_conn(&mut s, n, h, seen)
+    f(&mut s)
 }

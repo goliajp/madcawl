@@ -7,9 +7,10 @@
 //! expiry is checked on checkout and checkin.
 
 use crate::error::NetError;
+use crate::h2;
 use crate::sock::{Cancel, Wake};
 use crate::stream::Stream;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
@@ -43,7 +44,16 @@ struct State {
     /// each waiter's own condvar, front first: only the front may take a
     /// slot, so only it is woken when one frees
     queues: HashMap<Key, VecDeque<Arc<Condvar>>>,
+    h2: HashMap<Key, Arc<h2::Conn>>,
+    /// origins whose server chose HTTP/2 the last time
+    known_h2: HashSet<Key>,
+    /// origins whose HTTP/2 connection one request is opening, with
+    /// what the others to it wait on
+    opening: HashMap<Key, Arc<Condvar>>,
 }
+
+/// Origins remembered as speaking HTTP/2; past it the memory starts over.
+const MAX_KNOWN_H2: usize = 256;
 
 impl State {
     fn has_room(&self, key: &Key, per_origin: usize) -> bool {
@@ -78,6 +88,9 @@ impl Wake for Shared {
         for turn in s.queues.values().flatten() {
             turn.notify_one();
         }
+        for turn in s.opening.values() {
+            turn.notify_all();
+        }
     }
 }
 
@@ -111,6 +124,40 @@ impl Slot<'_> {
     }
 }
 
+/// How a request reaches its origin.
+pub enum Route<'a> {
+    /// over this HTTP/2 connection
+    H2(Arc<h2::Conn>),
+    /// the origin spoke HTTP/2 before: this request opens its connection
+    /// while the others wait (see `adopt` and `forget`)
+    Open(Opening<'a>),
+    /// HTTP/1.1, through `checkout`
+    H1,
+}
+
+/// The claim of the request opening an origin's HTTP/2 connection; the
+/// requests waiting for it go on when it drops.
+pub struct Opening<'a> {
+    pool: &'a Pool,
+    key: Key,
+}
+
+impl Drop for Opening<'_> {
+    fn drop(&mut self) {
+        if let Some(turn) = self.pool.lock().opening.remove(&self.key) {
+            turn.notify_all();
+        }
+    }
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        for (_, c) in self.lock().h2.drain() {
+            c.close();
+        }
+    }
+}
+
 impl Pool {
     pub fn new(limits: PoolLimits) -> Self {
         Pool { limits, shared: Arc::new(Shared { state: Mutex::new(State::default()) }) }
@@ -127,6 +174,78 @@ impl Pool {
     /// Requests waiting for a slot, all origins together.
     pub fn waiting(&self) -> usize {
         self.lock().queues.values().map(VecDeque::len).sum()
+    }
+
+    /// HTTP/2 connections currently held, all origins together.
+    pub fn h2_count(&self) -> usize {
+        self.lock().h2.len()
+    }
+
+    /// Drops the HTTP/2 connections that took their last stream or
+    /// failed, and closes the ones idle for `idle_timeout`.
+    fn sweep_h2(&self, s: &mut State) {
+        let timeout = self.limits.idle_timeout;
+        s.h2.retain(|_, c| {
+            if c.idle_for().is_some_and(|d| d >= timeout) {
+                c.close();
+                return false;
+            }
+            c.usable()
+        });
+    }
+
+    /// Where a request to `key` goes; waits only while another request
+    /// opens the origin's HTTP/2 connection.
+    pub fn route(&self, key: &Key, deadline: Instant, cancel: Option<&Cancel>) -> Result<Route<'_>, NetError> {
+        let shared: Weak<dyn Wake> = Arc::downgrade(&self.shared) as Weak<Shared>;
+        let _woken = cancel.map(|c| c.wake_on_cancel(shared));
+        let mut s = self.lock();
+        loop {
+            self.sweep_h2(&mut s);
+            if let Some(c) = s.h2.get(key) {
+                return Ok(Route::H2(c.clone()));
+            }
+            if !s.known_h2.contains(key) {
+                return Ok(Route::H1);
+            }
+            let Some(turn) = s.opening.get(key).cloned() else {
+                s.opening.insert(key.clone(), Arc::new(Condvar::new()));
+                return Ok(Route::Open(Opening { pool: self, key: key.clone() }));
+            };
+            if cancel.is_some_and(Cancel::is_cancelled) {
+                return Err(NetError::Cancelled);
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(NetError::Deadline);
+            }
+            s = turn.wait_timeout(s, left).unwrap().0;
+        }
+    }
+
+    /// Keeps `conn`, just opened to `key`, as the origin's HTTP/2
+    /// connection, or hands back the one another request opened first
+    /// (closing `conn`).
+    pub fn adopt(&self, key: &Key, conn: h2::Conn) -> Arc<h2::Conn> {
+        let mut s = self.lock();
+        if s.known_h2.len() >= MAX_KNOWN_H2 && !s.known_h2.contains(key) {
+            s.known_h2.clear();
+        }
+        s.known_h2.insert(key.clone());
+        if let Some(c) = s.h2.get(key).filter(|c| c.usable()) {
+            let c = c.clone();
+            drop(s);
+            conn.close();
+            return c;
+        }
+        let conn = Arc::new(conn);
+        s.h2.insert(key.clone(), conn.clone());
+        conn
+    }
+
+    /// `key`'s server no longer chose HTTP/2.
+    pub fn forget(&self, key: &Key) {
+        self.lock().known_h2.remove(key);
     }
 
     /// Takes a slot for `key`, after every request that came before it for
@@ -201,6 +320,7 @@ impl Pool {
     pub fn checkin(&self, slot: Slot<'_>, stream: Stream) {
         let mut evicted = Vec::new();
         let mut s = self.lock();
+        self.sweep_h2(&mut s);
         let timeout = self.limits.idle_timeout;
         for list in s.idle.values_mut() {
             let (keep, old): (Vec<_>, Vec<_>) = list.drain(..).partition(|(_, t)| t.elapsed() < timeout);
