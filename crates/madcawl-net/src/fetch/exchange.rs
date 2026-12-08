@@ -6,7 +6,7 @@ use crate::connect::connect;
 use crate::error::NetError;
 use crate::h2;
 use crate::http1::{self, BodySink, RawResponse, ReadLimits};
-use crate::pool::{Key, Route, Slot};
+use crate::pool::{Checkout, Key, Route, Slot};
 use crate::sock::{Attached, Bounds, Cancel, Tcp};
 use crate::stream::Stream;
 use crate::tls::TlsStream;
@@ -24,6 +24,12 @@ pub struct Extra<'a> {
     pub deadline: Instant,
     pub cancel: Option<&'a Arc<Cancel>>,
 }
+
+/// New connections one request may open and find HTTP/2: one, and one
+/// more after the server sent it away unprocessed. A server that closes
+/// each new connection before taking a request ends the request here, not
+/// at its deadline.
+const MAX_NEW_H2: u32 = 2;
 
 /// `limit`, or less when the deadline is nearer; an error once it passed.
 fn within(limit: Duration, deadline: Instant) -> Result<Duration, NetError> {
@@ -99,9 +105,10 @@ impl Client {
         let target = target(url);
         let bounds = Bounds { io: self.config.io_timeout, deadline: Some(extra.deadline), cancel: extra.cancel.cloned() };
         let one = One { method, target: &target, fields: &fields, extra: &extra, bounds: &bounds };
-        let mut retried = false;
+        let cancel = extra.cancel.map(Arc::as_ref);
+        let (mut retried, mut new_h2) = (false, 0);
         loop {
-            let (slot, stream, reused) = match self.pool.route(&key, extra.deadline, extra.cancel.map(Arc::as_ref))? {
+            let (slot, stream, reused) = match self.pool.route(&key, extra.deadline, cancel)? {
                 Route::H2(conn) => match self.h2(&conn, &one, sink) {
                     Ok(raw) => return Ok(raw),
                     Err(f) if f.retry && !retried => {
@@ -111,27 +118,43 @@ impl Client {
                     Err(f) => return Err(f.error),
                 },
                 Route::Open(opening) => {
-                    let stream = self.open(&key, &bounds)?;
-                    if stream.alpn() == Some(b"h2") {
-                        self.pool.adopt(&key, h2::Conn::start(stream)?);
-                        continue;
+                    if new_h2 >= MAX_NEW_H2 {
+                        return Err(NetError::Http(format!("http/2: the server closed {new_h2} new connections before taking the request")));
                     }
-                    self.pool.forget(&key);
+                    let started = self.open(&key, &bounds).and_then(|stream| match stream.alpn() {
+                        Some(b"h2") => h2::Conn::start(stream).map(Err),
+                        _ => Ok(Ok(stream)),
+                    });
+                    let stream = match started {
+                        Ok(Ok(stream)) => stream,
+                        Ok(Err(conn)) => {
+                            self.pool.adopt(&key, conn);
+                            new_h2 += 1;
+                            continue;
+                        }
+                        Err(e) => {
+                            opening.failed();
+                            return Err(e);
+                        }
+                    };
+                    self.pool.learn(&key, false);
+                    // the requests waiting on this one stay behind it
+                    let Checkout::Slot(slot, _) = self.pool.checkout(&key, extra.deadline, cancel, true)? else {
+                        unreachable!("a checkout with a stream takes a slot")
+                    };
                     drop(opening);
-                    let (slot, _idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
                     (slot, stream, false)
                 }
-                Route::H1 => {
-                    let (slot, idle) = self.pool.checkout(&key, extra.deadline, extra.cancel.map(Arc::as_ref))?;
-                    match idle {
-                        Some(s) => (slot, s, true),
-                        None => (slot, self.open(&key, &bounds)?, false),
-                    }
-                }
+                Route::H1 => match self.pool.checkout(&key, extra.deadline, cancel, false)? {
+                    Checkout::H2 => continue,
+                    Checkout::Slot(slot, Some(idle)) => (slot, idle, true),
+                    Checkout::Slot(slot, None) => (slot, self.open(&key, &bounds)?, false),
+                },
             };
             if let Some(raw) = self.h1(&key, slot, stream, reused, &one, sink)? {
                 return Ok(raw);
             }
+            new_h2 += 1;
         }
     }
 

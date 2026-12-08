@@ -8,7 +8,7 @@ mod common;
 
 use common::{Req, reply, serve};
 use madcawl_net::fetch::{Config, Request};
-use madcawl_net::pool::{Key, Pool, PoolLimits};
+use madcawl_net::pool::{Checkout, Key, Pool, PoolLimits};
 use madcawl_net::sock::Cancel;
 use madcawl_net::{Client, NetError, Response, Url};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -149,13 +149,45 @@ fn a_waiting_request_ends_on_cancel_and_at_its_deadline() {
     let pool = Pool::new(PoolLimits { per_origin: 1, ..PoolLimits::default() });
     let key = Key { tls: false, host: "example.test".into(), port: 80 };
     let far = Instant::now() + Duration::from_secs(300);
-    let (_slot, idle) = pool.checkout(&key, far, None).unwrap();
+    let Ok(Checkout::Slot(_slot, idle)) = pool.checkout(&key, far, None, false) else { panic!("a slot") };
     assert!(idle.is_none());
     let start = Instant::now();
-    assert!(matches!(pool.checkout(&key, start + Duration::from_millis(300), None), Err(NetError::Deadline)));
+    assert!(matches!(pool.checkout(&key, start + Duration::from_millis(300), None, false), Err(NetError::Deadline)));
     let took = start.elapsed();
     assert!(took >= Duration::from_millis(290) && took < Duration::from_secs(5), "{took:?}");
     assert_eq!(pool.waiting(), 0);
+}
+
+#[test]
+fn past_the_total_cap_the_oldest_idle_connection_closes_and_with_none_idle_a_request_waits() {
+    let gate = Arc::new(Gate::default());
+    let (a, b, d) = (held(&gate), held(&gate), held(&gate));
+    let limits = PoolLimits { max_total: 2, ..PoolLimits::default() };
+    let c = Client::new(Config { pool: limits, ..Config::default() });
+    get(&c, &a.url("/")).unwrap();
+    get(&c, &b.url("/")).unwrap();
+    assert_eq!((c.pool().total(), c.pool().idle_count()), (2, 2));
+    // a third origin: a's idle connection, the oldest, makes room
+    get(&c, &d.url("/")).unwrap();
+    assert_eq!(c.pool().total(), 2);
+    get(&c, &b.url("/")).unwrap();
+    assert_eq!(b.connections(), 1, "b's connection stayed");
+    get(&c, &a.url("/")).unwrap();
+    assert_eq!(a.connections(), 2, "a's was closed");
+    std::thread::scope(|s| {
+        let held_a = s.spawn(|| get(&c, &a.url("/hold")).unwrap());
+        let held_b = s.spawn(|| get(&c, &b.url("/hold")).unwrap());
+        until(|| a.requests().len() == 3 && b.requests().len() == 3);
+        // both connections in use: d waits for one of them to be done
+        let waiter = s.spawn(|| get(&c, &d.url("/after")).map(|r| r.body));
+        until(|| c.pool().waiting() == 1);
+        assert_eq!(c.pool().total(), 2);
+        gate.open();
+        assert_eq!(waiter.join().unwrap().unwrap(), b"/after");
+        held_a.join().unwrap();
+        held_b.join().unwrap();
+    });
+    assert!(c.pool().total() <= 2);
 }
 
 // macOS only: there 127.0.0.2 is not configured on lo0 unless someone added
@@ -169,4 +201,22 @@ fn the_connect_timeout_still_bounds_the_connect_of_a_new_socket() {
     assert_eq!(get(&c, "http://127.0.0.2:9/"), Err(NetError::ConnectTimeout));
     let took = start.elapsed();
     assert!(took >= Duration::from_millis(450) && took < Duration::from_secs(5), "{took:?}");
+}
+
+// macOS only, as above: the first connection to an origin is opened alone
+// and the requests after it wait for it; when it fails they open their
+// own at once rather than one after another
+#[cfg(target_os = "macos")]
+#[test]
+fn when_the_first_connection_fails_the_waiting_requests_open_theirs_together() {
+    let c = Client::new(Config { connect_timeout: Duration::from_millis(500), ..Config::default() });
+    let start = Instant::now();
+    std::thread::scope(|s| {
+        let all: Vec<_> = (0..4).map(|_| s.spawn(|| get(&c, "https://127.0.0.2:9/"))).collect();
+        for h in all {
+            assert_eq!(h.join().unwrap(), Err(NetError::ConnectTimeout));
+        }
+    });
+    let took = start.elapsed();
+    assert!(took < Duration::from_millis(1500), "two connect timeouts, not four: {took:?}");
 }

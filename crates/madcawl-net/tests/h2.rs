@@ -7,18 +7,23 @@
 
 mod common;
 
-use common::h2::{Act, Handler, Req, ok, serve_h2};
+use common::h2::{Act, Handler, Req, ok, serve_h2, serve_h2_with};
 use common::{CA, reply, serve_tls, serve_tls_alpn};
 use madcawl_net::fetch::{Config, Request, Sink};
+use madcawl_net::pool::PoolLimits;
 use madcawl_net::h2::{STREAM_WINDOW, code};
 use madcawl_net::trust::TrustSource;
 use madcawl_net::{Client, NetError, Response, Url};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Barrier, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+fn client_config() -> Config {
+    Config { trust: TrustSource::Anchors(vec![CA.to_vec()]), io_timeout: Duration::from_secs(5), ..Config::default() }
+}
 
 fn client() -> Client {
-    Client::new(Config { trust: TrustSource::Anchors(vec![CA.to_vec()]), io_timeout: Duration::from_secs(5), ..Config::default() })
+    Client::new(client_config())
 }
 
 fn get(c: &Client, url: &str) -> Result<Response, NetError> {
@@ -204,4 +209,60 @@ fn a_server_that_picks_http1_or_nothing_gets_http1() {
         assert_eq!(f.requests()[0].header("host"), Some(format!("localhost:{}", f.addr.port())));
     }
     assert_eq!(c.pool().h2_count(), 0);
+}
+
+#[test]
+fn the_first_requests_to_a_new_origin_open_one_connection() {
+    let barrier = Arc::new(Barrier::new(6));
+    let b = barrier.clone();
+    let s = serve_h2(
+        handler(move |r| {
+            b.wait();
+            ok(r.path.as_bytes())
+        }),
+        None,
+    );
+    let c = Arc::new(client());
+    let threads: Vec<_> = (0..6)
+        .map(|i| {
+            let (c, url) = (c.clone(), s.url(&format!("/{i}")));
+            std::thread::spawn(move || get(&c, &url).map(|r| r.body))
+        })
+        .collect();
+    for (i, t) in threads.into_iter().enumerate() {
+        assert_eq!(t.join().unwrap().unwrap(), format!("/{i}").as_bytes());
+    }
+    assert_eq!(s.connections(), 1, "the others waited for the first one's ALPN");
+    assert_eq!(c.pool().total(), 1);
+}
+
+#[test]
+fn idle_http2_connections_count_towards_the_idle_bound() {
+    let (a, b) = (serve_h2(handler(|r| ok(r.path.as_bytes())), None), serve_h2(handler(|r| ok(r.path.as_bytes())), None));
+    let limits = PoolLimits { max_idle: 1, ..PoolLimits::default() };
+    let c = Client::new(Config { pool: limits, ..client_config() });
+    get(&c, &a.url("/a")).unwrap();
+    assert_eq!(c.pool().h2_count(), 1);
+    get(&c, &b.url("/b")).unwrap();
+    assert_eq!(c.pool().h2_count(), 1, "a's idle connection closed for b's");
+    get(&c, &b.url("/b2")).unwrap();
+    assert_eq!(b.connections(), 1);
+    get(&c, &a.url("/a2")).unwrap();
+    assert_eq!(a.connections(), 2);
+}
+
+#[test]
+fn a_server_that_sends_new_connections_away_at_once_ends_the_request_early() {
+    // whether the client reads the GOAWAY before it routes the request
+    // again is a race; each round is a fresh client, so some rounds take
+    // the path where the new connection is already unusable
+    let s = serve_h2_with(handler(|r| ok(r.path.as_bytes())), None, true);
+    for round in 0..20 {
+        let c = Client::new(Config { request_timeout: Duration::from_secs(10), ..client_config() });
+        let (before, start) = (s.connections(), Instant::now());
+        assert!(matches!(get(&c, &s.url("/")), Err(NetError::Http(_))));
+        let opened = s.connections() - before;
+        assert!(opened <= 2, "round {round}: {opened} connections");
+        assert!(start.elapsed() < Duration::from_secs(5), "round {round}: {:?}", start.elapsed());
+    }
 }
