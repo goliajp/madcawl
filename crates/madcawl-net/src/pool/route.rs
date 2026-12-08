@@ -110,18 +110,19 @@ impl Pool {
     }
 
     /// Keeps `conn`, just opened to `key`, as the origin's HTTP/2
-    /// connection, or hands back the one another request opened first
-    /// (closing `conn`). The requests queued for an HTTP/1.1 slot to the
-    /// origin go to it.
-    pub fn adopt(&self, key: &Key, conn: h2::Conn) -> Arc<h2::Conn> {
+    /// connection, unless another request opened one first (`conn`
+    /// closes) or `conn` takes no streams already. The requests queued for
+    /// an HTTP/1.1 slot to the origin go to it.
+    pub fn adopt(&self, key: &Key, conn: h2::Conn) {
         let mut s = self.lock();
         s.learn(key, true);
-        if let Some(c) = s.h2.get(key).filter(|c| c.usable()) {
-            let c = c.clone();
+        if s.h2.get(key).is_some_and(|c| c.usable()) {
             drop(s);
             conn.close();
-            return c;
+            return;
         }
+        // before `drain` looks at whether it ended: an end after that
+        // look reaches `h2_changed`
         let shared = Arc::downgrade(&self.shared);
         conn.on_change(Arc::new(move || {
             if let Some(sh) = shared.upgrade() {
@@ -129,13 +130,18 @@ impl Pool {
             }
         }));
         let conn = Arc::new(conn);
+        if !conn.usable() {
+            // a GOAWAY or a failure came already: routed to, it would only
+            // send its requests elsewhere
+            s.drain(conn);
+            return;
+        }
         if let Some(old) = s.h2.insert(key.clone(), conn.clone()) {
-            old.close();
+            s.drain(old);
         }
         for turn in s.queues.get(key).into_iter().flatten() {
             turn.notify_one();
         }
-        conn
     }
 
     /// What `key`'s server chose: true for HTTP/2.

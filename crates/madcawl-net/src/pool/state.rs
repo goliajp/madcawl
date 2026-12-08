@@ -31,6 +31,9 @@ pub(super) struct State {
     /// slot, so only it is woken when one frees
     pub queues: HashMap<Key, VecDeque<Arc<Condvar>>>,
     pub h2: HashMap<Key, Arc<h2::Conn>>,
+    /// HTTP/2 connections that take no new streams but still carry open
+    /// ones; they count towards `max_total` until their I/O ends
+    pub draining: Vec<Arc<h2::Conn>>,
     /// what each origin's server chose the last time: true for HTTP/2
     pub known: HashMap<Key, bool>,
     /// origins whose first connection one request is opening
@@ -70,9 +73,19 @@ impl State {
     }
 
     /// Connections open or being opened: those in use (a slot each), the
-    /// idle ones, the HTTP/2 ones, and the first ones being opened.
+    /// idle ones, the HTTP/2 ones, draining or not, and the first ones
+    /// being opened.
     pub fn total(&self) -> usize {
-        self.active_count + self.idle_count + self.h2.len() + self.opening.len()
+        self.active_count + self.idle_count + self.h2.len() + self.draining.len() + self.opening.len()
+    }
+
+    /// Closes `c`, which takes no new streams, keeping it counted until
+    /// its open streams are done and it ends.
+    pub fn drain(&mut self, c: Arc<h2::Conn>) {
+        c.close();
+        if !c.ended() {
+            self.draining.push(c);
+        }
     }
 
     pub fn wake_room(&self) {
@@ -83,18 +96,26 @@ impl State {
         self.h2.get(key).is_some_and(|c| c.usable())
     }
 
-    /// Drops the HTTP/2 connections that took their last stream or
-    /// failed, and closes the ones idle for `timeout`.
+    /// Moves the HTTP/2 connections that take no new streams to
+    /// `draining`, drops the draining ones that ended, and closes the ones
+    /// idle for `timeout`.
     pub fn sweep_h2(&mut self, timeout: Duration) {
-        let before = self.h2.len();
+        let before = self.total();
+        let mut unusable = Vec::new();
         self.h2.retain(|_, c| {
             if c.idle_for().is_some_and(|d| d >= timeout) {
                 c.close();
                 return false;
             }
-            c.usable()
+            if !c.usable() {
+                unusable.push(c.clone());
+                return false;
+            }
+            true
         });
-        if self.h2.len() < before {
+        unusable.into_iter().for_each(|c| self.drain(c));
+        self.draining.retain(|c| !c.ended());
+        if self.total() < before {
             self.wake_room();
         }
     }
