@@ -164,8 +164,8 @@ pub fn thread_count(pid: i32) -> std::io::Result<usize> {
     Ok(i32::from_le_bytes([buf[84], buf[85], buf[86], buf[87]]).max(0) as usize)
 }
 
-/// Each thread of process `pid`: its id, which the system never gives
-/// another thread while it runs, and its user plus system CPU time in
+/// Each thread of process `pid`: its id, which the system never reuses
+/// until it restarts, and its user plus system CPU time in
 /// nanoseconds, counted in whole microseconds. A thread that ends while
 /// the list is read is left out.
 pub fn threads_of(pid: i32) -> std::io::Result<Vec<(u64, u64)>> {
@@ -196,6 +196,14 @@ pub fn threads_of(pid: i32) -> std::io::Result<Vec<(u64, u64)>> {
         if unsafe { proc_pidinfo(pid, PROC_PIDTHREADID64INFO, id, b.as_mut_ptr(), 112) } == 112 {
             let time = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
             out.push((id, time(0) + time(8)));
+            continue;
+        }
+        // only a thread that ended is left out: any other failure would
+        // count a live thread as ended and widen the wakeups allowed
+        let e = std::io::Error::last_os_error();
+        // ESRCH, 3 in <sys/errno.h>
+        if e.raw_os_error() != Some(3) {
+            return Err(e);
         }
     }
     Ok(out)
