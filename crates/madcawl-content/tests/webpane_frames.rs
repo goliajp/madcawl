@@ -10,7 +10,7 @@ use std::net::TcpStream;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use madcawl_shell::rusage::{thread_count, usage_of};
+use madcawl_shell::rusage::{thread_change, threads_of, usage_of};
 use madcawl_wire::input::visible;
 use common::{respond, site};
 use display_end::{Host, attach, display_end, open_pane};
@@ -86,14 +86,14 @@ fn a_hidden_pane_with_an_animation_loop_wakes_nothing_and_runs_again_once_shown(
     let (opened, ch) = open_pane(&mut d, &format!("{origin}/raf"), (200, 200), 100);
     let mut pane = attach(ch, (200, 200), 100, 2);
     pane.commit(None);
-    // the process's CPU time, wakeups and threads that ended, and the
-    // frames told of, in `ms`
+    // the process's CPU time and wakeups, what happened to its threads,
+    // and the frames told of, in `ms`
     let window = |ms| {
-        let (before, threads, ticks) = (cpu(opened.pid), thread_count(opened.pid).unwrap(), TICKS.load(Ordering::SeqCst));
+        let (before, threads, ticks) = (cpu(opened.pid), threads_of(opened.pid).unwrap(), TICKS.load(Ordering::SeqCst));
         std::thread::sleep(Duration::from_millis(ms));
         let after = cpu(opened.pid);
-        let ended = threads.saturating_sub(thread_count(opened.pid).unwrap()) as u64;
-        (after.0 - before.0, after.1 - before.1, ended, TICKS.load(Ordering::SeqCst) - ticks)
+        let change = thread_change(&threads, &threads_of(opened.pid).unwrap());
+        (after.0 - before.0, after.1 - before.1, change, TICKS.load(Ordering::SeqCst) - ticks)
     };
     let shown = window(3000);
     eprintln!("shown, 3 s: {} ns, {} wakeups, {} frames", shown.0, shown.1, shown.3);
@@ -102,12 +102,16 @@ fn a_hidden_pane_with_an_animation_loop_wakes_nothing_and_runs_again_once_shown(
     let _settle = window(5000);
     // the threads the system and the engine started for the commit and
     // the fetches end idle some seconds later, a wakeup each; nothing
-    // else may wake the process. CPU time with no wakeup is a thread
-    // already running finishing its work, and is printed only
+    // else may wake the process, and no thread that stays may run.
+    // threads are told apart by id, not counted: the system starts a
+    // thread for a message from outside the process, with no wakeup of
+    // its own, and one starting while another ends leaves the count as
+    // it was. CPU time of a thread that ends is printed only
     for _ in 0..2 {
-        let (ns, wakeups, ended, frames) = window(5000);
-        eprintln!("hidden, 5 s: {ns} ns, {wakeups} wakeups, {ended} threads ended");
-        assert!(wakeups <= ended && frames == 0, "the content process woke while its pane was hidden");
+        let (ns, wakeups, change, frames) = window(5000);
+        eprintln!("hidden, 5 s: {ns} ns, {wakeups} wakeups, {change:?}");
+        let quiet = wakeups <= change.ended && change.ran.is_empty() && frames == 0;
+        assert!(quiet, "the content process woke while its pane was hidden");
     }
     let ticks = TICKS.load(Ordering::SeqCst);
     pane.ch.send(&visible(true));

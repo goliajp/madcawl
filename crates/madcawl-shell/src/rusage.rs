@@ -164,6 +164,74 @@ pub fn thread_count(pid: i32) -> std::io::Result<usize> {
     Ok(i32::from_le_bytes([buf[84], buf[85], buf[86], buf[87]]).max(0) as usize)
 }
 
+/// Each thread of process `pid`: its id, which the system never reuses
+/// until it restarts, and its user plus system CPU time in
+/// nanoseconds, counted in whole microseconds. A thread that ends while
+/// the list is read is left out.
+pub fn threads_of(pid: i32) -> std::io::Result<Vec<(u64, u64)>> {
+    // the flavor is absent from the SDK's header, but is the one that
+    // lists the ids PROC_PIDTHREADID64INFO takes; a buffer too short for
+    // every thread is filled without an error, so a full one is read again
+    const PROC_PIDLISTTHREADIDS: i32 = 28;
+    const PROC_PIDTHREADID64INFO: i32 = 15;
+    let mut room = thread_count(pid)? + 16;
+    let ids = loop {
+        let mut ids = vec![0u64; room];
+        // SAFETY: the buffer is as long as the size passed
+        let got = unsafe { proc_pidinfo(pid, PROC_PIDLISTTHREADIDS, 0, ids.as_mut_ptr().cast(), (room * 8) as i32) };
+        if got <= 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        if (got as usize) / 8 < room {
+            ids.truncate(got as usize / 8);
+            break ids;
+        }
+        room *= 2;
+    };
+    // proc_threadinfo is 112 bytes, pth_user_time and pth_system_time the u64s at 0 and 8
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        let mut b = [0u8; 112];
+        // SAFETY: the buffer is as long as the size passed
+        if unsafe { proc_pidinfo(pid, PROC_PIDTHREADID64INFO, id, b.as_mut_ptr(), 112) } == 112 {
+            let time = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap());
+            out.push((id, time(0) + time(8)));
+            continue;
+        }
+        // only a thread that ended is left out: any other failure would
+        // count a live thread as ended and widen the wakeups allowed
+        let e = std::io::Error::last_os_error();
+        // ESRCH, 3 in <sys/errno.h>
+        if e.raw_os_error() != Some(3) {
+            return Err(e);
+        }
+    }
+    Ok(out)
+}
+
+/// What happened to a process's threads between two [`threads_of`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ThreadChange {
+    /// How many threads of the first list are gone in the second
+    pub ended: u64,
+    /// The ids of the threads in both lists whose CPU time grew
+    pub ran: Vec<u64>,
+}
+
+/// The change from `before` to `after`, two [`threads_of`] of one process.
+pub fn thread_change(before: &[(u64, u64)], after: &[(u64, u64)]) -> ThreadChange {
+    let now = |id: u64| after.iter().find(|&&(a, _)| a == id).map(|&(_, t)| t);
+    let mut c = ThreadChange::default();
+    for &(id, t) in before {
+        match now(id) {
+            None => c.ended += 1,
+            Some(u) if u != t => c.ran.push(id),
+            Some(_) => {}
+        }
+    }
+    c
+}
+
 /// The machine's physical memory, in bytes.
 pub fn physical_memory() -> u64 {
     let mut v = 0u64;
@@ -177,6 +245,17 @@ pub fn physical_memory() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    unsafe extern "C" {
+        fn pthread_threadid_np(thread: usize, id: *mut u64) -> i32;
+    }
+
+    #[test]
+    fn a_thread_change_tells_ended_threads_from_ones_that_ran() {
+        let before = [(1, 10), (2, 20), (3, 30)];
+        let after = [(2, 20), (3, 31), (4, 0)];
+        assert_eq!(thread_change(&before, &after), ThreadChange { ended: 1, ran: vec![3] });
+    }
 
     #[test]
     fn this_process_is_counted() {
@@ -204,6 +283,17 @@ mod tests {
         assert!(fd_count(pid).unwrap() >= 3, "stdin, stdout and stderr at least");
         assert!(fds(pid).unwrap().starts_with(&[0, 1, 2]), "{:?}", fds(pid));
         assert!(thread_count(pid).unwrap() >= 1);
+        let mut me = 0u64;
+        // SAFETY: writes this thread's id into `me`
+        assert_eq!(unsafe { pthread_threadid_np(0, &mut me) }, 0);
+        let first = threads_of(pid).unwrap();
+        assert!(first.iter().any(|&(id, _)| id == me), "this thread is listed: {me} {first:?}");
+        let mut y = 0u64;
+        for i in 0..25_000_000u64 {
+            y = std::hint::black_box(y ^ i);
+        }
+        let change = thread_change(&first, &threads_of(pid).unwrap());
+        assert!(change.ran.contains(&me), "{y} this thread ran: {change:?}");
         assert!(physical_memory() >= 1 << 30);
         assert!(usage_of(-1).is_err());
     }
