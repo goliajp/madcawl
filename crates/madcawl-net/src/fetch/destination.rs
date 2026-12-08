@@ -1,23 +1,26 @@
 //! What a request is for, as Fetch's request destination names it, and
 //! the RFC 9218 priority it asks an HTTP/2 server for.
 
+/// The discriminant is the value the content process sends the network
+/// process; an existing one never changes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum Destination {
     /// `fetch()`, XMLHttpRequest and anything else with no destination
     #[default]
-    Empty,
+    Empty = 0,
     /// a top-level navigation
-    Document,
+    Document = 1,
     /// an iframe's document
-    Iframe,
-    Style,
+    Iframe = 2,
+    Style = 3,
     /// a classic or module script
-    Script,
-    Worker,
-    Font,
-    Image,
+    Script = 4,
+    Worker = 5,
+    Font = 6,
+    Image = 7,
     /// audio, video and their text tracks
-    Media,
+    Media = 8,
 }
 
 /// Each destination's urgency (0 the most urgent, 7 the least) and
@@ -43,12 +46,12 @@ impl Destination {
     /// The destination of a wire value; `None` for one this stack does
     /// not know.
     pub fn from_wire(v: u64) -> Option<Destination> {
-        Self::ALL.get(usize::try_from(v).ok()?).copied()
+        Self::ALL.into_iter().find(|d| d.wire() == v)
     }
 
     /// The wire value `from_wire` reads.
     pub fn wire(self) -> u64 {
-        Self::ALL.iter().position(|d| *d == self).expect("every destination is listed") as u64
+        self as u64
     }
 
     const ALL: [Destination; 9] = [
@@ -110,5 +113,22 @@ mod tests {
             assert_eq!(Destination::from_wire(d.wire()), Some(d));
         }
         assert_eq!(Destination::from_wire(9), None);
+    }
+
+    #[test]
+    fn wire_values_are_pinned() {
+        let got: Vec<_> = Destination::ALL.iter().map(|d| (*d, d.wire())).collect();
+        let want = [
+            (Destination::Empty, 0),
+            (Destination::Document, 1),
+            (Destination::Iframe, 2),
+            (Destination::Style, 3),
+            (Destination::Script, 4),
+            (Destination::Worker, 5),
+            (Destination::Font, 6),
+            (Destination::Image, 7),
+            (Destination::Media, 8),
+        ];
+        assert_eq!(got, want);
     }
 }

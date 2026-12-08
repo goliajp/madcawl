@@ -46,6 +46,9 @@ pub(crate) fn mode_of(frame: &Frame, navigation: bool) -> Result<Mode, &'static 
 /// The frame's destination for its `navigation` value: a navigation's
 /// is its document whatever the frame says, and any other request may
 /// name any destination but a document's.
+// refusing a document's destination does not protect priority, which a
+// page can set through its own `priority` header; it matters once the
+// destination decides Sec-Fetch-Dest or resource-policy checks
 pub(crate) fn destination_of(frame: &Frame, navigation: u64) -> Result<Destination, &'static str> {
     match navigation {
         0 => match frame.get_num(tag::DESTINATION).map(Destination::from_wire) {
