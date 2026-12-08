@@ -45,6 +45,15 @@ fn frame_types(out: &[u8]) -> Vec<(u8, u32)> {
 }
 
 #[test]
+fn our_settings_turn_off_rfc7540_priorities() {
+    let c = Core::new();
+    let (f, _) = try_decode_frame(&c.out[super::core::PREFACE.len()..], 1 << 24).unwrap().unwrap();
+    assert_eq!(f.ty, TYPE_SETTINGS);
+    let pairs = grpcx_h2::frame::parse_settings(&f.payload).unwrap();
+    assert!(pairs.contains(&(0x9, 1)), "{pairs:?}");
+}
+
+#[test]
 fn the_server_must_start_with_settings() {
     let mut c = Core::new();
     c.out.clear();
@@ -239,4 +248,31 @@ fn headers_after_the_end_of_the_stream_fail_it() {
     assert!(matches!(c.stream(s[0]).unwrap().cut, Some(Cut::Failed(_))));
     let rst = code::STREAM_CLOSED.to_be_bytes();
     assert!(c.out.ends_with(&rst), "reset with STREAM_CLOSED");
+}
+
+#[test]
+fn no_rfc7540_priorities_above_1_ends_the_connection() {
+    for (value, fails) in [(0u32, false), (1, false), (2, true)] {
+        let mut c = Core::new();
+        let mut f = Vec::new();
+        encode_frame(TYPE_SETTINGS, 0, 0, &[0, 0x9, 0, 0, 0, value as u8], &mut f);
+        c.out.clear();
+        c.feed(&f);
+        assert_eq!(c.error.is_some(), fails, "value {value}");
+        if fails {
+            assert!(c.out.ends_with(&code::PROTOCOL.to_be_bytes()), "GOAWAY with PROTOCOL_ERROR");
+        }
+    }
+}
+
+#[test]
+fn a_priority_update_from_the_server_ends_the_connection() {
+    let (mut c, s) = ready(1);
+    let mut f = Vec::new();
+    let mut payload = s[0].to_be_bytes().to_vec();
+    payload.extend_from_slice(b"u=1");
+    encode_frame(0x10, 0, 0, &payload, &mut f);
+    c.feed(&f);
+    assert!(c.error.is_some());
+    assert!(c.out.ends_with(&code::PROTOCOL.to_be_bytes()), "GOAWAY with PROTOCOL_ERROR");
 }

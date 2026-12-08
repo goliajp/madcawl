@@ -7,7 +7,7 @@
 use crate::download::{Downloads, Tee};
 use crate::guard::Navigated;
 use crate::{Writer, error, is_hidden_response_header, parse_url, send};
-use crate::modes::{credentials_of, mode_of};
+use crate::modes::{credentials_of, destination_of, mode_of};
 use madcawl_net::fetch::{Redirect, Request, Sink, is_forbidden_method};
 use madcawl_net::partition::PROFILE;
 use madcawl_net::sock::Cancel;
@@ -29,6 +29,7 @@ fn request_of(mut frame: Frame) -> Result<Request, String> {
     req.body = frame.take(tag::BODY);
     let navigation = frame.get_num(tag::NAVIGATION).unwrap_or(0);
     (req.navigation, req.nested) = (navigation != 0, navigation == NESTED_NAVIGATION);
+    req.destination = destination_of(&frame, navigation)?;
     req.initiator = parse_url(&frame, tag::INITIATOR);
     req.credentials = credentials_of(&frame)?;
     req.mode = mode_of(&frame, req.navigation)?;
@@ -143,7 +144,7 @@ pub(crate) fn run_fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use madcawl_net::fetch::{Credentials, Mode};
+    use madcawl_net::fetch::{Credentials, Destination, Mode};
 
     #[test]
     fn credentials_and_mode_come_from_their_values_and_default_to_the_strictest() {
@@ -159,5 +160,24 @@ mod tests {
         assert_eq!((nav.credentials, nav.mode, nav.nested), (Credentials::Omit, Mode::NoCors, false));
         let framed = request_of(Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::NAVIGATION, NESTED_NAVIGATION)).unwrap();
         assert_eq!((framed.navigation, framed.nested, framed.mode), (true, true, Mode::NoCors));
+    }
+
+    #[test]
+    fn a_navigation_is_a_document_and_a_subresource_names_any_other_destination() {
+        let fetch = |nav: u64, d: Option<Destination>| {
+            let f = Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::NAVIGATION, nav);
+            request_of(match d {
+                Some(d) => f.num(tag::DESTINATION, d.wire()),
+                None => f,
+            })
+            .map(|r| r.destination)
+        };
+        assert_eq!(fetch(1, Some(Destination::Image)), Ok(Destination::Document));
+        assert_eq!(fetch(NESTED_NAVIGATION, None), Ok(Destination::Iframe));
+        assert_eq!(fetch(0, None), Ok(Destination::Empty));
+        assert_eq!(fetch(0, Some(Destination::Style)), Ok(Destination::Style));
+        assert!(fetch(0, Some(Destination::Document)).is_err() && fetch(0, Some(Destination::Iframe)).is_err());
+        let odd = Frame::new(kind::FETCH).str(tag::URL, "https://a.test/").num(tag::DESTINATION, 99);
+        assert!(request_of(odd).is_err());
     }
 }

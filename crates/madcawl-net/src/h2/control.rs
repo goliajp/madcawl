@@ -2,7 +2,7 @@
 //! carrying a response: SETTINGS, WINDOW_UPDATE, RST_STREAM, GOAWAY,
 //! and DATA's flow control.
 
-use super::core::{Core, Cut, MAX_WINDOW, Stream, SETTINGS_MAX_CONCURRENT_STREAMS, SETTINGS_MAX_FRAME_SIZE, code};
+use super::core::{Core, Cut, MAX_WINDOW, Stream, SETTINGS_MAX_CONCURRENT_STREAMS, SETTINGS_MAX_FRAME_SIZE, SETTINGS_NO_RFC7540_PRIORITIES, code};
 use super::core::MAX_FRAME;
 use super::hpack;
 use crate::error::NetError;
@@ -57,6 +57,9 @@ impl Core {
                         return Err((code::PROTOCOL, "max frame size out of range"));
                     }
                     self.peer_frame = value as usize;
+                }
+                SETTINGS_NO_RFC7540_PRIORITIES if value > 1 => {
+                    return Err((code::PROTOCOL, "no-rfc7540-priorities other than 0 or 1"));
                 }
                 _ => {}
             }

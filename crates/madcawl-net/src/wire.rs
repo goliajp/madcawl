@@ -91,6 +91,8 @@ pub mod tag {
     pub const MODE: u8 = 25;
     /// on HEAD: 1 when the response passed the CORS check (a hop went cross-origin)
     pub const CORS: u8 = 26;
+    /// on FETCH: what the request is for, as `Destination::wire` writes it; a navigation's is its own
+    pub const DESTINATION: u8 = 27;
     pub const TOKEN: u8 = 32;
     pub const COUNT: u8 = 33;
     /// on an ERROR: the network process refused what the content process claimed

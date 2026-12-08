@@ -15,6 +15,7 @@
 //! not checked, as it is not for a sheet fetched.
 
 use madcawl_css::style::{Cors, SheetSource, sheet_sources};
+use madcawl_net::fetch::Destination;
 use madcawl_net::wire::{Frame, kind, tag};
 use madcawl_net::{Url, data_url};
 
@@ -52,7 +53,7 @@ pub(super) fn sheet_request(cors: Cors, url: &str, doc: &str) -> Frame {
         Cors::UseCredentials => (1, 1),
     };
     let f = Frame::new(kind::FETCH).str(tag::URL, url).str(tag::INITIATOR, &initiator(doc));
-    f.num(tag::CREDENTIALS, credentials).num(tag::MODE, mode)
+    f.num(tag::CREDENTIALS, credentials).num(tag::MODE, mode).num(tag::DESTINATION, Destination::Style.wire())
 }
 
 /// Whether the response of `p`, a stylesheet of the document at `doc`

@@ -21,6 +21,8 @@ pub struct Extra<'a> {
     pub cookie: Option<&'a str>,
     pub origin: Option<&'a str>,
     pub body: Option<&'a [u8]>,
+    /// the `priority` header, sent only over HTTP/2
+    pub priority: Option<&'a str>,
     pub deadline: Instant,
     pub cancel: Option<&'a Arc<Cancel>>,
 }
@@ -224,6 +226,11 @@ impl Client {
             if !matches!(name.as_str(), "connection" | "keep-alive" | "proxy-connection" | "transfer-encoding" | "upgrade" | "te") {
                 fields.push((name, v.to_vec()));
             }
+        }
+        if let Some(p) = one.extra.priority
+            && !fields.iter().any(|(n, _)| n == "priority")
+        {
+            fields.push(("priority".into(), p.as_bytes().to_vec()));
         }
         let x = h2::Exchange {
             method: one.method,
