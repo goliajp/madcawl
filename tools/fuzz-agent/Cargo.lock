@@ -7,6 +7,14 @@ name = "alt-url"
 version = "0.1.0"
 
 [[package]]
+name = "grpcx-h2"
+version = "0.3.0"
+
+[[package]]
+name = "grpcx-io"
+version = "1.4.0"
+
+[[package]]
 name = "madcawl-agent"
 version = "0.0.1"
 dependencies = [
@@ -16,6 +24,7 @@ dependencies = [
  "madcawl-html",
  "madcawl-layout",
  "madcawl-str",
+ "madcawl-wire",
 ]
 
 [[package]]
@@ -53,7 +62,9 @@ dependencies = [
 name = "madcawl-fuzz-agent"
 version = "0.0.1"
 dependencies = [
+ "grpcx-h2",
  "madcawl-agent",
+ "madcawl-net",
  "madcawl-shell",
 ]
 
@@ -81,6 +92,8 @@ name = "madcawl-net"
 version = "0.0.1"
 dependencies = [
  "alt-url",
+ "grpcx-h2",
+ "grpcx-io",
  "madcawl-brotli",
  "torajs-flate",
  "torajs-http1",
@@ -104,6 +117,7 @@ dependencies = [
  "madcawl-layout",
  "madcawl-str",
  "madcawl-text",
+ "madcawl-wire",
 ]
 
 [[package]]
@@ -120,6 +134,7 @@ dependencies = [
  "madcawl-netd",
  "madcawl-paint",
  "madcawl-str",
+ "madcawl-wire",
 ]
 
 [[package]]
@@ -138,6 +153,10 @@ dependencies = [
 
 [[package]]
 name = "madcawl-unicode"
+version = "0.0.1"
+
+[[package]]
+name = "madcawl-wire"
 version = "0.0.1"
 
 [[package]]

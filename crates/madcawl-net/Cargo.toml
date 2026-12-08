@@ -1,6 +1,6 @@
 [package]
 name = "madcawl-net"
-description = "The network stack of the network process: URLs, DNS through dnssd, TCP, TLS 1.3 and 1.2 with system trust, HTTP/1.1 with a keep-alive pool, gzip and deflate, cookies, redirects and fetch's main flow"
+description = "The network stack of the network process: URLs, DNS through dnssd, TCP, TLS 1.3 and 1.2 with system trust, HTTP/1.1 with a keep-alive pool, HTTP/2, gzip and deflate, cookies, redirects and fetch's main flow"
 version.workspace = true
 publish = false
 edition.workspace = true
@@ -14,6 +14,10 @@ workspace = true
 [dependencies]
 alt-url = { path = "../../../alt/crates/alt-url" }
 madcawl-brotli = { path = "../madcawl-brotli" }
+# the HTTP/2 frame codec and HPACK; streams and flow control are ours
+grpcx-h2 = { path = "../../../grpcx/crates/grpcx-h2" }
+# kqueue with a cross-thread wake, for the thread of each HTTP/2 connection
+grpcx-io = { path = "../../../grpcx/crates/grpcx-io" }
 torajs-flate = { path = "../../../torajs/crates/torajs-flate" }
 torajs-http1 = { path = "../../../torajs/crates/torajs-http1" }
 # tls12: part of the web still offers nothing newer than TLS 1.2

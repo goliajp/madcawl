@@ -39,6 +39,46 @@ impl Stream {
         tcp.set_nonblocking(false).is_err() || stale
     }
 
+    /// The protocol ALPN settled on; `None` for plain TCP and for a server
+    /// that picked none.
+    pub fn alpn(&self) -> Option<&[u8]> {
+        match self {
+            Stream::Plain(_) => None,
+            Stream::Tls(t) => t.alpn(),
+        }
+    }
+
+    /// A read on the socket in non-blocking mode (`TlsStream::read_nb`).
+    pub fn read_nb(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Stream::Plain(s) => s.sock().read(buf),
+            Stream::Tls(t) => t.read_nb(buf),
+        }
+    }
+
+    /// A write on the socket in non-blocking mode; 0 when nothing fits
+    /// yet.
+    pub fn write_nb(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Stream::Plain(s) => match s.sock().write(buf) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(0),
+                r => r,
+            },
+            Stream::Tls(t) => match t.write_nb(buf) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(0),
+                r => r,
+            },
+        }
+    }
+
+    /// Sends what the TLS layer still holds; true once nothing is left.
+    pub fn flush_nb(&mut self) -> io::Result<bool> {
+        match self {
+            Stream::Plain(_) => Ok(true),
+            Stream::Tls(t) => t.flush_nb(),
+        }
+    }
+
     pub fn close(&mut self) {
         if let Stream::Tls(t) = self {
             t.close();

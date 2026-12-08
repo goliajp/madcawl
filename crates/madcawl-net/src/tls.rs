@@ -20,7 +20,13 @@ use torajs_tls::torajs_crypto::rand::{EntropyError, EntropySource};
 use torajs_tls::torajs_x509::{ServerName, UnixTime};
 use torajs_tls::{CipherSuite, Error, MIN_BUFFER_LEN, ProtocolVersion};
 
-const ALPN: &[&[u8]] = &[b"http/1.1"];
+/// HTTP/2 first; a server that picks HTTP/1.1, or no protocol at all,
+/// gets HTTP/1.1.
+pub const ALPN: &[&[u8]] = &[b"h2", b"http/1.1"];
+/// HTTP/1.1 alone, as the captured handshakes of the replay tests offer.
+pub const ALPN_HTTP1: &[&[u8]] = &[b"http/1.1"];
+
+mod io_impl;
 
 unsafe extern "C" {
     fn arc4random_buf(buf: *mut u8, n: usize);
@@ -91,12 +97,13 @@ impl TlsStream {
     /// Runs the handshake for `host` over `tcp`, within the bounds it
     /// carries.
     pub fn handshake(tcp: Tcp, host: &str, trust: Arc<Trust>) -> Result<Self, NetError> {
-        Self::handshake_with(tcp, host, trust, &mut OsEntropy, now())
+        Self::handshake_with(tcp, host, trust, ALPN, &mut OsEntropy, now())
     }
 
-    /// `handshake` with the client's randomness drawn from `entropy` and
-    /// the certificates checked at `now`; fixed ones make the bytes the
-    /// client sends repeatable, as replaying a captured handshake needs.
+    /// `handshake` offering `alpn`, with the client's randomness drawn from
+    /// `entropy` and the certificates checked at `now`; fixed ones make the
+    /// bytes the client sends repeatable, as replaying a captured handshake
+    /// needs.
     // only for capture replay and its recorder: real connections go through
     // `handshake`, which draws from the system's randomness
     #[doc(hidden)]
@@ -104,6 +111,7 @@ impl TlsStream {
         tcp: Tcp,
         host: &str,
         trust: Arc<Trust>,
+        alpn: &'static [&'static [u8]],
         entropy: &mut impl EntropySource,
         now: UnixTime,
     ) -> Result<Self, NetError> {
@@ -115,7 +123,7 @@ impl TlsStream {
         // (see Drop), and nothing else touches them
         let (h, r, s, t): (&'static str, &'static mut [u8], &'static mut [u8], &'static Trust) =
             unsafe { (&*host, &mut *recv, &mut *send, &*Arc::as_ptr(&trust)) };
-        let started = start(h, r, s, t, entropy, now);
+        let started = start(h, r, s, t, alpn, entropy, now);
         let conn = match started {
             Ok(c) => c,
             Err(e) => {
@@ -199,12 +207,13 @@ fn start(
     recv: &'static mut [u8],
     send: &'static mut [u8],
     trust: &'static Trust,
+    alpn: &'static [&'static [u8]],
     entropy: &mut impl EntropySource,
     now: UnixTime,
 ) -> Result<Conn, NetError> {
     let ip = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
     let mut config = ClientConfig::new()
-        .with_alpn(ALPN)
+        .with_alpn(alpn)
         .and_then(|c| c.with_min_version(ProtocolVersion::Tls12).with_tls12_cipher_suites(CipherSuite::DEFAULT_TLS12))
         .map_err(tls_error)?;
     let mut check = ServerCheck::new(trust, now);
@@ -215,61 +224,4 @@ fn start(
     }
     let hello = ClientHello::new(config, entropy).map_err(tls_error)?;
     Connection::new(hello, check, CpuFeatures::compile_time(), recv, send).map_err(tls_error)
-}
-
-impl Read for TlsStream {
-    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        loop {
-            let plain = self.conn.read_plain();
-            if !plain.is_empty() {
-                let n = plain.len().min(buf.len());
-                buf[..n].copy_from_slice(&plain[..n]);
-                self.conn.read_ack(n).map_err(io_tls)?;
-                return Ok(n);
-            }
-            if self.conn.peer_closed() {
-                return Ok(0);
-            }
-            if let Some(e) = self.conn.error() {
-                return Err(io_tls(e));
-            }
-            self.flush_records()?;
-            let room = self.conn.recv_buf();
-            if room.is_empty() {
-                return Err(io::Error::other("tls receive buffer stuck"));
-            }
-            let n = self.tcp.read(room)?;
-            if n == 0 {
-                return Ok(0);
-            }
-            if let Err(e) = self.conn.recv_ack(n) {
-                let _ = self.flush_records();
-                return Err(io_tls(e));
-            }
-        }
-    }
-}
-
-impl Write for TlsStream {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if buf.is_empty() {
-            return Ok(0);
-        }
-        for _ in 0..2 {
-            let room = self.conn.write_plain().map_err(io_tls)?;
-            if !room.is_empty() {
-                let n = room.len().min(buf.len());
-                room[..n].copy_from_slice(&buf[..n]);
-                self.conn.encrypt_in_place(n).map_err(io_tls)?;
-                self.flush_records()?;
-                return Ok(n);
-            }
-            self.flush_records()?;
-        }
-        Err(io::Error::other("tls send buffer has no room"))
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        self.flush_records()
-    }
 }

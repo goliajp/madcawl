@@ -11,7 +11,7 @@ use madcawl_net::NetError;
 use madcawl_net::http1::{self, BodySink, RawHead, ReadLimits};
 use madcawl_net::sock::{Bounds, Tcp};
 use madcawl_net::stream::Stream;
-use madcawl_net::tls::TlsStream;
+use madcawl_net::tls::{ALPN_HTTP1, TlsStream};
 use madcawl_net::trust::{Trust, TrustSource};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -97,7 +97,7 @@ fn handshake(flow: Flow, piece: usize, now: u64) -> (Result<TlsStream, NetError>
     let sock = TcpStream::connect(("127.0.0.1", port)).unwrap();
     let trust = Arc::new(Trust::new(TrustSource::Anchors(vec![hex(capture::ROOT)])));
     let tcp = Tcp::new(sock, Bounds::idle(Duration::from_secs(10)));
-    let tls = TlsStream::handshake_with(tcp, capture::HOST, trust, &mut Fixed(1), UnixTime::from_secs(now));
+    let tls = TlsStream::handshake_with(tcp, capture::HOST, trust, ALPN_HTTP1, &mut Fixed(1), UnixTime::from_secs(now));
     (tls, played)
 }
 

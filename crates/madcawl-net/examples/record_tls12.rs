@@ -19,7 +19,7 @@
 use madcawl_net::http1::{self, BodySink, RawHead, ReadLimits};
 use madcawl_net::sock::{Bounds, Tcp};
 use madcawl_net::stream::Stream;
-use madcawl_net::tls::TlsStream;
+use madcawl_net::tls::{ALPN_HTTP1, TlsStream};
 use madcawl_net::trust::{Trust, TrustSource};
 use madcawl_net::{NetError, fetch};
 use std::io::{Read, Write};
@@ -114,7 +114,7 @@ fn run() -> Result<(), String> {
     let now = fetch::now_secs() as u64;
     let trust = Arc::new(Trust::new(TrustSource::Anchors(vec![root.clone()])));
     let tcp = Tcp::new(sock, Bounds::idle(TIMEOUT));
-    let tls = TlsStream::handshake_with(tcp, host, trust, &mut Fixed(1), UnixTime::from_secs(now));
+    let tls = TlsStream::handshake_with(tcp, host, trust, ALPN_HTTP1, &mut Fixed(1), UnixTime::from_secs(now));
     let tls = tls.map_err(|e| e.to_string())?;
     let version = tls.protocol_version().map(|v| v.to_string()).unwrap_or_default();
     let mut stream = Stream::Tls(Box::new(tls));

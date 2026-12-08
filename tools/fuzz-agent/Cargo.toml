@@ -1,6 +1,6 @@
 [package]
 name = "madcawl-fuzz-agent"
-description = "Deterministic mutation fuzzing of the agent protocol's request frames, as a page and a host answer them"
+description = "Deterministic mutation fuzzing of the agent protocol's request frames, as a page and a host answer them, and of the server bytes the HTTP/2 client takes"
 version = "0.0.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -14,6 +14,8 @@ publish = false
 [dependencies]
 madcawl-agent = { path = "../../crates/madcawl-agent" }
 madcawl-shell = { path = "../../crates/madcawl-shell" }
+madcawl-net = { path = "../../crates/madcawl-net" }
+grpcx-h2 = { path = "../../../grpcx/crates/grpcx-h2" }
 
 [profile.release]
 # a panic is a finding: unwind so the driver can record it and go on
