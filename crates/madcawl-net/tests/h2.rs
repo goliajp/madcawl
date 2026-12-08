@@ -9,7 +9,7 @@ mod common;
 
 use common::h2::{Act, Handler, Req, ok, serve_h2, serve_h2_with};
 use common::{CA, reply, serve_tls, serve_tls_alpn};
-use madcawl_net::fetch::{Config, Request, Sink};
+use madcawl_net::fetch::{Config, Destination, Request, Sink};
 use madcawl_net::pool::PoolLimits;
 use madcawl_net::h2::{STREAM_WINDOW, code};
 use madcawl_net::trust::TrustSource;
@@ -198,6 +198,30 @@ fn a_post_body_goes_out_in_data_frames() {
 }
 
 #[test]
+fn each_request_asks_for_its_destinations_priority() {
+    let s = serve_h2(handler(|r| ok(r.path.as_bytes())), None);
+    let c = client();
+    for (path, d) in [("/doc", Destination::Document), ("/img", Destination::Image), ("/css", Destination::Style), ("/xhr", Destination::Empty)] {
+        let mut req = Request::get(Url::parse(&s.url(path)).unwrap());
+        req.destination = d;
+        c.fetch(&req).unwrap();
+    }
+    let mut own = Request::get(Url::parse(&s.url("/own")).unwrap());
+    own.headers.push(("Priority".into(), b"u=7".to_vec()));
+    c.fetch(&own).unwrap();
+    let seen = s.stats.requests.lock().unwrap().clone();
+    let got: Vec<_> = seen.iter().map(|r| (r.path.as_str(), r.header("priority"), r.headers.iter().filter(|(n, _)| n == "priority").count())).collect();
+    let want = [
+        ("/doc", Some("u=0, i".to_owned()), 1),
+        ("/img", Some("u=5, i".to_owned()), 1),
+        ("/css", Some("u=0".to_owned()), 1),
+        ("/xhr", None, 0),
+        ("/own", Some("u=7".to_owned()), 1),
+    ];
+    assert_eq!(got, want);
+}
+
+#[test]
 fn a_server_that_picks_http1_or_nothing_gets_http1() {
     let h1 = serve_tls_alpn(Arc::new(|r: &common::Req| Some(reply(200, &[], r.target.as_bytes()))), &[b"http/1.1"]);
     let none = serve_tls(Arc::new(|r: &common::Req| Some(reply(200, &[], r.target.as_bytes()))));
@@ -207,6 +231,7 @@ fn a_server_that_picks_http1_or_nothing_gets_http1() {
         assert_eq!(get(&c, &f.https("/b")).unwrap().body, b"/b");
         assert_eq!(f.connections(), 1, "kept alive as HTTP/1.1");
         assert_eq!(f.requests()[0].header("host"), Some(format!("localhost:{}", f.addr.port())));
+        assert_eq!(f.requests()[0].header("priority"), None, "the priority header is for HTTP/2 only");
     }
     assert_eq!(c.pool().h2_count(), 0);
 }

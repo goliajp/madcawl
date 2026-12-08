@@ -3,12 +3,14 @@
 //! with the method rewriting the Fetch standard asks for, and the body
 //! decoded as it arrives.
 
+mod destination;
 mod exchange;
 mod forbidden;
 mod hop;
 mod policy;
 mod redirect;
 
+pub use destination::{Destination, PRIORITIES};
 pub use forbidden::{is_forbidden, is_forbidden_method, normalize_method};
 pub use hop::Sink;
 pub use policy::{Credentials, Mode, is_safelisted, is_simple};
@@ -97,6 +99,8 @@ pub struct Request {
     pub body: Option<Vec<u8>>,
     /// a navigation, a top-level one unless `nested`
     pub navigation: bool,
+    /// what the response is for; it sets the priority asked of the server
+    pub destination: Destination,
     /// a navigation of an iframe: its cookies are those of a request of
     /// its initiator's, never a top-level navigation's
     pub nested: bool,
@@ -124,6 +128,7 @@ impl Request {
             headers: Vec::new(),
             body: None,
             navigation: true,
+            destination: Destination::Document,
             nested: false,
             initiator: None,
             credentials: Credentials::Include,
@@ -252,6 +257,7 @@ impl Client {
         let mut body = req.body.as_deref();
         let mut headers: Vec<(String, Vec<u8>)> =
             req.headers.iter().filter(|(n, v)| !is_forbidden(n, v)).cloned().collect();
+        let priority = req.destination.priority_header();
         let mut url_list = vec![url.clone()];
         let mut tainted = false;
         let mut cors = false;
@@ -265,7 +271,7 @@ impl Client {
             let credentials = policy::with_cookies(req, &url, left);
             let cookie = credentials.then(|| partition::lock(&jar).header(&url, policy::site_context(req, &url, &method), now_secs())).flatten();
             let origin = policy::origin_header(req, &method, tainted, cors);
-            let extra = exchange::Extra { cookie: cookie.as_deref(), origin: origin.as_deref(), body, deadline, cancel: req.cancel.as_ref() };
+            let extra = exchange::Extra { cookie: cookie.as_deref(), origin: origin.as_deref(), body, priority: priority.as_deref(), deadline, cancel: req.cancel.as_ref() };
             let mut hop =
                 Hop { client: self, jar: &jar, req, url: &url, url_list: &url_list, method: &method, credentials, cors: checked.as_deref(), sink: &mut *sink, decoder: None, delivered: false };
             let raw = self.exchange(&method, &url, &headers, extra, &mut hop)?;
