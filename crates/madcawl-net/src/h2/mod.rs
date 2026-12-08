@@ -23,6 +23,7 @@ use crate::error::NetError;
 use crate::sock::{Cancel, Wake};
 use crate::stream::Stream;
 use std::collections::{HashMap, VecDeque};
+use std::ops::Deref;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -45,6 +46,9 @@ pub(crate) struct State {
     pub gone: bool,
     /// since when no stream is open
     idle_since: Option<Instant>,
+    /// requests handed the connection that have not opened their stream
+    /// yet; while any has, it is not idle
+    held: usize,
     /// when the server last sent anything
     last_heard: Instant,
     on_change: Option<OnChange>,
@@ -143,9 +147,23 @@ impl Conn {
         !s.closing && !s.gone && s.core.accepts()
     }
 
-    /// How long no stream has been open, if none is.
+    /// How long no stream has been open, if none is and no request was
+    /// handed it to open one.
     pub fn idle_for(&self) -> Option<Duration> {
-        self.shared.lock().idle_since.map(|t| t.elapsed())
+        let s = self.shared.lock();
+        s.idle_since.filter(|_| s.held == 0).map(|t| t.elapsed())
+    }
+
+    /// Whether its I/O thread ended.
+    pub fn ended(&self) -> bool {
+        self.shared.lock().gone
+    }
+
+    /// Hands `conn` to a request: it is not idle, so not closed as such,
+    /// until the request has opened its stream on it or let it go.
+    pub fn hold(conn: &Arc<Conn>) -> Held {
+        conn.shared.lock().held += 1;
+        Held(conn.clone())
     }
 
     /// No new streams; the connection closes once the open ones are done.
@@ -162,6 +180,33 @@ impl Conn {
     /// Has `f` called when the connection goes idle or ends.
     pub fn on_change(&self, f: OnChange) {
         self.shared.lock().on_change = Some(f);
+    }
+}
+
+/// A connection handed to a request (see `Conn::hold`).
+pub struct Held(Arc<Conn>);
+
+impl Deref for Held {
+    type Target = Conn;
+
+    fn deref(&self) -> &Conn {
+        &self.0
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let mut s = self.0.shared.lock();
+        s.held -= 1;
+        let idle = s.held == 0 && s.core.is_idle();
+        if idle {
+            s.idle_since = Some(Instant::now());
+        }
+        let changed = idle.then(|| s.on_change.clone()).flatten();
+        drop(s);
+        if let Some(f) = changed {
+            f();
+        }
     }
 }
 

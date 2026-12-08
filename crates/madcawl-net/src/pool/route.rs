@@ -16,7 +16,7 @@ use std::time::Instant;
 /// How a request reaches its origin.
 pub enum Route<'a> {
     /// over this HTTP/2 connection
-    H2(Arc<h2::Conn>),
+    H2(h2::Held),
     /// the origin's protocol is not known, or was HTTP/2 and it has no
     /// connection: this request opens one while the others wait (see
     /// `adopt`, `learn` and `Opening::failed`)
@@ -64,7 +64,7 @@ impl Pool {
         let route = loop {
             s.sweep_h2(self.limits().idle_timeout);
             if let Some(c) = s.h2.get(key) {
-                break Ok(Route::H2(c.clone()));
+                break Ok(Route::H2(h2::Conn::hold(c)));
             }
             let first = key.tls && s.known.get(key) != Some(&false) && !s.idle.contains_key(key);
             if !first || waited.as_ref().is_some_and(|o| o.failed.load(Ordering::SeqCst)) {
@@ -73,18 +73,16 @@ impl Pool {
             let existing = s.opening.get(key).cloned();
             let cv = match existing {
                 Some(o) => {
+                    s.leave_room(&room);
                     waited = Some(o.clone());
                     o
                 }
-                None if s.make_room(self.limits().max_total, &mut gone) => {
+                None if s.take_room(&room, self.limits().max_total, &mut gone) => {
                     let opener = Arc::new(Opener::default());
                     s.opening.insert(key.clone(), opener.clone());
                     break Ok(Route::Open(Opening { pool: self, key: key.clone(), opener }));
                 }
                 None => {
-                    if !s.room.iter().any(|t| Arc::ptr_eq(t, &room)) {
-                        s.room.push(room.clone());
-                    }
                     waited = None;
                     let left = deadline.saturating_duration_since(Instant::now());
                     if cancel.is_some_and(Cancel::is_cancelled) || left.is_zero() {
@@ -103,25 +101,26 @@ impl Pool {
             }
             s = cv.cv.wait_timeout(s, left).unwrap().0;
         };
-        s.room.retain(|t| !Arc::ptr_eq(t, &room));
+        s.leave_room(&room);
         drop(s);
         drop(gone);
         route
     }
 
     /// Keeps `conn`, just opened to `key`, as the origin's HTTP/2
-    /// connection, or hands back the one another request opened first
-    /// (closing `conn`). The requests queued for an HTTP/1.1 slot to the
-    /// origin go to it.
-    pub fn adopt(&self, key: &Key, conn: h2::Conn) -> Arc<h2::Conn> {
+    /// connection, unless another request opened one first (`conn`
+    /// closes) or `conn` takes no streams already. The requests queued for
+    /// an HTTP/1.1 slot to the origin go to it.
+    pub fn adopt(&self, key: &Key, conn: h2::Conn) {
         let mut s = self.lock();
         s.learn(key, true);
-        if let Some(c) = s.h2.get(key).filter(|c| c.usable()) {
-            let c = c.clone();
+        if s.h2.get(key).is_some_and(|c| c.usable()) {
             drop(s);
             conn.close();
-            return c;
+            return;
         }
+        // before `drain` looks at whether it ended: an end after that
+        // look reaches `h2_changed`
         let shared = Arc::downgrade(&self.shared);
         conn.on_change(Arc::new(move || {
             if let Some(sh) = shared.upgrade() {
@@ -129,13 +128,18 @@ impl Pool {
             }
         }));
         let conn = Arc::new(conn);
+        if !conn.usable() {
+            // a GOAWAY or a failure came already: routed to, it would only
+            // send its requests elsewhere
+            s.drain(conn);
+            return;
+        }
         if let Some(old) = s.h2.insert(key.clone(), conn.clone()) {
-            old.close();
+            s.drain(old);
         }
         for turn in s.queues.get(key).into_iter().flatten() {
             turn.notify_one();
         }
-        conn
     }
 
     /// What `key`'s server chose: true for HTTP/2.

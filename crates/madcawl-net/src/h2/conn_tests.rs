@@ -1,13 +1,16 @@
 use super::core::{PREFACE, code};
+use super::io::{READ_BUDGET, Read as Burst, read_some};
 use super::{Conn, Exchange, idempotent};
 use crate::error::NetError;
 use crate::http1::{BodySink, RawHead};
 use crate::sock::{Bounds, Tcp};
 use crate::stream::Stream;
-use grpcx_h2::frame::{self, FLAG_END_HEADERS, TYPE_HEADERS, TYPE_RST_STREAM, TYPE_SETTINGS};
+use grpcx_h2::frame::{self, FLAG_END_HEADERS, TYPE_HEADERS, TYPE_PING, TYPE_RST_STREAM, TYPE_SETTINGS};
 use grpcx_h2::hpack::encode_header_block;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -135,4 +138,58 @@ fn closing_a_connection_sends_its_waiting_requests_elsewhere() {
         assert!(took < Duration::from_secs(2), "woken by the close, not by the open stream's end: {took:?}");
         assert!(first.join().unwrap().is_err());
     });
+}
+
+#[test]
+fn reading_stops_at_the_budget_when_the_socket_never_runs_dry() {
+    let mut rbuf = vec![0u8; 32 << 10];
+    let mut fed = 0;
+    let r = read_some(|b| Ok(b.len()), &mut rbuf, |bytes| {
+        fed += bytes.len();
+        true
+    });
+    assert_eq!(r.unwrap(), Burst::More);
+    assert!((READ_BUDGET..READ_BUDGET + rbuf.len()).contains(&fed), "{fed}");
+    let mut left = 3;
+    let r = read_some(
+        |b| {
+            left -= 1;
+            if left == 0 {
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            Ok(b.len())
+        },
+        &mut rbuf,
+        |_| true,
+    );
+    assert_eq!(r.unwrap(), Burst::Drained);
+}
+
+#[test]
+fn a_server_that_sends_without_pause_still_gets_its_answers() {
+    let (acked_tx, acked_rx) = channel();
+    let stop = Arc::new(AtomicBool::new(false));
+    let flooding = stop.clone();
+    let conn = connect(move |mut tcp| {
+        let mut first = settings(&[]);
+        frame::encode_frame(TYPE_PING, 0, 0, &[7; 8], &mut first);
+        tcp.write_all(&first).unwrap();
+        // frames of an unknown type, which the client reads and ignores
+        let mut junk = Vec::new();
+        for _ in 0..64 {
+            frame::encode_frame(0xfa, 0, 0, &[0; 16_000], &mut junk);
+        }
+        let mut w = tcp.try_clone().unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        std::thread::spawn(move || {
+            while !flooding.load(Ordering::SeqCst) && Instant::now() < end && w.write_all(&junk).is_ok() {}
+        });
+        read_until(&mut tcp, TYPE_PING);
+        let _ = acked_tx.send(());
+        while tcp.read(&mut [0u8; 4096]).is_ok_and(|n| n > 0) {}
+    });
+    let acked = acked_rx.recv_timeout(Duration::from_secs(5));
+    stop.store(true, Ordering::SeqCst);
+    conn.close();
+    acked.expect("the PING was answered while the server kept sending");
 }

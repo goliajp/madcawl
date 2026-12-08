@@ -202,19 +202,19 @@ impl Pool {
             }
             let front = s.queues.get(key).and_then(VecDeque::front).is_some_and(|f| Arc::ptr_eq(f, &turn));
             let slot = front && s.has_room(key, self.limits().per_origin);
-            if slot && (with_stream || s.idle.contains_key(key) || s.make_room(self.limits().max_total, &mut gone)) {
+            if slot && (with_stream || s.idle.contains_key(key) || s.take_room(&turn, self.limits().max_total, &mut gone)) {
                 break Ok(true);
+            }
+            if !slot {
+                s.leave_room(&turn);
             }
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 break Err(NetError::Deadline);
             }
-            if slot && !s.room.iter().any(|t| Arc::ptr_eq(t, &turn)) {
-                s.room.push(turn.clone());
-            }
             s = turn.wait_timeout(s, left).unwrap().0;
         };
-        s.room.retain(|t| !Arc::ptr_eq(t, &turn));
+        s.leave_room(&turn);
         s.leave(key, &turn);
         if !got? {
             return Ok(Checkout::H2);
@@ -267,3 +267,6 @@ impl Pool {
         drop(slot);
     }
 }
+
+#[cfg(test)]
+mod tests;
