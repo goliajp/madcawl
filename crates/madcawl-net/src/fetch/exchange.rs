@@ -137,11 +137,13 @@ impl Client {
                             return Err(e);
                         }
                     };
-                    self.pool.learn(&key, false);
-                    // the requests waiting on this one stay behind it
+                    // the slot first: a request let through by learning the origin
+                    // speaks http/1.1 must not queue ahead of the one already holding a
+                    // counted connection
                     let Checkout::Slot(slot, _) = self.pool.checkout(&key, extra.deadline, cancel, true)? else {
                         unreachable!("a checkout with a stream takes a slot")
                     };
+                    self.pool.learn(&key, false);
                     drop(opening);
                     (slot, stream, false)
                 }
