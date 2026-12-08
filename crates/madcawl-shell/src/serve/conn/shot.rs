@@ -66,7 +66,8 @@ impl Conn<'_> {
     }
 
     /// The reply to a picture taken, and the name of the file it was
-    /// saved as.
+    /// saved as. The file is written last, once the reply is whole, so
+    /// a reply that fails leaves none behind.
     fn shot_reply(
         &self,
         req: &ShotRequest,
@@ -75,7 +76,7 @@ impl Conn<'_> {
         url: &str,
     ) -> (Frame, Option<String>) {
         let mut text = describe(req, t);
-        let mut saved = None;
+        let mut to = None;
         if let Some(wanted) = &req.file {
             let config = &self.shared.config;
             let root = config
@@ -83,10 +84,10 @@ impl Conn<'_> {
                 .as_deref()
                 .expect("checked before the picture was taken");
             let dir = root.join(format!("s{}-{}", self.id, self.shared.run));
-            match save(root, &dir, wanted, &t.png, config.download_cap) {
+            match place(root, &dir, wanted, t.png.len() as u64, config.download_cap) {
                 Ok(path) => {
                     text.push_str(&format!("saved to {}\n", path.display()));
-                    saved = path.file_name().map(|n| n.to_string_lossy().into_owned());
+                    to = Some((dir, path));
                 }
                 Err((c, m)) => return (error_frame(c, &m), None),
             }
@@ -102,12 +103,17 @@ impl Conn<'_> {
             .num(tag::WIDTH, t.width as u64)
             .num(tag::HEIGHT, t.height as u64)
             .str(tag::TEXT, &text);
-        let reply = match self.wrap(r, url) {
-            w if w.kind == kind::ERROR => return (w, None),
-            w if saved.is_some() => w,
-            w => w.bytes(tag::DATA, &t.png),
+        let reply = self.wrap(r, url);
+        if reply.kind == kind::ERROR {
+            return (reply, None);
+        }
+        let Some((dir, path)) = to else {
+            return (reply.bytes(tag::DATA, &t.png), None);
         };
-        (reply, saved)
+        match write_new(&dir, &path, &t.png) {
+            Ok(()) => (reply, path.file_name().map(|n| n.to_string_lossy().into_owned())),
+            Err((c, m)) => (error_frame(c, &m), None),
+        }
     }
 }
 
@@ -137,22 +143,22 @@ fn used(root: &Path) -> Option<u64> {
     Some(bytes)
 }
 
-/// Writes `png` as a new file in `dir`, the session's directory below the
-/// downloads directory `root`, named after `wanted` made safe; a file is
-/// at most `cap` bytes and the whole directory four times that, as for
-/// downloads. Where it went, or the error code and why not.
-pub(crate) fn save(
+/// Where a picture of `size` bytes goes in `dir`, the session's
+/// directory below the downloads directory `root`, named after `wanted`
+/// made safe; a file is at most `cap` bytes and the whole directory four
+/// times that, as for downloads. Nothing is written. The error code and
+/// why not.
+pub(crate) fn place(
     root: &Path,
     dir: &Path,
     wanted: &str,
-    png: &[u8],
+    size: u64,
     cap: u64,
 ) -> Result<PathBuf, (u64, String)> {
     let mut name = madcawl_netd::sanitize(wanted);
     if !name.to_ascii_lowercase().ends_with(".png") {
         name.push_str(".png");
     }
-    let size = png.len() as u64;
     if size > cap {
         return Err((
             code::NOT_ALLOWED,
@@ -162,6 +168,12 @@ pub(crate) fn save(
     if used(root).is_none_or(|u| u.saturating_add(size) > cap.saturating_mul(4)) {
         return Err((code::NOT_ALLOWED, "the downloads directory is full".into()));
     }
+    Ok(dir.join(name))
+}
+
+/// Writes `png` as the new file `path` in `dir`, which is made if it is
+/// not there and must not be a link; an existing file is left alone.
+pub(crate) fn write_new(dir: &Path, path: &Path, png: &[u8]) -> Result<(), (u64, String)> {
     let io = |e: std::io::Error| (code::IO, format!("saving the picture failed: {e}"));
     DirBuilder::new()
         .recursive(true)
@@ -178,15 +190,15 @@ pub(crate) fn save(
             "the session's downloads directory is a link".into(),
         ));
     }
-    let path = dir.join(&name);
     let mut f = match OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
-        .open(&path)
+        .open(path)
     {
         Ok(f) => f,
         Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
             return Err((
                 code::IO,
                 format!("a file named {name} is already there; pass another name"),
@@ -195,10 +207,10 @@ pub(crate) fn save(
         Err(e) => return Err(io(e)),
     };
     if let Err(e) = f.write_all(png) {
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path);
         return Err(io(e));
     }
-    Ok(path)
+    Ok(())
 }
 
 impl Page {
@@ -229,6 +241,25 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn save(
+        root: &Path,
+        dir: &Path,
+        wanted: &str,
+        png: &[u8],
+        cap: u64,
+    ) -> Result<PathBuf, (u64, String)> {
+        let path = place(root, dir, wanted, png.len() as u64, cap)?;
+        write_new(dir, &path, png).map(|()| path)
+    }
+
+    #[test]
+    fn placing_a_picture_writes_nothing() {
+        let root = std::env::temp_dir().join(format!("madcawl-shot-place-{}", std::process::id()));
+        let dir = root.join("s1-t");
+        assert_eq!(place(&root, &dir, "a", 3, 100).unwrap(), dir.join("a.png"));
+        assert!(!root.exists(), "no directory, no file");
+    }
 
     #[test]
     fn a_picture_is_saved_as_a_new_safe_file_within_the_caps() {

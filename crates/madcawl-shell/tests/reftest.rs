@@ -55,7 +55,7 @@ fn reference_pages_are_compared_pixel_by_pixel() {
     );
     let p = |n: &str| dir.join(n).display().to_string();
     let cases = format!(
-        "same\t{t}\t0\t0\t==\t{r}\nroot\t{rel}\t0\t0\t==\t{r}\ndiffer\t{t}\t0\t0\t!=\t{o}\nwrong\t{t}\t0\t0\t==\t{o}\nfuzzy\t{t}\t0-255\t0-5000\t==\t{o}\nmissing\t{m}\t0\t0\t==\t{r}\nblank\t{b}\t0\t0\t==\t{b}\nfuzzy-ne\t{t}\t0-255\t0-5000\t!=\t{o}\nany\t{t}\t0\t0\t==\t{o}\t==\t{r}\nall-ne\t{t}\t0\t0\t==\t{r}\t!=\t{r}\nfloor\t{t}\t1-255\t1-5000\t==\t{r}\nviewport\t{md}\t0\t0\t==\t{r}\n",
+        "same\t{t}\t0\t0\t==\t{r}\nroot\t{rel}\t0\t0\t==\t{r}\ndiffer\t{t}\t0\t0\t!=\t{o}\nwrong\t{t}\t0\t0\t==\t{o}\nfuzzy\t{t}\t0-255\t0-5000\t==\t{o}\nmissing\t{m}\t0\t0\t==\t{r}\nblank\t{b}\t0\t0\t==\t{b}\nfuzzy-ne\t{t}\t0-255\t0-5000\t!=\t{o}\nany\t{t}\t0\t0\t==\t{o}\t==\t{r}\nall-ne\t{t}\t0\t0\t==\t{r}\t!=\t{r}\nfloor\t{t}\t1-255\t1-5000\t==\t{r}\nviewport\t{md}\t0\t0\t==\t{r}\nne-after-eq\t{t}\t0-255\t0-5000\t==\t{r}\t!=\t{o}\n",
         t = p("t.html"),
         r = p("r.html"),
         rel = p("rel.html"),
@@ -86,6 +86,9 @@ fn reference_pages_are_compared_pixel_by_pixel() {
             ("floor", "fail"),
             // styled for the 800px viewport the page is laid out in
             ("viewport", "pass"),
+            // after an `==` match, wptrunner compares that reference with
+            // the `!=` one exactly, not the test page under the allowance
+            ("ne-after-eq", "pass"),
         ]
     );
     // a page of one color is noted, so a pass on it is told apart

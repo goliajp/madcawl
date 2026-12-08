@@ -47,8 +47,13 @@ impl ShotRequest {
         let area = match (f.get_num(tag::SCOPE).unwrap_or(1), f.get_str(tag::REF)) {
             (2, Some(r)) if !r.trim().is_empty() => Area::Element(r.trim().to_owned()),
             (2, _) => return Err("an element screenshot needs a ref".into()),
-            (0, _) => Area::Page,
-            (1, _) => Area::Viewport,
+            (0 | 1, Some(_)) => {
+                return Err(
+                    "a ref takes one element; only an element screenshot carries one".into(),
+                );
+            }
+            (0, None) => Area::Page,
+            (1, None) => Area::Viewport,
             (n, _) => return Err(format!("unknown screenshot scope {n}")),
         };
         let hundredths = f.get_num(tag::SCALE).unwrap_or(100);
@@ -278,6 +283,21 @@ mod tests {
             ShotRequest::from_frame(&Frame::new(kind::SCREENSHOT).num(tag::SCALE, 500)).is_err()
         );
         assert!(ShotRequest::from_frame(&Frame::new(kind::SCREENSHOT).num(tag::SCOPE, 3)).is_err());
+        // a ref is taken only with the element scope, never dropped
+        for scope in [Some(0), Some(1), None] {
+            for r in ["e3", ""] {
+                let f = Frame::new(kind::SCREENSHOT).str(tag::REF, r);
+                let f = match scope {
+                    Some(s) => f.num(tag::SCOPE, s),
+                    None => f,
+                };
+                let e = ShotRequest::from_frame(&f).unwrap_err();
+                assert!(
+                    e.contains("only an element screenshot"),
+                    "{scope:?} {r:?}: {e}"
+                );
+            }
+        }
         let f = Frame::new(kind::SCREENSHOT).str(tag::FILE, " a.png ");
         assert_eq!(
             ShotRequest::from_frame(&f).unwrap().file.as_deref(),

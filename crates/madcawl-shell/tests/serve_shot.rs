@@ -151,3 +151,83 @@ fn bad_screenshot_requests_are_errors() {
     let (text, err, _) = shot(&mut m, r#"{"page":"p999"}"#);
     assert!(err && text.contains("no such page"), "{text}");
 }
+
+#[test]
+fn a_saved_picture_whose_reply_fails_leaves_no_file() {
+    let mut f = Fixture::new();
+    let dl = f.dir.join("dl");
+    f.config.downloads = Some(dl.clone());
+    // room for the page's open reply, not for a screenshot reply that
+    // names where its picture went
+    f.config.max_reply = 300;
+    f.start();
+    let mut m = f.mcp();
+    let p = open(&mut m, &f);
+    let (text, err, png) = shot(
+        &mut m,
+        &format!(r#"{{"page":"{p}","file":"late","marks":true}}"#),
+    );
+    assert!(err && png.is_none(), "{text}");
+    assert!(text.contains("more than the 300"), "{text}");
+    let left: Vec<_> = walk(&dl);
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// The files below `d`, if it is there.
+fn walk(d: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let Ok(rd) = std::fs::read_dir(d) else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .flat_map(|e| match e.file_type().unwrap().is_dir() {
+            true => walk(&e.path()),
+            false => vec![e.path()],
+        })
+        .collect()
+}
+
+#[test]
+fn the_host_refuses_a_ref_without_the_element_scope() {
+    use madcawl_agent::{Frame, kind, tag};
+    use madcawl_shell::serve::code;
+    use serve_fixture::{EncodeVec as _, exchange};
+    let f = Fixture::new();
+    f.start();
+    let mut s = std::os::unix::net::UnixStream::connect(&f.config.socket).unwrap();
+    let opened = exchange(
+        &mut s,
+        &Frame::new(kind::OPEN).str(tag::URL, &f.page()).encode_vec(),
+    );
+    let page = opened.get_num(tag::PAGE).expect("the page opened");
+    for scope in [0, 1] {
+        let r = exchange(
+            &mut s,
+            &Frame::new(kind::SCREENSHOT)
+                .num(tag::PAGE, page)
+                .num(tag::SCOPE, scope)
+                .str(tag::REF, "e1")
+                .encode_vec(),
+        );
+        let text = r.get_str(tag::TEXT).unwrap_or("");
+        assert_eq!(
+            (r.kind, r.get_num(tag::CODE)),
+            (kind::ERROR, Some(code::BAD_REQUEST)),
+            "{text}"
+        );
+        assert!(text.contains("only an element screenshot"), "{text}");
+    }
+    let r = exchange(
+        &mut s,
+        &Frame::new(kind::SCREENSHOT)
+            .num(tag::PAGE, page)
+            .num(tag::SCOPE, 2)
+            .str(tag::REF, "e1")
+            .encode_vec(),
+    );
+    assert_ne!(
+        (r.kind, r.get_num(tag::CODE)),
+        (kind::ERROR, Some(code::BAD_REQUEST)),
+        "the element scope still takes a ref: {:?}",
+        r.get_str(tag::TEXT)
+    );
+}
