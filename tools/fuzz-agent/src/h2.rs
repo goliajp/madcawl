@@ -85,10 +85,12 @@ pub fn corpus() -> Vec<Vec<u8>> {
     dyn_block.extend(std::iter::repeat_n(0xbe, 64));
     frame::encode_frame(frame::TYPE_HEADERS, FLAG_END_HEADERS, 5, &dyn_block, &mut e);
     frame::encode_frame(frame::TYPE_HEADERS, FLAG_END_HEADERS | FLAG_END_STREAM, 7, &[0x88, 0xbe, 0x20], &mut e);
-    // a server that pings past the bound on unanswered replies
+    // a server that pings as much as an input may hold; inputs stop at
+    // 64 KiB, so one PING ack per PING stays just under `MAX_REPLIES`
+    // (the unit tests take the flood past it)
     let mut f = Vec::new();
     settings(&[], &mut f);
-    for i in 0..MAX_REPLIES / 17 + 64 {
+    for i in 0..(MAX_REPLIES - 9) / 17 {
         frame::encode_frame(frame::TYPE_PING, 0, 0, &(i as u64).to_be_bytes(), &mut f);
     }
     vec![a, b, c, d, e, f]
