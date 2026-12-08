@@ -31,9 +31,14 @@ unsafe extern "C" {
 /// The network process on `profile`, and the host's end of its control
 /// channel, which the child gets as descriptor 3.
 fn netd(socket: &Path, profile: &Path) -> (Child, UnixStream) {
+    netd_from(socket, profile, "")
+}
+
+/// [`netd`], started by a shell that first runs `prelude`.
+fn netd_from(socket: &Path, profile: &Path, prelude: &str) -> (Child, UnixStream) {
     let (host, theirs) = UnixStream::pair().unwrap();
     host.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    let script = "exec \"$0\" --socket \"$1\" --profile \"$2\" --control-fd 3 3<&0 0</dev/null";
+    let script = format!("{prelude}exec \"$0\" --socket \"$1\" --profile \"$2\" --control-fd 3 3<&0 0</dev/null");
     let child = Command::new("/bin/sh")
         .args(["-c".as_ref(), script.as_ref(), env!("CARGO_BIN_EXE_madcawl-netd").as_ref(), socket.as_os_str(), profile.as_os_str()])
         .stdin(Stdio::from(OwnedFd::from(theirs)))
@@ -62,7 +67,11 @@ fn signal(mut child: Child, sig: i32) -> std::process::ExitStatus {
         if let Some(st) = child.try_wait().unwrap() {
             return st;
         }
-        assert!(Instant::now() < deadline, "the network process did not stop");
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("the network process did not stop");
+        }
         std::thread::sleep(Duration::from_millis(20));
     }
 }
@@ -242,7 +251,9 @@ fn changes_are_saved_soon_and_only_when_a_persistent_cookie_changed() {
 fn a_hangup_saves_the_cookies_changed_in_the_last_second() {
     let origin = site();
     let (sock, dir) = (temp_path("s"), temp_path("profile"));
-    let (netd, mut control) = netd(&sock, &dir);
+    // started with the stop signals ignored, as under nohup: an ignored
+    // action outlives exec and would discard the hangup
+    let (netd, mut control) = netd_from(&sock, &dir, "trap '' HUP INT TERM; ");
     let mut host = hello(&sock, &register(&mut control, None));
     assert_eq!(log_in(&mut host, &origin).0, 200);
     drop(host);
