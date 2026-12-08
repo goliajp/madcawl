@@ -16,7 +16,7 @@ use std::time::Instant;
 /// How a request reaches its origin.
 pub enum Route<'a> {
     /// over this HTTP/2 connection
-    H2(Arc<h2::Conn>),
+    H2(h2::Held),
     /// the origin's protocol is not known, or was HTTP/2 and it has no
     /// connection: this request opens one while the others wait (see
     /// `adopt`, `learn` and `Opening::failed`)
@@ -64,7 +64,7 @@ impl Pool {
         let route = loop {
             s.sweep_h2(self.limits().idle_timeout);
             if let Some(c) = s.h2.get(key) {
-                break Ok(Route::H2(c.clone()));
+                break Ok(Route::H2(h2::Conn::hold(c)));
             }
             let first = key.tls && s.known.get(key) != Some(&false) && !s.idle.contains_key(key);
             if !first || waited.as_ref().is_some_and(|o| o.failed.load(Ordering::SeqCst)) {

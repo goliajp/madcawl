@@ -44,6 +44,7 @@ pub(super) fn start(mut stream: Stream) -> Result<Conn, NetError> {
         closing: false,
         gone: false,
         idle_since: Some(Instant::now()),
+        held: 0,
         last_heard: Instant::now(),
         on_change: None,
     };

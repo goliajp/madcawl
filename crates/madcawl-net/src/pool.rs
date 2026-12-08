@@ -267,3 +267,6 @@ impl Pool {
         drop(slot);
     }
 }
+
+#[cfg(test)]
+mod tests;
