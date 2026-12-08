@@ -45,6 +45,15 @@ fn frame_types(out: &[u8]) -> Vec<(u8, u32)> {
 }
 
 #[test]
+fn our_settings_turn_off_rfc7540_priorities() {
+    let c = Core::new();
+    let (f, _) = try_decode_frame(&c.out[super::core::PREFACE.len()..], 1 << 24).unwrap().unwrap();
+    assert_eq!(f.ty, TYPE_SETTINGS);
+    let pairs = grpcx_h2::frame::parse_settings(&f.payload).unwrap();
+    assert!(pairs.contains(&(0x9, 1)), "{pairs:?}");
+}
+
+#[test]
 fn the_server_must_start_with_settings() {
     let mut c = Core::new();
     c.out.clear();

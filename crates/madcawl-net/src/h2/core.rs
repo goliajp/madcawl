@@ -51,6 +51,9 @@ pub(super) const MAX_WINDOW: i64 = (1 << 31) - 1;
 pub(super) const SETTINGS_MAX_CONCURRENT_STREAMS: u16 = 0x3;
 pub(super) const SETTINGS_MAX_FRAME_SIZE: u16 = 0x5;
 const SETTINGS_MAX_HEADER_LIST_SIZE: u16 = 0x6;
+/// RFC 9218: the client sends no RFC 7540 priority signals, only the
+/// `priority` header
+pub(super) const SETTINGS_NO_RFC7540_PRIORITIES: u16 = 0x9;
 
 pub mod code {
     pub const NO_ERROR: u32 = 0x0;
@@ -159,6 +162,7 @@ impl Core {
                 (SETTINGS_ENABLE_PUSH, 0),
                 (SETTINGS_INITIAL_WINDOW_SIZE, STREAM_WINDOW),
                 (SETTINGS_MAX_HEADER_LIST_SIZE, MAX_HEAD as u32),
+                (SETTINGS_NO_RFC7540_PRIORITIES, 1),
             ],
             &mut settings,
         );
