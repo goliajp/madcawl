@@ -20,6 +20,7 @@ use madcawl_css::style::LinkKey;
 use madcawl_dom::Dom;
 use madcawl_html::Encoding;
 use madcawl_net::Url;
+use madcawl_net::fetch::Destination;
 use madcawl_net::wire::{Frame, kind, tag};
 
 use super::loader::Pending;
@@ -265,7 +266,12 @@ pub(crate) fn initiator(doc: &str) -> String {
 /// with credentials, as an element's own load is; the network service
 /// sends no cookies with one to another site.
 pub(crate) fn subresource(url: &str, doc: &str) -> Frame {
-    Frame::new(kind::FETCH).str(tag::URL, url).str(tag::INITIATOR, &initiator(doc)).num(tag::CREDENTIALS, 1).num(tag::MODE, 0)
+    Frame::new(kind::FETCH)
+        .str(tag::URL, url)
+        .str(tag::INITIATOR, &initiator(doc))
+        .num(tag::CREDENTIALS, 1)
+        .num(tag::MODE, 0)
+        .num(tag::DESTINATION, Destination::Script.wire())
 }
 
 #[cfg(test)]
@@ -276,5 +282,13 @@ mod tests {
     fn a_subresource_initiator_has_no_query() {
         let u = Url::parse("http://127.0.0.1:8/gate?user=al&pin=s3cret#top").unwrap();
         assert_eq!(initiator(u.as_str()), "http://127.0.0.1:8/gate");
+    }
+
+    #[test]
+    fn a_script_and_a_sheet_name_their_destination() {
+        let d = |f: Frame| f.get_num(tag::DESTINATION).and_then(Destination::from_wire);
+        assert_eq!(d(subresource("https://a.test/s.js", "https://a.test/")), Some(Destination::Script));
+        let sheet = super::super::sheet_fetch::sheet_request(madcawl_css::style::Cors::None, "https://a.test/s.css", "https://a.test/");
+        assert_eq!(d(sheet), Some(Destination::Style));
     }
 }

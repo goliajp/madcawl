@@ -8,8 +8,8 @@
 //! fetched in no-cors mode whatever it carries: it is the user's, and
 //! only the host may make one.
 
-use madcawl_net::fetch::{Credentials, Mode};
-use madcawl_net::wire::{Frame, tag};
+use madcawl_net::fetch::{Credentials, Destination, Mode};
+use madcawl_net::wire::{Frame, NESTED_NAVIGATION, tag};
 
 /// The strictest of the frame's values for `t`, each mapped to its rank
 /// by `rank`; `none` when it has none.
@@ -41,6 +41,22 @@ pub(crate) fn mode_of(frame: &Frame, navigation: bool) -> Result<Mode, &'static 
     };
     let r = strictest(frame, tag::MODE, rank, 1, "a mode value other than 0, 1 and 2")?;
     Ok(if navigation { Mode::NoCors } else { [Mode::SameOrigin, Mode::Cors, Mode::NoCors][usize::from(r)] })
+}
+
+/// The frame's destination for its `navigation` value: a navigation's
+/// is its document whatever the frame says, and any other request may
+/// name any destination but a document's.
+pub(crate) fn destination_of(frame: &Frame, navigation: u64) -> Result<Destination, &'static str> {
+    match navigation {
+        0 => match frame.get_num(tag::DESTINATION).map(Destination::from_wire) {
+            None => Ok(Destination::Empty),
+            Some(Some(Destination::Document | Destination::Iframe)) => Err("a document's destination on a request that is not a navigation"),
+            Some(Some(d)) => Ok(d),
+            Some(None) => Err("an unknown destination"),
+        },
+        NESTED_NAVIGATION => Ok(Destination::Iframe),
+        _ => Ok(Destination::Document),
+    }
 }
 
 /// The wire value of a credentials mode.

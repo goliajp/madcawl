@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 use madcawl_net::Url;
 pub use madcawl_net::fetch::{Credentials, Mode, Redirect};
+use madcawl_net::fetch::Destination;
 use madcawl_net::wire::{Frame, kind, tag};
 
 use super::loader::{Loader, Pending, Stage};
@@ -150,7 +151,8 @@ impl Scripting {
                 .str(tag::INITIATOR, &f.initiator.as_deref().map_or_else(|| OPAQUE.to_owned(), initiator))
                 .num(tag::CREDENTIALS, credentials)
                 .num(tag::MODE, mode)
-                .num(tag::REDIRECT, redirect);
+                .num(tag::REDIRECT, redirect)
+                .num(tag::DESTINATION, destination(f.what).wire());
             for (n, v) in &f.headers {
                 frame = frame.header(n, v);
             }
@@ -170,5 +172,15 @@ impl Scripting {
             self.page.fetch_done(id, p.into_response());
         }
         Ok(())
+    }
+}
+
+/// The destination of a script's request of kind `what`; `fetch()` and
+/// XMLHttpRequest have none.
+fn destination(what: &str) -> Destination {
+    match what {
+        "worker" => Destination::Worker,
+        "module" => Destination::Script,
+        _ => Destination::Empty,
     }
 }
