@@ -147,3 +147,20 @@ fn a_connection_sent_away_before_adoption_is_not_routed_to() {
     assert_eq!(pool.h2_count(), 0);
     until(|| pool.total() == 0);
 }
+
+#[test]
+fn requests_waiting_for_room_take_it_in_arrival_order() {
+    let pool = Pool::new(PoolLimits { max_total: 1, ..PoolLimits::default() });
+    let (x, y, z) = (key(false, "x"), key(false, "y"), key(false, "z"));
+    let Ok(Checkout::Slot(held, None)) = pool.checkout(&x, soon(), None, true) else { panic!("x takes the only room") };
+    std::thread::scope(|s| {
+        // the slot stays taken until the thread is joined
+        let first = s.spawn(|| pool.checkout(&y, Instant::now() + Duration::from_secs(10), None, false));
+        until(|| pool.waiting() == 1);
+        drop(held);
+        // arrives while y, woken, has not taken the room yet: behind it
+        let later = pool.checkout(&z, soon(), None, false);
+        assert!(matches!(later, Err(NetError::Deadline)), "z took the room y waited for");
+        assert!(matches!(first.join().unwrap(), Ok(Checkout::Slot(..))));
+    });
+}

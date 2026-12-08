@@ -38,8 +38,9 @@ pub(super) struct State {
     pub known: HashMap<Key, bool>,
     /// origins whose first connection one request is opening
     pub opening: HashMap<Key, Arc<Opener>>,
-    /// requests waiting for room under `max_total`
-    pub room: Vec<Arc<Condvar>>,
+    /// requests waiting for room under `max_total`, front first: room
+    /// goes to them in arrival order
+    pub room: VecDeque<Arc<Condvar>>,
 }
 
 /// Origins whose protocol is remembered; past it the memory starts over.
@@ -161,7 +162,32 @@ impl State {
 
     /// Whether one more connection fits under `max_total`, closing the
     /// least recently used idle one if that makes it fit.
-    pub fn make_room(&mut self, max_total: usize, gone: &mut Vec<Stream>) -> bool {
+    fn make_room(&mut self, max_total: usize, gone: &mut Vec<Stream>) -> bool {
         self.total() < max_total || self.evict_lru(gone)
+    }
+
+    /// Whether the request waiting on `turn` may open a connection now:
+    /// when no request that waited for room before it still waits and
+    /// `make_room` makes it fit. Otherwise it waits for room behind the
+    /// others, if it did not already.
+    pub fn take_room(&mut self, turn: &Arc<Condvar>, max_total: usize, gone: &mut Vec<Stream>) -> bool {
+        let first = self.room.front().is_none_or(|f| Arc::ptr_eq(f, turn));
+        if first && self.make_room(max_total, gone) {
+            self.leave_room(turn);
+            return true;
+        }
+        if !self.room.iter().any(|t| Arc::ptr_eq(t, turn)) {
+            self.room.push_back(turn.clone());
+        }
+        false
+    }
+
+    /// `turn` waits for room no more; the next waiter may take it.
+    pub fn leave_room(&mut self, turn: &Arc<Condvar>) {
+        let was_first = self.room.front().is_some_and(|f| Arc::ptr_eq(f, turn));
+        self.room.retain(|t| !Arc::ptr_eq(t, turn));
+        if was_first {
+            self.wake_room();
+        }
     }
 }

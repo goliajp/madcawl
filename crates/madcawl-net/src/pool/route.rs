@@ -73,18 +73,16 @@ impl Pool {
             let existing = s.opening.get(key).cloned();
             let cv = match existing {
                 Some(o) => {
+                    s.leave_room(&room);
                     waited = Some(o.clone());
                     o
                 }
-                None if s.make_room(self.limits().max_total, &mut gone) => {
+                None if s.take_room(&room, self.limits().max_total, &mut gone) => {
                     let opener = Arc::new(Opener::default());
                     s.opening.insert(key.clone(), opener.clone());
                     break Ok(Route::Open(Opening { pool: self, key: key.clone(), opener }));
                 }
                 None => {
-                    if !s.room.iter().any(|t| Arc::ptr_eq(t, &room)) {
-                        s.room.push(room.clone());
-                    }
                     waited = None;
                     let left = deadline.saturating_duration_since(Instant::now());
                     if cancel.is_some_and(Cancel::is_cancelled) || left.is_zero() {
@@ -103,7 +101,7 @@ impl Pool {
             }
             s = cv.cv.wait_timeout(s, left).unwrap().0;
         };
-        s.room.retain(|t| !Arc::ptr_eq(t, &room));
+        s.leave_room(&room);
         drop(s);
         drop(gone);
         route
