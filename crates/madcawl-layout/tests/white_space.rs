@@ -6,7 +6,6 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 // every character of Menlo 10px is 6.0205px wide
 const CH: f32 = 6.0205;
@@ -15,7 +14,7 @@ fn rects(body: &str, ids: &[&str]) -> Vec<[f32; 4]> {
     let html = format!("<!doctype html><body style='margin:0;font:10px/20px Menlo'>{body}");
     let dom = parse(&html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     ids.iter().map(|id| rect(&mut l, &dom, id)).collect()
 }
 

@@ -18,6 +18,24 @@ pub fn style(dom: &Dom) -> Styles {
     style_document(dom, Device::default(), &mut |_| None)
 }
 
+/// The layout of `dom` in a viewport of `width` by `height`. Over madcawl-text's own faces it is given the
+/// system's faces and the families CoreText gives the generic families, as the system gives CoreText its
+/// fonts, so that the same page lays out over the same faces either way.
+pub fn layout<'d>(dom: &'d Dom, styles: &'d Styles, width: f32, height: f32) -> Layout<'d> {
+    #[allow(unused_mut)]
+    let mut l = Layout::new(dom, styles, width, height);
+    #[cfg(all(target_os = "macos", feature = "own"))]
+    madcawl_text::system::add_system(&mut l.shaper().fonts).expect("the system's faces");
+    l
+}
+
+// madcawl-text's own faces built in without this crate's `own` would be given no fonts
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+const _: () = assert!(
+    madcawl_text::CORE_TEXT,
+    "madcawl-text's own faces are built in: enable madcawl-layout's `own` so that they are given fonts"
+);
+
 /// The element whose `id` is `id`.
 pub fn by_id(dom: &Dom, id: &str) -> NodeId {
     dom.descendants(dom.document())
@@ -59,8 +77,8 @@ pub fn all_rects(l: &mut Layout, dom: &Dom) -> Vec<(String, Option<[f32; 4]>)> {
 pub fn same_without_reuse(html: &str, width: f32, height: f32) {
     let dom = parse(html);
     let st = style(&dom);
-    let mut on = Layout::new(&dom, &st, width, height);
-    let mut off = Layout::new(&dom, &st, width, height);
+    let mut on = layout(&dom, &st, width, height);
+    let mut off = layout(&dom, &st, width, height);
     off.set_reuse(false);
     let (a, b) = (all_rects(&mut on, &dom), all_rects(&mut off, &dom));
     // a probe that lays nothing out, or reuses anyway, would compare nothing

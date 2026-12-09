@@ -1,13 +1,12 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn check(html: &str, want: &[(&str, [f32; 4])]) {
     same_without_reuse(html, 1280.0, 800.0);
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     for (id, r) in want {
         assert_eq!(rect(&mut l, &dom, id), *r, "#{id}");
     }
@@ -109,7 +108,7 @@ fn display_none_and_contents() {
     same_without_reuse(html, 1280.0, 800.0);
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(l.border_box(by_id(&dom, "n")), None);
     assert_eq!(l.border_box(by_id(&dom, "x")), None);
     assert_eq!(l.border_box(by_id(&dom, "c")), None);
@@ -144,7 +143,7 @@ fn absolute_boxes_after_blocks_take_their_static_position() {
         same_without_reuse(html, 1280.0, 800.0);
         let dom = parse(html);
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         let r = rect(&mut l, &dom, id);
         [r[0], r[1]]
     };

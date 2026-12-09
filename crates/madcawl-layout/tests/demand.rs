@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use madcawl_dom::NodeId;
-use madcawl_layout::{Au, Layout, MAX_DEPTH};
+use madcawl_layout::{Au, MAX_DEPTH};
 use madcawl_str::DomString;
 
 const PAGE: &str =
@@ -12,7 +12,7 @@ const PAGE: &str =
 fn a_windowless_page_lays_out_only_when_geometry_is_asked_for() {
     let dom = parse(PAGE);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     // nobody has asked: no boxes, no layout
     assert!(!l.has_boxes());
     assert_eq!(l.runs(), 0);
@@ -31,7 +31,7 @@ fn a_windowless_page_lays_out_only_when_geometry_is_asked_for() {
 fn unchanged_boxes_reuse_their_last_fragments() {
     let dom = parse(PAGE);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let before = l.fragments().expect("laid out").frag.clone();
     let laid = l.counters().laid;
     let d = by_id(&dom, "d");
@@ -84,7 +84,7 @@ fn deep_of(depth: usize, style: Option<&[u8]>) -> madcawl_dom::Dom {
 fn a_tree_deeper_than_the_cap_lays_out_without_overflowing() {
     let dom = deep(20_000);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let root = l.fragments().expect("laid out").frag.clone();
     // the text below the cap still makes a line
     assert!(root.size.h > Au::ZERO);
@@ -104,7 +104,7 @@ fn deep_inline_blocks_and_floats_stay_within_the_stack() {
     ] {
         let dom = deep_of(5_000, Some(v));
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         assert!(l.fragments().is_some());
     }
 }
@@ -116,7 +116,7 @@ fn huge_lengths_saturate() {
          <div id=b style='height:1e30px'></div><div id=c style='width:-1e30px;margin-left:1e30px'></div>",
     );
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let root = l.fragments().expect("laid out").frag.clone();
     assert_eq!(root.size.h, Au::MAX);
     assert!(l.border_box(by_id(&dom, "c")).is_some());

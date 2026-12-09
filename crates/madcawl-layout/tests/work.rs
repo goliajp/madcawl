@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use madcawl_layout::{Counters, Layout};
+use madcawl_layout::Counters;
 
 // without reuse nested flex containers take time exponential in their depth: the differential check runs on
 // a shallower copy
@@ -13,7 +13,7 @@ const SHALLOW: usize = 8;
 fn counters(html: &str) -> Counters {
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert!(l.fragments().is_some());
     l.counters()
 }

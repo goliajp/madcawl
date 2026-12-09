@@ -32,7 +32,7 @@ fn loaded_images_take_their_natural_size() {
         .iter()
         .map(|id| (by_id(&dom, id), (40, 20)))
         .collect();
-    let mut l = Layout::new(&dom, &st, 800.0, 600.0).with_images(sizes);
+    let mut l = layout(&dom, &st, 800.0, 600.0).with_images(sizes);
     let size = |l: &mut Layout, id| {
         let r = rect(l, &dom, id);
         (r[2], r[3])
@@ -56,7 +56,7 @@ fn loaded_images_take_their_natural_size() {
     assert_eq!(l.content_inset(by_id(&dom, "broken")), None);
 
     // one that did not load is laid out as with no images at all
-    let mut none = Layout::new(&dom, &st, 800.0, 600.0);
+    let mut none = layout(&dom, &st, 800.0, 600.0);
     assert_eq!(
         rect(&mut l, &dom, "broken")[2..],
         rect(&mut none, &dom, "broken")[2..]
@@ -83,7 +83,7 @@ fn replaced_elements_with_internal_table_displays_are_inline() {
             .iter()
             .map(|id| (by_id(&dom, id), (40, 20)))
             .collect();
-        let mut l = Layout::new(&dom, &st, 800.0, 600.0).with_images(sizes);
+        let mut l = layout(&dom, &st, 800.0, 600.0).with_images(sizes);
         ["a", "b", "c", "d"].map(|id| rect(&mut l, &dom, id))
     };
     let inline = rects("inline");

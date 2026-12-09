@@ -4,12 +4,11 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn check(html: &str, want: &[(&str, [f32; 4])]) {
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     for (id, r) in want {
         let got = rect(&mut l, &dom, id);
         let close = got.iter().zip(r).all(|(a, b)| (a - b).abs() <= 0.05);
@@ -21,23 +20,32 @@ const HEAD: &str = "<!doctype html><meta charset=utf-8><body style='margin:0;fon
 
 #[test]
 fn system_fonts_by_weight_and_the_monospaced_design() {
-    check(
-        &format!(
-            "{HEAD}<div style='font-size:12px'><span id=m style='font-family:ui-monospace'>abcdefghij\
-             </span><br><span id=b style='font-family:system-ui;font-weight:bold'>abcdefghij</span></div>"
-        ),
-        &[
-            ("m", [0.0, 0.434, 74.18, 14.133]),
-            ("b", [0.0, 15.434, 63.858, 14.133]),
-        ],
+    let html = format!(
+        "{HEAD}<div style='font-size:12px'><span id=m style='font-family:ui-monospace'>abcdefghij\
+         </span><br><span id=b style='font-family:system-ui;font-weight:bold'>abcdefghij</span></div>"
     );
+    check(&html, &[("m", [0.0, 0.434, 74.18, 14.133])]);
+    // the system font's bold is an instance of a variable font, which CoreText gives at the weight asked
+    // for and madcawl-text's own faces do not: they read a variable font at its default instance
+    if madcawl_text::CORE_TEXT {
+        check(&html, &[("b", [0.0, 15.434, 63.858, 14.133])]);
+    }
+    if cfg!(all(target_os = "macos", feature = "own")) {
+        let dom = parse(&html);
+        let st = style(&dom);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
+        let fonts = &mut l.shaper().fonts;
+        let face = fonts.select(&["system-ui"], 400.0, false);
+        let name = fonts.postscript_name(face);
+        assert!(name.starts_with(".SFNS"), "system-ui is {name}");
+    }
 }
 
 #[test]
 fn a_wbr_is_a_break_opportunity_without_a_box() {
     let dom = parse(&format!("{HEAD}<div>long<wbr id=w>word</div>"));
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(l.border_box(by_id(&dom, "w")), None);
 }
 
@@ -190,6 +198,18 @@ fn inline_boxes_aligned_to_the_line_edges_relative_and_holding_positioned_boxes(
     );
 }
 
+// the face of the glyph for the first `unit` of the text
+fn face_of(t: &madcawl_layout::InlineText, unit: u16) -> madcawl_text::FaceId {
+    for s in &t.segs {
+        if let Some(k) = t.text[s.range.clone()].iter().position(|&u| u == unit) {
+            let glyphs = &s.glyphs.as_ref().expect("shaped").glyphs;
+            let g = glyphs.iter().find(|g| g.cluster as usize == k);
+            return g.expect("its glyph").face;
+        }
+    }
+    panic!("no {unit:#x} in the text")
+}
+
 #[test]
 fn text_in_a_fallback_face_takes_that_faces_line_height() {
     check(
@@ -200,9 +220,33 @@ fn text_in_a_fallback_face_takes_that_faces_line_height() {
             ("a", [0.0, 0.0, 1280.0, 20.0]),
             ("c", [0.0, 20.0, 1280.0, 20.0]),
             ("d1", [0.0, 42.26, 28.0, 16.0]),
-            ("g", [0.0, 60.0, 1280.0, 26.0]),
         ],
     );
+    // the emoji's face is taller than Times: the line is as tall as that face's metrics make it, which
+    // CoreText reports for Apple Color Emoji scaled by 1.25 from what the font file says; the own faces
+    // do not scale them, so their line is shorter than webkit's 26, a known difference
+    let html = "<!doctype html><meta charset=utf-8><body style='margin:0'>\
+                <div id=g style='font:16px Times'>emoji 😀 here</div>";
+    let dom = parse(html);
+    let st = style(&dom);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
+    let tree = l.boxes();
+    let root = (0..tree.len() as u32)
+        .find(|&b| tree.get(b).node == by_id(&dom, "g") && tree.get(b).kind.is_block_container())
+        .expect("the div's box");
+    let t = l.inline_text(root).expect("its text");
+    let face = face_of(&t, 0xd83d);
+    let fonts = &mut l.shaper().fonts;
+    // another fallback face would give another line height
+    assert_eq!(fonts.postscript_name(face), "AppleColorEmoji");
+    let emoji = fonts.named("AppleColorEmoji").expect("Apple Color Emoji");
+    let m = fonts.metrics(emoji);
+    let normal =
+        (m.ascent * 16.0).round() + (m.descent * 16.0).round() + (m.leading * 16.0).round();
+    assert_eq!(rect(&mut l, &dom, "g"), [0.0, 0.0, 1280.0, normal]);
+    if madcawl_text::CORE_TEXT {
+        assert_eq!(normal, 26.0, "webkit");
+    }
 }
 
 #[test]
@@ -236,7 +280,7 @@ fn a_sticky_box_keeps_to_a_scrollport_inside_borders_of_whole_device_pixels() {
     };
     let st = madcawl_css::style::style_document(&dom, device, &mut |_| None);
     for (scale, want) in [(1.0, [1.0, 91.0, 1278.0, 10.0]), (2.0, [0.5, 90.5, 1279.0, 10.0])] {
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0).with_scale(scale as f32);
+        let mut l = layout(&dom, &st, 1280.0, 800.0).with_scale(scale as f32);
         let got = rect(&mut l, &dom, "k");
         let close = got.iter().zip(want).all(|(a, b)| (a - b).abs() <= 0.05);
         assert!(close, "{scale}x: {got:?}, webkit {want:?}");

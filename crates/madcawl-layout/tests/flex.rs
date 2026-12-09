@@ -3,13 +3,12 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn check(html: &str, want: &[(&str, [f32; 4])]) {
     same_without_reuse(html, 1280.0, 800.0);
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     for (id, r) in want {
         let got = rect(&mut l, &dom, id);
         let close = got.iter().zip(r).all(|(a, b)| (a - b).abs() <= 0.02);
@@ -125,7 +124,7 @@ fn anonymous_items_take_no_edges_of_their_container() {
         same_without_reuse(&html, 1280.0, 800.0);
         let dom = parse(&html);
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         let (q, a) = (rect(&mut l, &dom, "q"), rect(&mut l, &dom, "a"));
         assert!((q[0] - x - a[2]).abs() <= 0.02, "{css}: q {q:?}, aaa {a:?}");
         assert!(a[2] > 20.0 && a[2] < 40.0, "{a:?}");
