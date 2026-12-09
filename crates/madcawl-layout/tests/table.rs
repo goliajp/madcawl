@@ -405,3 +405,36 @@ fn collapsed_borders_split_in_device_pixels() {
         }
     }
 }
+
+/// White space between table parts, and at either end of a table, row group or row next to one, is
+/// discarded even where `white-space` preserves it; beside other content it stays, in an anonymous cell.
+#[test]
+fn white_space_between_table_parts_is_discarded_whatever_white_space_says() {
+    let rects = |html: &str, ids: &[&str]| {
+        let html = format!("<!doctype html><body style='margin:0;font:16px/20px Menlo;white-space:pre'>{html}");
+        let dom = parse(&html);
+        let st = style(&dom);
+        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        ids.iter().map(|id| rect(&mut l, &dom, id)).collect::<Vec<_>>()
+    };
+    let table = |ws: &str| {
+        format!(
+            "<div id=t style=display:table>{ws}<div id=r style=display:table-row>{ws}\
+             <div id=a style=display:table-cell>a</div>{ws}<div id=b style=display:table-cell>b</div>{ws}\
+             </div>{ws}</div><div id=o><span id=c style=display:table-cell>c</span>{ws}\
+             <span id=d style=display:table-cell>d</span></div>"
+        )
+    };
+    let ids = ["t", "r", "a", "b", "o", "c", "d"];
+    let bare = rects(&table(""), &ids);
+    assert_eq!(rects(&table("\n \t "), &ids), bare);
+    // the two cells in one anonymous table, side by side
+    assert_eq!(bare[5][1], bare[6][1]);
+    assert!(bare[6][0] > bare[5][0]);
+    // beside text that is not white space, white space is content
+    let kept = rects(
+        "<div style=display:table-row> x <div id=e style=display:table-cell>e</div></div>",
+        &["e"],
+    );
+    assert!(kept[0][0] > 0.0, "{kept:?}");
+}

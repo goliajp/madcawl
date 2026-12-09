@@ -1,9 +1,11 @@
 //! The anonymous table objects (CSS 2 17.2.1): a row's children that are not cells wrapped in an anonymous
 //! cell, a table's or row group's children that are not what it holds wrapped in an anonymous row, and runs
 //! of table-internal boxes outside a table wrapped in an anonymous table. Anonymous boxes are `AnonBlock`s
-//! of their parent's element; their table role is kept beside the box tree.
+//! of their parent's element; their table role is kept beside the box tree. Before that, white space the
+//! fixup of CSS Tables discards goes, whatever `white-space` says.
 
 use madcawl_css::style::{Display, Styles};
+use madcawl_dom::Dom;
 
 use crate::tree::{BoxNode, BoxTree, Kind, NONE};
 
@@ -133,6 +135,48 @@ fn fix_children(t: &mut BoxTree, p: u32, roles: &[Role], stray: impl Fn(Role) ->
     t.inline_children[p as usize] = false;
 }
 
+// an anonymous inline box of only white space: a text box, or text boxes an anonymous block wraps among
+// blocks
+fn blank(t: &BoxTree, dom: &Dom, b: u32) -> bool {
+    let white = |c: u32| {
+        t.get(c).kind == Kind::Text
+            && dom.text(t.get(c).node).is_none_or(|s| {
+                s.units()
+                    .all(|u| matches!(u, 0x20 | 0x09 | 0x0a | 0x0c | 0x0d))
+            })
+    };
+    match t.get(b).kind {
+        Kind::Text => white(b),
+        Kind::AnonBlock => t.children(b).all(white),
+        _ => false,
+    }
+}
+
+// drops the blank boxes CSS Tables 2.2.1 discards: between two table-internal or caption boxes, and first
+// or last in a tabular container with such a box or nothing beside them; the roles of what is left
+fn drop_blanks(t: &mut BoxTree, dom: &Dom, p: u32, tabular: bool, roles: Vec<Role>) -> Vec<Role> {
+    let non_root = |r: Role| !matches!(r, Role::Other | Role::Table);
+    let kids: Vec<u32> = t.children(p).collect();
+    let n = kids.len();
+    let gone = |k: usize| {
+        let prev = k.checked_sub(1).map(|i| roles[i]);
+        let next = roles.get(k + 1).copied();
+        let between = prev.is_some_and(non_root) && next.is_some_and(non_root);
+        let end = tabular
+            && (k == 0 || k + 1 == n)
+            && prev.is_none_or(non_root)
+            && next.is_none_or(non_root);
+        roles[k] == Role::Other && (between || end) && blank(t, dom, kids[k])
+    };
+    let keep: Vec<usize> = (0..n).filter(|&k| !gone(k)).collect();
+    if keep.len() == n {
+        return roles;
+    }
+    let kept: Vec<u32> = keep.iter().map(|&k| kids[k]).collect();
+    relink(t, p, &kept);
+    keep.iter().map(|&k| roles[k]).collect()
+}
+
 /// Tables nested deeper than this get no anonymous tables around their stray internal boxes, which lay out
 /// as blocks: it bounds the recursion of table layout as `MAX_DEPTH` bounds that of the elements, whose
 /// tables take four elements a level.
@@ -149,7 +193,7 @@ pub fn display(t: &BoxTree, styles: &Styles, b: u32) -> Option<Display> {
     .map(|s| s.display)
 }
 
-pub fn fix(t: &mut BoxTree, styles: &Styles) {
+pub fn fix(t: &mut BoxTree, dom: &Dom, styles: &Styles) {
     let display = |t: &BoxTree, b: u32| display(t, styles, b);
     let any = (0..t.len() as u32).any(|b| role(t, b, |x| display(t, x)) != Role::Other);
     if !any {
@@ -162,6 +206,8 @@ pub fn fix(t: &mut BoxTree, styles: &Styles) {
             .children(p)
             .map(|c| role(t, c, |x| display(t, x)))
             .collect();
+        let tabular = matches!(pr, Role::Table | Role::Group(_) | Role::Row);
+        let roles = drop_blanks(t, dom, p, tabular, roles);
         match pr {
             Role::Row => fix_children(t, p, &roles, |x| x != Role::Cell, Role::Cell),
             Role::Table => fix_children(t, p, &roles, |x| !x.proper(), Role::Row),
