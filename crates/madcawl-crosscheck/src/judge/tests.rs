@@ -263,3 +263,76 @@ fn nothing_below_where_comparing_stopped_counts_in_b_and_c() {
     );
     assert!(v.ratios.is_empty());
 }
+
+// the page with the paragraph's box (fragment 1) and its lines 10px lower, under the body's top, and the
+// reference's paragraph excluded
+fn lowered() -> (Page, Page) {
+    let mut o = page();
+    for x in &mut o.recs[1..6] {
+        x.rect[1] += 10.0;
+    }
+    o.nontext = vec![ir(-1, -1, 101, 101)];
+    let mut r = o.clone();
+    r.paras[0].faces = "LastResort".into();
+    (o, r)
+}
+
+#[test]
+fn a_holder_moving_sideways_stops_b_and_c_at_its_top() {
+    let (o, mut r) = lowered();
+    // a row above the paragraph's box differs
+    paint(&mut r, ir(0, 5, 100, 7), 0);
+    let v = judge(&o, &r, &lines());
+    assert_eq!(v.cut.as_ref().map(|c| c.y), Some(10.0));
+    assert_eq!(v.b.status, Status::Fail, "the body does not move: compared");
+    assert!(!v.raised_rows);
+    // the body shrinks to fit the excluded paragraph: B stops at its top
+    r.recs[0].rect[2] = 90.0;
+    let v = judge(&o, &r, &lines());
+    assert!(v.raised_rows && v.held_edges);
+    assert_eq!(
+        [v.a.status, v.b.status, v.c.status],
+        [Status::Excluded; 3],
+        "{v:?}"
+    );
+}
+
+#[test]
+fn a_bottom_reaching_below_the_cut_is_not_compared() {
+    let (o, mut r) = lowered();
+    // a fragment before the cut beside it (a table cell in the same row), taller in the reference
+    let mut beside = o.clone();
+    let cell = rec(Kind::Box, 1, 7, NONE, (0, 0), [60.0, 0.0, 40.0, 20.0]);
+    beside.recs.insert(1, cell);
+    r.recs.insert(1, cell);
+    r.recs[1].rect[3] = 30.0;
+    let v = judge(&beside, &r, &lines());
+    assert_eq!(v.cut.as_ref().map(|c| c.index), Some(3));
+    assert_eq!(v.a.status, Status::Excluded, "{}", v.a.why);
+    assert!(v.beside_cut && !v.held_edges && !v.raised_rows);
+    // its right edge is still compared
+    r.recs[1].rect[2] = 45.0;
+    let v = judge(&beside, &r, &lines());
+    assert!(v.a.why.contains("right edge"), "{}", v.a.why);
+}
+
+#[test]
+fn an_image_with_other_glyphs_cuts_at_its_line() {
+    // a line of the paragraph holding a text run and, after it in the walk, an image box sized by its
+    // alternative text (paragraph 9), whose glyphs differ
+    let mut o = page();
+    o.recs
+        .insert(4, rec(Kind::Box, 3, 8, 9, (0, 0), [80.0, 0.0, 20.0, 20.0]));
+    o.paras.push(Para {
+        id: 9,
+        faces: "Times-Roman".into(),
+        glyphs: 1,
+    });
+    let mut r = o.clone();
+    r.paras[1].glyphs = 2;
+    // the text run after the image on the line, which the walk puts before it, moves
+    r.recs[3].rect[0] = 5.0;
+    let v = judge(&o, &r, &lines());
+    assert_eq!(v.cut.as_ref().map(|c| c.index), Some(2));
+    assert_eq!(v.a.status, Status::Excluded, "{}", v.a.why);
+}

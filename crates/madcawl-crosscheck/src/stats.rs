@@ -21,6 +21,12 @@ pub struct Tally {
     pub breaks: u64,
     /// Pages whose fragment lists stop matching outside such a paragraph
     pub structure: u64,
+    /// Pages where A left out an edge sized by what lies past the cut that moved
+    pub held_edges: u64,
+    /// Pages where A left out an edge below the cut's top, of a fragment before it, that moved
+    pub beside_cut: u64,
+    /// Pages where B and C stopped above the cut, at a box holding it that moved
+    pub raised_rows: u64,
     /// C's ratios over every box with coverage
     pub all: Vec<u64>,
     /// C's ratios over the boxes whose own sum is above `floor / ratio`, where the share decides
@@ -35,6 +41,9 @@ impl Default for Tally {
             layers: [[0; 3]; 3],
             breaks: 0,
             structure: 0,
+            held_edges: 0,
+            beside_cut: 0,
+            raised_rows: 0,
             all: vec![0; BINS],
             large: vec![0; BINS],
         }
@@ -67,6 +76,9 @@ impl Tally {
                 self.structure += 1;
             }
         }
+        self.held_edges += u64::from(v.held_edges);
+        self.beside_cut += u64::from(v.beside_cut);
+        self.raised_rows += u64::from(v.raised_rows);
         for &(r, sum) in &v.ratios {
             self.all[bin(r)] += 1;
             if sum > large_from {
@@ -85,6 +97,9 @@ impl Tally {
         }
         self.breaks += o.breaks;
         self.structure += o.structure;
+        self.held_edges += o.held_edges;
+        self.beside_cut += o.beside_cut;
+        self.raised_rows += o.raised_rows;
         for (a, b) in self.all.iter_mut().zip(&o.all) {
             *a += b;
         }
@@ -98,7 +113,7 @@ impl Tally {
         let l = &self.layers;
         let join = |h: &[u64]| h.iter().map(u64::to_string).collect::<Vec<_>>().join(",");
         format!(
-            "#tally\t{} {} {} {} {} {} {} {} {} {} {} {} {}\t{}\t{}",
+            "#tally\t{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\t{}\t{}",
             self.pages,
             self.errors,
             l[0][0],
@@ -112,6 +127,9 @@ impl Tally {
             l[2][2],
             self.breaks,
             self.structure,
+            self.held_edges,
+            self.beside_cut,
+            self.raised_rows,
             join(&self.all),
             join(&self.large)
         )
@@ -132,7 +150,7 @@ impl Tally {
             (v.len() == BINS).then_some(v)
         };
         let (all, large) = (hist(f.next())?, hist(f.next())?);
-        if n.len() != 13 {
+        if n.len() != 16 {
             return None;
         }
         Some(Tally {
@@ -141,6 +159,9 @@ impl Tally {
             layers: [[n[2], n[3], n[4]], [n[5], n[6], n[7]], [n[8], n[9], n[10]]],
             breaks: n[11],
             structure: n[12],
+            held_edges: n[13],
+            beside_cut: n[14],
+            raised_rows: n[15],
             all,
             large,
         })
@@ -180,6 +201,9 @@ mod tests {
             b: l(Status::Pass),
             c: l(Status::Excluded),
             cut: None,
+            held_edges: true,
+            beside_cut: false,
+            raised_rows: false,
             ratios,
         }
     }
@@ -205,6 +229,7 @@ mod tests {
         m.merge(&back);
         assert_eq!(m.pages, 2);
         assert_eq!(m.errors, 4);
+        assert_eq!((m.held_edges, m.raised_rows), (2, 0));
         assert_eq!(m.all[10], 2);
         assert!(Tally::parse("#tally\t1 2").is_none());
     }

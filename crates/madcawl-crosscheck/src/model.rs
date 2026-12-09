@@ -18,7 +18,8 @@ pub struct Rec {
     pub depth: u16,
     /// The node's slot index; [`NONE`] for line boxes and anonymous boxes
     pub node: u32,
-    /// The paragraph (inline formatting context) a line or text run belongs to, else [`NONE`]
+    /// The paragraph (inline formatting context) a line or text run belongs to, or, for an image box
+    /// showing alternative text, the box's own (its text sizes it), else [`NONE`]
     pub para: u32,
     /// A text run's segments of its node's text: the first and how many
     pub segs: (u32, u32),

@@ -50,6 +50,10 @@ pub fn summary(files: &[String]) -> Result<(), String> {
         "cut at different line breaks {} at fragment lists out of step {}",
         t.breaks, t.structure
     );
+    println!(
+        "sized past the cut: A edges of holders left out that moved {} below the cut's top {} B and C rows stopped higher {}",
+        t.held_edges, t.beside_cut, t.raised_rows
+    );
     for (name, h) in [("all", &t.all), ("large", &t.large)] {
         let q = |v| quantile(h, v).map_or("-".to_owned(), |r| format!("{r:.3}"));
         println!(

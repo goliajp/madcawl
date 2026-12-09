@@ -9,8 +9,8 @@
 //!         text coverage, ink and non-text boxes), to compare the same build's pages across machines
 //!     madcawl-crosscheck compare --own <build> --reference <build> [--keep <dir>] [OPTIONS]
 //!         page paths on stdin; both builds started as `dump` with the same options, each page asked of
-//!         both and judged: a line a page on stdout (path, A, B, C, where comparing stopped, and what
-//!         failed first in each layer), then the tally (see `summary`)
+//!         both and judged: a line a page on stdout (path, A, B, C, where comparing stopped (fragment
+//!         index, top in CSS px, why), and what failed first in each layer), then the tally (see `summary`)
 //!     madcawl-crosscheck glyphs [OPTIONS]
 //!         page paths on stdin; each paragraph of each page as this build shapes it: its text, and its
 //!         glyphs as face and glyph id, to see why the two builds' glyphs differ
@@ -36,9 +36,9 @@ use std::io::{BufRead, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use madcawl_crosscheck::digest;
 use madcawl_crosscheck::dump::{Dumper, OWN, Setup, system};
 use madcawl_crosscheck::judge::{Lines, Status, judge};
-use madcawl_crosscheck::digest;
 use madcawl_crosscheck::stats::Tally;
 use madcawl_crosscheck::wire::{Head, write_head, write_page};
 
@@ -207,14 +207,21 @@ fn compare(o: Opts) -> Result<(), String> {
             None => "-".to_owned(),
             Some(c) if c.excluded.is_some() => {
                 format!(
-                    "excluded@{}: {}",
+                    "excluded@{} y {}: {}",
                     c.index,
+                    c.y,
                     c.excluded.as_deref().unwrap_or("")
                 )
             }
-            Some(c) if c.breaks => format!("breaks@{}", c.index),
-            Some(c) => format!("structure@{}", c.index),
+            Some(c) if c.breaks => format!("breaks@{} y {}", c.index, c.y),
+            Some(c) => format!("structure@{} y {}", c.index, c.y),
         };
+        let marks = [
+            (v.held_edges, " [holder edges left out]"),
+            (v.beside_cut, " [edges below the cut left out]"),
+            (v.raised_rows, " [rows raised]"),
+        ];
+        let cut = marks.iter().filter(|m| m.0).fold(cut, |c, m| c + m.1);
         writeln!(
             out,
             "{path}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",

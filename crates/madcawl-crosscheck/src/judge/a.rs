@@ -84,6 +84,18 @@ pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
                 })
                 .clone();
             if excluded.is_some() || differ {
+                // an image's alternative text sizes its box, which moves what follows it on its line;
+                // the line's text runs come before its atomic inlines in the walk, so the cut is at the
+                // line
+                let i = [&own.recs, &reference.recs]
+                    .into_iter()
+                    .map(|recs| line_of(recs, i))
+                    .fold(i, usize::min);
+                let top = [own.recs.get(i), reference.recs.get(i)]
+                    .into_iter()
+                    .flatten()
+                    .map(|x| x.rect[1])
+                    .fold(f32::INFINITY, f32::min);
                 // the box the paragraph's lines are in can be drawn higher than its first line: its
                 // borders and backgrounds, and inline boxes reaching above the line
                 let holder = [&own.recs, &reference.recs]
@@ -114,6 +126,18 @@ pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
     None
 }
 
+// for a box with a paragraph of its own (an image's alternative text), the line it is on; else `index`
+fn line_of(recs: &[Rec], index: usize) -> usize {
+    match recs.get(index) {
+        Some(r) if r.kind == Kind::Box && r.para != NONE => ancestors(recs, index)
+            .into_iter()
+            .rev()
+            .find(|&k| recs[k].kind == Kind::Line)
+            .unwrap_or(index),
+        _ => index,
+    }
+}
+
 // the fragments the one at `index` lies in, by the depths of the walk
 fn ancestors(recs: &[Rec], index: usize) -> Vec<usize> {
     let Some(target) = recs.get(index) else {
@@ -142,12 +166,58 @@ fn describe(r: &Rec) -> String {
     format!("{kind} of node {node}")
 }
 
-/// The first box that moves by more than the line allows, if any, as words.
-pub(super) fn boxes(
+/// The first row B and C do not compare when comparing stops at `cut`, CSS px: the cut's top, or higher, the
+/// top of a fragment holding the cut whose left or right edge moves by more than the line allows. Such a
+/// box is sized by what lies past the cut (a float, an inline block, a table cell, shrinking to fit an
+/// excluded paragraph), and its borders and backgrounds above the cut, and what is placed beside it,
+/// move with it. Whether it is raised so is returned as well.
+pub(super) fn first_row(own: &Page, reference: &Page, cut: &Cut, lines: &Lines) -> (f32, bool) {
+    let mut holders = ancestors(&own.recs, cut.index);
+    holders.extend(ancestors(&reference.recs, cut.index));
+    let mut top = cut.y;
+    for i in holders {
+        let (Some(o), Some(r)) = (own.recs.get(i), reference.recs.get(i)) else {
+            continue;
+        };
+        let moved = (o.rect[0] - r.rect[0]).abs() > lines.edge
+            || (o.rect[0] + o.rect[2] - r.rect[0] - r.rect[2]).abs() > lines.edge;
+        if moved {
+            top = top.min(o.rect[1]).min(r.rect[1]);
+        }
+    }
+    (top, top < cut.y)
+}
+
+/// A's verdict: the first box that moves by more than the line allows, if any, as words; and whether an
+/// edge left out (see [`boxes`]) moves by more: one of a fragment holding the cut, and one below the cut's
+/// top.
+pub(super) struct Boxes {
+    pub failure: Option<String>,
+    pub held: bool,
+    pub beside: bool,
+}
+
+/// The first box that moves by more than the line allows, if any, as words. Before the cut, what is sized
+/// or placed by what lies past it is not compared: the right and bottom edges of the fragments holding
+/// the cut, and, as B and C compare no row below the cut's top, a fragment whose top lies below it (in a
+/// table cell beside the cut one, aligned to its row's baseline) and the bottom edge of one reaching
+/// below it.
+pub(super) fn boxes(own: &Page, reference: &Page, cut: Option<&Cut>, lines: &Lines) -> Boxes {
+    let mut left_out = [false; 2];
+    let failure = first_moved(own, reference, cut, lines, &mut left_out);
+    Boxes {
+        failure,
+        held: left_out[0],
+        beside: left_out[1],
+    }
+}
+
+fn first_moved(
     own: &Page,
     reference: &Page,
     cut: Option<&Cut>,
     lines: &Lines,
+    left_out: &mut [bool; 2],
 ) -> Option<String> {
     let end = cut.map_or(own.recs.len(), |c| c.index);
     if let Some(c) = cut
@@ -180,14 +250,22 @@ pub(super) fn boxes(
             ]
         };
         let (eo, er) = (edges(o), edges(r));
-        // a fragment holding where comparing stopped is sized by what lies past it
-        let checked = if holders.binary_search(&i).is_ok() {
-            2
-        } else {
-            4
-        };
-        for k in 0..checked {
+        // a fragment holding where comparing stopped is sized by what lies past it; one lying below
+        // its top, in the rows B and C do not compare, is placed beside it (a table cell in its row),
+        // and the bottom of one reaching below its top is sized with it
+        let holder = holders.binary_search(&i).is_ok();
+        let row = cut.map_or(f32::INFINITY, |c| c.y);
+        let (under, reaching) = (eo[1].max(er[1]) > row, eo[3].max(er[3]) > row);
+        for k in 0..4 {
             let d = (eo[k] - er[k]).abs();
+            if holder && k >= 2 {
+                left_out[0] |= d > lines.edge;
+                continue;
+            }
+            if under || reaching && k == 3 {
+                left_out[1] |= d > lines.edge;
+                continue;
+            }
             if d > lines.edge {
                 const EDGE: [&str; 4] = ["left", "top", "right", "bottom"];
                 return Some(format!(
