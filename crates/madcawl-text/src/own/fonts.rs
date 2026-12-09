@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 const MATCHES: usize = 512;
 const FALLBACKS: usize = 1024;
+const UNCOVERED: usize = 1024;
 // directory levels below the one given that are searched for font files
 const MAX_DIR_DEPTH: u8 = 4;
 
@@ -28,6 +29,9 @@ pub struct Fonts {
     fallback_order: Vec<String>,
     pub(super) matches: Lru<u64, (MatchKey, FaceId)>,
     fallbacks: Lru<(FaceId, Script), FaceId>,
+    // characters no face has, so that each is not searched for through every face again
+    uncovered: Lru<u32, ()>,
+    uncovered_hits: u64,
     /// Characters of scripts that need complex shaping, shaped one glyph per character.
     pub(super) complex_chars: u64,
     /// Runs whose `GSUB` and `GPOS` work reached its limit, the lookups left unapplied.
@@ -53,6 +57,8 @@ impl Fonts {
             fallback_order: Vec::new(),
             matches: Lru::new(MATCHES, usize::MAX),
             fallbacks: Lru::new(FALLBACKS, usize::MAX),
+            uncovered: Lru::new(UNCOVERED, usize::MAX),
+            uncovered_hits: 0,
             complex_chars: 0,
             layout_exhausted: 0,
             marks_unread: 0,
@@ -144,6 +150,7 @@ impl Fonts {
     fn forget_matches(&mut self) {
         self.matches = Lru::new(MATCHES, usize::MAX);
         self.fallbacks = Lru::new(FALLBACKS, usize::MAX);
+        self.uncovered = Lru::new(UNCOVERED, usize::MAX);
     }
 
     pub(crate) fn face(&self, id: FaceId) -> Option<&Face> {
@@ -213,6 +220,11 @@ impl Fonts {
         (self.fallbacks.len(), self.fallbacks.evictions)
     }
 
+    /// Characters held as covered by no face, and how many fallback searches they have spared.
+    pub fn uncovered_stats(&self) -> (usize, u64) {
+        (self.uncovered.len(), self.uncovered_hits)
+    }
+
     /// Whether `face` has a glyph for every character of `text`; `glyphs` gets them, one per code unit.
     pub(crate) fn covers(&self, face: FaceId, text: &[u16], glyphs: &mut Vec<u16>) -> bool {
         glyphs.clear();
@@ -231,7 +243,8 @@ impl Fonts {
 
     /// A face for `text` (one grapheme cluster) when `base` lacks it: the cached fallback of `base` for the
     /// script if that covers it, otherwise the first that does among the fallback families (each at the face
-    /// closest to `base`'s weight and style) and then every face in the order added; `base` when none does.
+    /// closest to `base`'s weight and style) and then every face in the order added; `base` when none does,
+    /// which for a cluster of one character is remembered until faces or families change.
     pub(crate) fn fallback(
         &mut self,
         base: FaceId,
@@ -243,6 +256,17 @@ impl Fonts {
             && self.covers(f, text, glyphs)
         {
             return f;
+        }
+        let mut cps = units(text);
+        let single = match (cps.next(), cps.next()) {
+            (Some((_, Some(cp))), None) => Some(cp),
+            _ => None,
+        };
+        if let Some(cp) = single
+            && self.uncovered.get(&cp).is_some()
+        {
+            self.uncovered_hits += 1;
+            return base;
         }
         let (weight, italic) = self.face(base).map_or((400.0, false), |f| {
             (f.info.weight() as f32, f.info.italic())
@@ -263,7 +287,12 @@ impl Fonts {
                 self.fallbacks.insert((base, script), f, 1);
                 f
             }
-            None => base,
+            None => {
+                if let Some(cp) = single {
+                    self.uncovered.insert(cp, (), 1);
+                }
+                base
+            }
         }
     }
 }

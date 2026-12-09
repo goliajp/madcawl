@@ -284,3 +284,31 @@ fn counts_bold_and_italic_requests_answered_by_the_nearest_face() {
     assert_eq!(fonts.nearest_styles(), 1);
 }
 
+#[test]
+fn a_character_no_face_has_is_searched_for_once() {
+    let mut fonts = family();
+    let latin = madcawl_unicode::Script::Latin;
+    let mut g = Vec::new();
+    for _ in 0..3 {
+        assert_eq!(
+            fonts.fallback(FaceId(1), latin, &u16s("\u{100}"), &mut g),
+            FaceId(1)
+        );
+    }
+    assert_eq!(fonts.uncovered_stats(), (1, 2));
+    // a face added later may have it
+    fonts.add_data(sample(
+        &Sample {
+            family: "Wide",
+            postscript: "Wide-Regular",
+            extra: 0x100,
+            ..REGULAR
+        },
+        0,
+    ));
+    assert_eq!(
+        fonts.fallback(FaceId(1), latin, &u16s("\u{100}"), &mut g),
+        FaceId(4)
+    );
+    assert_eq!(fonts.uncovered_stats(), (0, 2));
+}
