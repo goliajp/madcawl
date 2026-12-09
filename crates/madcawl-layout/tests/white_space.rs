@@ -132,3 +132,14 @@ fn break_spaces_keeps_the_first_space_with_the_word_before_it() {
     assert!(near(r[0][2], 3.0 * CH), "{:?}", r[0]);
     assert!(near(r[1][2], 2.0 * CH), "{:?}", r[1]);
 }
+
+#[test]
+fn preserve_spaces_turns_segment_breaks_and_tabs_into_spaces() {
+    let body = "<div id=n style='float:left;white-space-collapse:preserve-spaces'>ab\ncd</div>\
+         <div style='clear:both'></div>\
+         <div id=t style='float:left;white-space-collapse:preserve-spaces'>a\t\tb</div>";
+    let r = rects(body, &["n", "t"]);
+    // one line, `ab cd`
+    assert!(near(r[0][2], 5.0 * CH) && r[0][3] == 20.0, "{:?}", r[0]);
+    assert!(near(r[1][2], 4.0 * CH), "{:?}", r[1]);
+}

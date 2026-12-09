@@ -146,6 +146,11 @@ impl Ifc {
                         self.text.push(0x20);
                     }
                 }
+                // tabs and segment breaks become spaces, kept (CSS Text 4, the definition of
+                // `preserve-spaces`)
+                WhiteSpaceCollapse::PreserveSpaces if u == 0x09 || u == 0x0a => {
+                    self.text.push(0x20)
+                }
                 _ if u == 0x0d => {}
                 _ => self.text.push(u),
             }
