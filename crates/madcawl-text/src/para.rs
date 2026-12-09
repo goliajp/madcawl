@@ -4,8 +4,7 @@
 use crate::cache::Shaped;
 use crate::shaper::{Shaper, Style};
 use madcawl_unicode::{
-    Bidi, BidiClass, Direction, GeneralCategory, LineBreak as Lb, LineBreaks, Script, Source,
-    Utf16, props,
+    Bidi, BidiClass, Direction, LineBreak as Lb, LineBreaks, Script, Source, Utf16, props,
 };
 use std::ops::Range;
 use std::sync::Arc;
@@ -20,7 +19,7 @@ pub struct Span {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Text,
-    /// Only white space (bidi class WS but forced breaks, and U+202F); it hangs at the end of a line.
+    /// Only white space (bidi class WS, but forced breaks and control characters); it hangs at a line's end.
     Space,
     /// A forced break (a newline or another hard line break character); not shaped.
     Hard,
@@ -77,16 +76,20 @@ pub struct Paragraph {
     scratch: Vec<u8>,
 }
 
-// form feed and U+2028 LINE SEPARATOR are of bidi class WS but of line break class BK, which is a forced
-// break (CSS Text 3, 5.5); U+202F NARROW NO-BREAK SPACE is an other space separator (general category Zs,
-// CSS Text 3, 4.1), hanging at a line's end like spaces, although of bidi class CS
+// U+2028 LINE SEPARATOR is of bidi class WS but of line break class BK, which is a forced break (CSS Text 3,
+// 5.5). Form feed and line tabulation are control characters other than tab, newline and carriage return:
+// shown as visible glyphs and taken as general category So (CSS Text 3, 4), they are text, not white space
+// or a forced break segment, although line breaking still ends a line after them (UAX #14 class BK).
+// U+202F NARROW NO-BREAK SPACE is text too: it is of bidi class CS, so bidi reordering does not move it to
+// a line's end, and shaping must see it inside its word for Mongolian suffixes. A known gap: it does not
+// hang at a line's end, as an other space separator should (CSS Text 3, 4.1.2 step 4)
 fn kind(cp: u32) -> Kind {
     let p = props(cp);
     match p.bidi {
         BidiClass::B => Kind::Hard,
+        _ if matches!(cp, 0x0b | 0x0c) => Kind::Text,
         _ if matches!(p.line, Lb::BK | Lb::CR | Lb::LF | Lb::NL) => Kind::Hard,
         BidiClass::WS => Kind::Space,
-        _ if p.category == GeneralCategory::Zs && cp != 0xa0 => Kind::Space,
         _ => Kind::Text,
     }
 }

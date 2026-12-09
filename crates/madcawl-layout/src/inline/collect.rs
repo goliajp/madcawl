@@ -98,8 +98,7 @@ pub struct Seg {
 
 impl Seg {
     /// White space that is trailing at a line's end (UAX #9, L1) and may hang there (CSS Text 3, 4.1.2
-    /// step 4): spaces and other space separators (bidi class WS, and U+202F, which segmenting takes as
-    /// a space too), and preserved tabs
+    /// step 4): spaces and other space separators of bidi class WS, and preserved tabs
     pub fn is_ws(&self) -> bool {
         self.kind == SegKind::Space || self.tab > Au::ZERO
     }
