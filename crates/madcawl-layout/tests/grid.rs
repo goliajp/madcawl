@@ -3,14 +3,13 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn check(html: &str, want: &[(&str, [f32; 4])]) {
     let html = format!("<!doctype html><body style='margin:0;font:16px/20px Menlo'>{html}");
     same_without_reuse(&html, 1280.0, 800.0);
     let dom = parse(&html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     for (id, r) in want {
         let got = rect(&mut l, &dom, id);
         let close = got.iter().zip(r).all(|(a, b)| (a - b).abs() <= 0.02);
@@ -304,7 +303,7 @@ fn nested_grids_lay_each_box_out_a_bounded_number_of_times() {
         let depth = 24;
         let dom = parse(&html(depth));
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         assert!(l.fragments().is_some());
         let c = l.counters();
         let boxes = depth * (1 + open.matches("<i>").count()) + 4;
@@ -324,7 +323,7 @@ fn many_auto_placed_items_are_each_laid_out_a_bounded_number_of_times() {
         );
         let dom = parse(&html);
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         assert!(l.fragments().is_some());
         l.counters().laid
     };
@@ -344,7 +343,7 @@ fn deeply_nested_grids_stay_within_the_stack() {
         let html = format!("<!doctype html><body>{}x", open.repeat(2000));
         let dom = parse(&html);
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         assert!(l.fragments().is_some(), "{open}");
     }
 }

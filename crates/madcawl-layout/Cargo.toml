@@ -11,6 +11,10 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# the layout over madcawl-text's own faces instead of CoreText on macOS; the only implementation elsewhere
+own = ["madcawl-text/own"]
+
 [dependencies]
 madcawl-css = { path = "../madcawl-css" }
 madcawl-dom = { path = "../madcawl-dom" }

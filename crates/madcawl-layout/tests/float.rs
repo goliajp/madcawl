@@ -4,7 +4,6 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 const PAGE: &str = "<!doctype html><body style='margin:0;font:16px/20px Menlo'>\
 <div id=c1 style='width:400px'>\
@@ -25,7 +24,7 @@ style='position:absolute;top:0;left:100%;width:5px;height:5px'></b></span></div>
 fn floats_shorten_lines_and_are_held_by_their_formatting_context() {
     let dom = parse(PAGE);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let want: [(&str, [f32; 4]); 12] = [
         ("c1", [0.0, 0.0, 400.0, 115.0]),
         ("f1", [0.0, 0.0, 100.0, 50.0]),
@@ -55,7 +54,7 @@ fn floats_shorten_lines_and_are_held_by_their_formatting_context() {
 fn absolute_box_in_a_relative_inline_uses_the_block_containing_it() {
     let dom = parse(PAGE);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(rect(&mut l, &dom, "ab1"), [0.0, 250.0, 1280.0, 40.0]);
     assert_eq!(rect(&mut l, &dom, "ab2"), [1280.0, 250.0, 5.0, 5.0]);
 }
@@ -67,7 +66,7 @@ fn a_box_reused_after_a_change_still_puts_its_floats_back() {
          height:300px'></span>x</div><div id=b><span id=t>text</span></div><div id=c>c</div>",
     );
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 800.0, 600.0);
+    let mut l = layout(&dom, &st, 800.0, 600.0);
     let before = rect(&mut l, &dom, "t");
     assert_eq!(before[0], 100.0);
     l.invalidate(by_id(&dom, "c"));

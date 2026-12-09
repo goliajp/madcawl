@@ -1,7 +1,6 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn layout_of(html: &str) -> (madcawl_dom::Dom, madcawl_css::style::Styles) {
     let dom = parse(html);
@@ -17,7 +16,7 @@ fn lines_break_at_the_width_and_hang_spaces() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><div id=d style='width:50px'>aaaa bbbb cccc</div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     // `aaaa bbbb` is 9 characters, more than 62px: three lines of 20px
     assert_eq!(rect(&mut l, &dom, "d")[3], 60.0);
 }
@@ -28,7 +27,7 @@ fn white_space_collapses_and_pre_keeps_it() {
         "<!doctype html><body style='{MONO}'><div id=a>  x   <span id=s>y</span></div>\
          <pre id=p style='margin:0;{MONO}'>a\nb\n\nc</pre><div id=n style='white-space:nowrap;width:10px'>a b c</div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let s = rect(&mut l, &dom, "s");
     // leading white space is removed and the run of spaces is one: `x y`
     assert!((s[0] - 2.0 * 6.0205).abs() < 0.05, "{s:?}");
@@ -42,7 +41,7 @@ fn inline_box_pieces_and_their_edges() {
         "<!doctype html><body style='{MONO}'><div style='width:100px'>ab <span id=s \
          style='padding:0 5px;border-left:3px solid;margin-left:2px'>cd</span> <span id=w>ef gh ij kl mn</span></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let s = rect(&mut l, &dom, "s");
     // the span starts after `ab ` and its margin; its border box holds its border, padding and text
     let ch = 6.0205;
@@ -58,7 +57,7 @@ fn br_and_empty_lines() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><div id=a>a<br>b</div><div id=e>   </div><div id=c><br></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(rect(&mut l, &dom, "a")[3], 40.0);
     // only white space: no line box
     assert_eq!(rect(&mut l, &dom, "e")[3], 0.0);
@@ -70,7 +69,7 @@ fn line_height_and_baseline_alignment() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><div id=a>x<span id=big style='font-size:20px;line-height:40px'>y</span></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     // the strut's 20px and the span's 40px share a baseline: the line is taller than either half-leading box
     let a = rect(&mut l, &dom, "a");
     assert!(a[3] >= 40.0, "{a:?}");
@@ -84,7 +83,7 @@ fn inline_block_shrinks_to_fit_and_sits_on_the_baseline() {
         "<!doctype html><body style='{MONO}'><div id=a>x<span id=ib style='display:inline-block'>abc</span>\
          <span id=w style='display:inline-block;width:50px;height:30px'></span></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let ib = rect(&mut l, &dom, "ib");
     assert!((ib[2] - 3.0 * 6.0205).abs() < 0.05, "{ib:?}");
     let w = rect(&mut l, &dom, "w");
@@ -99,7 +98,7 @@ fn anonymous_blocks_wrap_inline_runs_among_blocks() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><div id=p>text<div id=b style='height:5px'></div>more</div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(rect(&mut l, &dom, "b"), [0.0, 20.0, 1280.0, 5.0]);
     assert_eq!(rect(&mut l, &dom, "p")[3], 45.0);
 }
@@ -109,7 +108,7 @@ fn a_block_inside_an_inline_splits_it() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><div id=p><span id=s>a<div id=b style='height:5px'></div>b</span></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(rect(&mut l, &dom, "b"), [0.0, 20.0, 1280.0, 5.0]);
     // the span has a piece above the block and one below it
     let s = rect(&mut l, &dom, "s");
@@ -123,7 +122,7 @@ fn text_align_center_and_right() {
         "<!doctype html><body style='{MONO}'><div style='width:100px;text-align:center'><span id=c>ab</span></div>\
          <div style='width:100px;text-align:right'><span id=r>ab</span></div>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let w = 2.0 * 6.0205;
     assert!((rect(&mut l, &dom, "c")[0] - (100.0 - w) / 2.0).abs() < 0.05);
     assert!((rect(&mut l, &dom, "r")[0] - (100.0 - w)).abs() < 0.05);
@@ -140,7 +139,7 @@ fn atomic_inlines_aligned_with_the_top_or_bottom_of_their_line() {
          <span id=d style='display:inline-block;width:10px;height:5px;vertical-align:bottom'></span><span \
          id=e style='display:inline-block;width:10px;height:40px'></span></div>",
     );
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let want: [(&str, [f32; 4]); 8] = [
         ("l1", [0.0, 0.0, 1280.0, 50.0]),
         ("a", [9.625, 0.0, 10.0, 50.0]),
@@ -177,7 +176,7 @@ fn a_tab_is_a_run_alone_and_painting_finds_the_runs_on_both_sides_of_it() {
     let (dom, st) = layout_of(&format!(
         "<!doctype html><body style='{MONO}'><pre id=p style='margin:0'>ab\tcd ef\tg</pre>"
     ));
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let text = dom.first_child(by_id(&dom, "p")).expect("the text");
     let mut widths = Vec::new();
     run_widths(

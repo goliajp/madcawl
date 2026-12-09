@@ -3,13 +3,12 @@
 mod common;
 
 use common::*;
-use madcawl_layout::Layout;
 
 fn check(html: &str, want: &[(&str, [f32; 4])]) {
     same_without_reuse(html, 1280.0, 800.0);
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     for (id, r) in want {
         let got = rect(&mut l, &dom, id);
         let close = got.iter().zip(r).all(|(a, b)| (a - b).abs() <= 0.02);
@@ -120,12 +119,16 @@ fn anonymous_items_take_no_edges_of_their_container() {
              <div style='display:flex'><div id=a>aaa</div></div>"
         )
     };
-    for (css, x) in [("", 0.0), ("margin-left:100px", 100.0), ("padding:0 7px", 7.0)] {
+    for (css, x) in [
+        ("", 0.0),
+        ("margin-left:100px", 100.0),
+        ("padding:0 7px", 7.0),
+    ] {
         let html = body(css);
         same_without_reuse(&html, 1280.0, 800.0);
         let dom = parse(&html);
         let st = style(&dom);
-        let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
         let (q, a) = (rect(&mut l, &dom, "q"), rect(&mut l, &dom, "a"));
         assert!((q[0] - x - a[2]).abs() <= 0.02, "{css}: q {q:?}, aaa {a:?}");
         assert!(a[2] > 20.0 && a[2] < 40.0, "{a:?}");

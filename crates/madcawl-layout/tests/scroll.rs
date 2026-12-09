@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use madcawl_css::style::{Device, style_document};
-use madcawl_layout::{FragKind, Layout};
+use madcawl_layout::FragKind;
 
 #[test]
 fn a_scroll_container_holds_its_overflow_and_keeps_it_from_its_ancestors() {
@@ -15,7 +15,7 @@ fn a_scroll_container_holds_its_overflow_and_keeps_it_from_its_ancestors() {
                 <div style='height:10px;margin-left:-20px'></div></div>";
     let dom = parse(html);
     let st = style(&dom);
-    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut l = layout(&dom, &st, 1280.0, 800.0);
     let (s, o) = (by_id(&dom, "s"), by_id(&dom, "o"));
     let root = l.fragments().expect("laid out").frag.clone();
     let (mut scroller, mut outer) = (None, None);
@@ -50,8 +50,8 @@ fn borders_are_whole_device_pixels_at_the_layout_scale() {
         },
         &mut |_| None,
     );
-    let mut at2 = Layout::new(&dom, &st, 1280.0, 800.0).with_scale(2.0);
+    let mut at2 = layout(&dom, &st, 1280.0, 800.0).with_scale(2.0);
     assert_eq!(rect(&mut at2, &dom, "a"), [0.0, 0.0, 101.0, 1.0]);
-    let mut at1 = Layout::new(&dom, &st, 1280.0, 800.0);
+    let mut at1 = layout(&dom, &st, 1280.0, 800.0);
     assert_eq!(rect(&mut at1, &dom, "a"), [0.0, 0.0, 102.0, 2.0]);
 }
