@@ -20,8 +20,14 @@ pub fn write_png(bm: &Bitmap, path: &Path) -> io::Result<()> {
     std::fs::write(path, encode_png(bm)?)
 }
 
-/// `bm` as the bytes of an sRGB PNG with alpha.
+/// `bm` as the bytes of an sRGB PNG with alpha; an error for a bitmap with no pixels, which PNG cannot hold.
 pub fn encode_png(bm: &Bitmap) -> io::Result<Vec<u8>> {
+    if bm.width == 0 || bm.height == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a PNG has at least one pixel",
+        ));
+    }
     let opaque = bm.data.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
     let bpp = if opaque { 3 } else { 4 };
     let data = compress(bm, bpp)?;
@@ -212,5 +218,14 @@ mod tests {
         assert_eq!(kinds, ["IHDR", "sRGB", "IDAT", "IEND"]);
         // the same on every platform: a change here changes every picture written
         assert_eq!(fnv(&png), 0xd9c9_3900_7201_878f);
+        let empty = Bitmap {
+            width: 0,
+            height: 3,
+            data: Vec::new(),
+        };
+        assert_eq!(
+            encode_png(&empty).unwrap_err().kind(),
+            io::ErrorKind::InvalidInput
+        );
     }
 }
