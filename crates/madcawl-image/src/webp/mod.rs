@@ -22,7 +22,12 @@ pub(crate) fn decode(bytes: &[u8], _limits: Limits) -> Result<Image, Error> {
     let row = w as usize * 4;
     for (y, src) in rgba.chunks_exact(row).enumerate() {
         let at = ((webp.y as usize + y) * cw as usize + webp.x as usize) * 4;
-        for (d, s) in data[at..at + row].as_chunks_mut::<4>().0.iter_mut().zip(src.as_chunks::<4>().0) {
+        for (d, s) in data[at..at + row]
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(src.as_chunks::<4>().0)
+        {
             *d = premultiply(s[0], s[1], s[2], s[3]);
         }
     }

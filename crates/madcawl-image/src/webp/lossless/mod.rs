@@ -118,7 +118,11 @@ pub(crate) fn coded(br: &mut Bits, w: usize, h: usize, top: bool) -> Result<Vec<
     for p in &mut meta.image {
         *p = map[*p as usize];
     }
-    let cache_size = if cache_bits > 0 { 1usize << cache_bits } else { 0 };
+    let cache_size = if cache_bits > 0 {
+        1usize << cache_bits
+    } else {
+        0
+    };
     let mut groups = Vec::with_capacity(used as usize);
     let mut lens = Vec::new();
     for &m in &map {

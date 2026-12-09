@@ -5,8 +5,14 @@ use super::{coded, sub_size};
 use crate::Error;
 
 pub(super) enum Transform {
-    Predictor { bits: u32, modes: Vec<u32> },
-    Color { bits: u32, codes: Vec<u32> },
+    Predictor {
+        bits: u32,
+        modes: Vec<u32>,
+    },
+    Color {
+        bits: u32,
+        codes: Vec<u32>,
+    },
     SubtractGreen,
     /// `width` is the image's before the pixels were bundled.
     Index {
@@ -106,12 +112,15 @@ fn channels(p: u32) -> [i32; 4] {
 }
 
 fn pack(c: [i32; 4]) -> u32 {
-    c.iter().fold(0, |acc, &v| acc << 8 | v.clamp(0, 255) as u32)
+    c.iter()
+        .fold(0, |acc, &v| acc << 8 | v.clamp(0, 255) as u32)
 }
 
 fn select(t: u32, l: u32, tl: u32) -> u32 {
     let (a, b, c) = (channels(t), channels(l), channels(tl));
-    let d: i32 = (0..4).map(|i| (b[i] - c[i]).abs() - (a[i] - c[i]).abs()).sum();
+    let d: i32 = (0..4)
+        .map(|i| (b[i] - c[i]).abs() - (a[i] - c[i]).abs())
+        .sum();
     if d <= 0 { t } else { l }
 }
 
