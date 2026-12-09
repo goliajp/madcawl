@@ -6,12 +6,15 @@
 //! both read only the bitmap's bytes.
 //!
 //! `encode` writes a display list in the wire form a compositor draws on the GPU, its glyphs drawn into a
-//! pane's atlas first.
+//! pane's atlas first (through CoreGraphics, so only over CoreText faces).
 //!
-//! The raster here draws on the CPU through CoreGraphics and CoreText. It reads nothing but the display list
-//! and the faces its glyph runs name, so a compositor drawing the same list on the GPU can take its place.
+//! The raster draws on the CPU, through CoreGraphics and CoreText by default on macOS (`cg`), or by itself
+//! (`own`, with the `own` feature, and the only one elsewhere); it pairs with the faces madcawl-text is
+//! built with, `ct` or `own`, and the two are never mixed. It reads nothing but the display list and the
+//! faces its glyph runs name, so a compositor drawing the same list on the GPU can take its place.
 
 mod build;
+#[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod encode;
 pub mod list;
 pub mod raster;
@@ -22,3 +25,18 @@ pub use build::paint;
 pub use list::{DisplayList, Entry, GlyphPos, Item, Line, RectF, Rgba};
 pub use raster::{Bitmap, Canvas, Mark, Raster};
 pub use webp::encode_webp;
+
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+const _: () = assert!(
+    madcawl_text::CORE_TEXT,
+    "madcawl-text is built with its own faces, which the CoreGraphics raster cannot draw: \
+     build madcawl-paint with its `own` feature too"
+);
+// the wire form needs glyphs drawn into the atlas, which only CoreGraphics does so far
+#[cfg(any(not(target_os = "macos"), feature = "own"))]
+use madcawl_wire as _;
+#[cfg(any(not(target_os = "macos"), feature = "own"))]
+const _: () = assert!(
+    !madcawl_text::CORE_TEXT,
+    "the own raster draws only madcawl-text's own faces"
+);

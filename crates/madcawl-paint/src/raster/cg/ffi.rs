@@ -139,21 +139,6 @@ unsafe extern "C" {
         n: usize,
         ctx: Ref,
     );
-    pub fn CTFontCreateWithName(name: Ref, size: f64, matrix: *const CGAffineTransform) -> Ref;
-    pub fn CTFontGetGlyphsForCharacters(
-        font: Ref,
-        chars: *const u16,
-        glyphs: *mut u16,
-        n: isize,
-    ) -> bool;
-    pub fn CTFontGetAdvancesForGlyphs(
-        font: Ref,
-        orientation: u32,
-        glyphs: *const u16,
-        advances: *mut CGSize,
-        n: isize,
-    ) -> f64;
-    pub fn CTFontGetAscent(font: Ref) -> f64;
     pub fn CTFontGetBoundingRectsForGlyphs(
         font: Ref,
         orientation: u32,
@@ -161,7 +146,6 @@ unsafe extern "C" {
         rects: *mut CGRect,
         n: isize,
     ) -> CGRect;
-    pub fn CTFontGetDescent(font: Ref) -> f64;
 }
 
 #[link(name = "ImageIO", kind = "framework")]

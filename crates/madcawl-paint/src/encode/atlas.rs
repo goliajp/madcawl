@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use madcawl_wire::atlas::Header;
 
 use super::glyph::{self, Ink};
-use crate::raster::ffi::Ref;
+use crate::raster::cg::ffi::Ref;
 
 /// The most glyphs remembered between resets.
 pub const MAX_GLYPHS: usize = 1 << 17;

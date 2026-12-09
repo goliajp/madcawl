@@ -1,6 +1,6 @@
 //! The shaping cache: shaped words by (text, face, size, features, direction).
 
-use crate::font::FaceId;
+use crate::face::FaceId;
 use crate::lru::{FxBuild, Lru};
 use crate::shape::Glyph;
 use std::hash::{BuildHasher, Hash, Hasher};

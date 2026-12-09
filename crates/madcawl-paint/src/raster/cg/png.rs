@@ -3,8 +3,8 @@
 use std::io;
 use std::path::Path;
 
-use super::Bitmap;
 use super::ffi::{self, Ref};
+use crate::raster::Bitmap;
 
 // releases a CF object when it goes out of scope
 struct Owned(Ref);

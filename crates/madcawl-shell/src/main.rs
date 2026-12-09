@@ -28,7 +28,7 @@ static ALLOC: madcawl_shell::limits::Counted = madcawl_shell::limits::Counted;
 const USAGE: &str = "usage: madcawl-shell read <file|-> [--charset <label>] [--stats <file>]
        madcawl-shell audit <file|-> [--charset <label>]
        madcawl-shell shot <file|-> -o <out.png> [--charset <label>] [--scale 1|2] [--full]
-       madcawl-shell reftest [--root <dir>] [--font <file>]... < cases
+       madcawl-shell reftest [--root <dir>] [--font <file>]... [--hashes <file>] < cases
        madcawl-shell fetch <url> -o <file>
        ";
 
