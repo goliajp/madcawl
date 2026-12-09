@@ -186,6 +186,9 @@ fn bad_arguments_are_usage_errors() {
         &["-", "-o", p, "--width", "1601"],
         &["-", "-o", p, "--scale", "3"],
         &["-", "-o", p, "--max-mem", "0"],
+        &["-", "-o", p, "--max-mem", "1048577"],
+        &["-", "-o", p, "--max-cpu", "0"],
+        &["-", "-o", p, "--max-cpu", "86401"],
         &["-"],
     ] {
         let out = run(PAGE.into(), args);
@@ -224,14 +227,20 @@ fn the_memory_limit_exits_with_its_code_and_writes_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn the_cpu_limit_exits_with_its_code_and_writes_nothing() {
-    let dir = scratch("cpu");
-    let p = dir.join("page");
+// a page that takes seconds of CPU time to lay out at width 320
+fn long_page() -> String {
     let mut html = String::from("<body>");
     while html.len() < 24 << 20 {
         html.push_str("<p>some words <b>to lay</b> out <a href=#x>in lines</a> of text</p>\n");
     }
+    html
+}
+
+#[test]
+fn the_cpu_limit_exits_with_its_code_and_writes_nothing() {
+    let dir = scratch("cpu");
+    let p = dir.join("page");
+    let html = long_page();
     let out = run(
         html.into_bytes(),
         &[
@@ -252,5 +261,33 @@ fn the_cpu_limit_exits_with_its_code_and_writes_nothing() {
     );
     assert!(String::from_utf8_lossy(&out.stderr).contains("CPU time limit"));
     assert!(listing(&dir).is_empty(), "{:?}", listing(&dir));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// what an outer bound such as a container's memory cap does: SIGKILL, with no chance to clean up
+#[test]
+fn a_process_killed_outright_leaves_no_output_under_its_names() {
+    let dir = scratch("killed");
+    let p = dir.join("page");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_madcawl-shell"))
+        .args(["render", "-", "-o", p.to_str().unwrap(), "--width", "320"])
+        .args(faces::args())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the command starts");
+    let mut pipe = c.stdin.take().expect("stdin");
+    pipe.write_all(long_page().as_bytes()).expect("the page is fed");
+    drop(pipe);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    c.kill().expect("the kill is sent");
+    let status = c.wait().expect("the command ends");
+    assert!(!status.success());
+    let left = listing(&dir);
+    assert!(
+        left.iter().all(|n| n.ends_with(".tmp")),
+        "only temporary files may remain: {left:?}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
