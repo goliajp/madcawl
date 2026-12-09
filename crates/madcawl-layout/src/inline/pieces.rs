@@ -4,7 +4,7 @@
 use madcawl_text::Kind as SegKind;
 
 use super::LineRange;
-use super::collect::{ItemKind, Trail};
+use super::collect::{EndWs, ItemKind};
 use super::line::Builder;
 use super::shift::valign_shift;
 use crate::au::{Au, Point, Size};
@@ -264,7 +264,7 @@ fn kept(segs: &[super::collect::Seg]) -> usize {
     let before = segs.len() - usize::from(forced);
     let hangs = |s: &super::collect::Seg| {
         s.kind == SegKind::Space
-            && (s.trail_ws == Trail::Hang || s.trail_ws == Trail::HangUnlessForced && !forced)
+            && (s.end_ws == EndWs::Hang || s.end_ws == EndWs::HangUnlessForced && !forced)
     };
     match segs[..before].iter().rposition(|s| !hangs(s)) {
         Some(k) if k + 1 == before => segs.len(),

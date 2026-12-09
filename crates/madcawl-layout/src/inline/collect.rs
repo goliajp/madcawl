@@ -33,12 +33,12 @@ pub struct Item {
     pub wrap: bool,
     /// Its white space is kept: a line with only that is not empty
     pub preserve: bool,
-    pub trail: Trail,
+    pub end_ws: EndWs,
 }
 
 /// What white space at the end of a line does (CSS Text 3, 4.1.2 step 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Trail {
+pub enum EndWs {
     /// It hangs: `normal`, `nowrap`, `pre-line`
     Hang,
     /// It hangs, but before a forced break only as far as it overflows: `pre-wrap`
@@ -47,12 +47,12 @@ pub enum Trail {
     Keep,
 }
 
-fn trail(collapse: WhiteSpaceCollapse, wrap: TextWrapMode) -> Trail {
+fn end_ws(collapse: WhiteSpaceCollapse, wrap: TextWrapMode) -> EndWs {
     use WhiteSpaceCollapse::*;
     match (collapse, wrap) {
-        (Collapse | PreserveBreaks, _) => Trail::Hang,
-        (Preserve | PreserveSpaces, TextWrapMode::Wrap) => Trail::HangUnlessForced,
-        (Preserve | PreserveSpaces, TextWrapMode::Nowrap) | (BreakSpaces, _) => Trail::Keep,
+        (Collapse | PreserveBreaks, _) => EndWs::Hang,
+        (Preserve | PreserveSpaces, TextWrapMode::Wrap) => EndWs::HangUnlessForced,
+        (Preserve | PreserveSpaces, TextWrapMode::Nowrap) | (BreakSpaces, _) => EndWs::Keep,
     }
 }
 
@@ -89,7 +89,9 @@ pub struct Seg {
     /// For a preserved tab, the distance between tab stops; its advance is to the next stop on its line
     pub tab: Au,
     /// What it does at the end of a line, from its item
-    pub trail_ws: Trail,
+    pub end_ws: EndWs,
+    /// The glyphs of its text: painting draws each segment's own, as `break-spaces` shapes a run of spaces
+    /// one segment a space
     pub shaped: Option<Arc<Shaped>>,
 }
 
@@ -155,7 +157,7 @@ impl Ifc {
         b: (u32, NodeId),
         start: usize,
         parent: u32,
-        ws: (bool, bool, Trail),
+        ws: (bool, bool, EndWs),
     ) {
         if self.text.len() > start {
             self.items.push(Item {
@@ -166,7 +168,7 @@ impl Ifc {
                 parent,
                 wrap: ws.0,
                 preserve: ws.1,
-                trail: ws.2,
+                end_ws: ws.2,
             });
         }
     }
@@ -191,7 +193,7 @@ pub fn collect(cx: &mut Cx, root: u32, out: &mut Ifc) {
         let wrap = (
             s.text.text_wrap_mode == TextWrapMode::Wrap,
             s.text.white_space_collapse != WhiteSpaceCollapse::Collapse,
-            trail(s.text.white_space_collapse, s.text.text_wrap_mode),
+            end_ws(s.text.white_space_collapse, s.text.text_wrap_mode),
         );
         let start = out.text.len();
         let node = cx.tree.get(b).node;
@@ -288,13 +290,13 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
             trail: Au::ZERO,
             fallback: None,
             tab: Au::ZERO,
-            trail_ws: item.trail,
+            end_ws: item.end_ws,
             shaped: s.shaped.clone(),
         };
-        // `break-spaces` wraps after every preserved space (CSS Text 3, 5.1)
+        // `break-spaces` wraps after every preserved space (CSS Text 3, 3, the definition of `break-spaces`)
         if item.kind == ItemKind::Text
             && item.wrap
-            && item.trail == Trail::Keep
+            && item.end_ws == EndWs::Keep
             && s.kind == SegKind::Space
             && s.range.len() > 1
         {
