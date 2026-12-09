@@ -39,7 +39,10 @@ impl Raster {
     pub fn draw_into(&self, list: &DisplayList, fonts: &mut Fonts, canvas: &mut Canvas) {
         // SAFETY: the context draws into `canvas`, which outlives it; it is released below
         unsafe {
-            let ctx = context(canvas, self.scale, self.view);
+            let (width, height, stride) = (canvas.width, canvas.height, canvas.stride);
+            let len = canvas.data.len();
+            let base = canvas.data.as_mut_ptr();
+            let ctx = context_at(base, (width, height, stride, len), self.scale, self.view);
             fill(ctx, list.canvas);
             ffi::CGContextFillRect(
                 ctx,
@@ -62,6 +65,21 @@ impl Raster {
                         ffi::CGContextClipToRect(ctx, ffi::rect(r.x, r.y, r.w, r.h));
                     }
                 }
+                if let Item::Picture { rect, image, alpha } = &e.item {
+                    // drawn into the bitmap the context draws into, through the same pointer, between
+                    // its drawing calls, which a bitmap context finishes before returning
+                    let mut c = Canvas {
+                        data: std::slice::from_raw_parts_mut(base, len),
+                        width,
+                        height,
+                        stride,
+                    };
+                    let clip = (e.clip != 0).then(|| list.clips[e.clip as usize].rect);
+                    let img = &list.images[*image as usize];
+                    let s = self.scale.max(0.01);
+                    crate::image::draw(&mut c, self.view, s, *rect, clip, img, *alpha);
+                    continue;
+                }
                 item(ctx, list, &e.item, fonts, &mut scratch);
             }
             if clip != 0 {
@@ -76,28 +94,36 @@ impl Raster {
 /// releases it.
 // SAFETY: `bm` must outlive the context
 pub(crate) unsafe fn context(bm: &mut Canvas, scale: f32, view: RectF) -> Ref {
-    assert!(bm.stride >= bm.width * 4 && bm.data.len() >= bm.stride * bm.height);
+    let dims = (bm.width, bm.height, bm.stride, bm.data.len());
+    // SAFETY: as the caller promises
+    unsafe { context_at(bm.data.as_mut_ptr(), dims, scale, view) }
+}
+
+/// The same over the `len` bytes at `base`, `width` by `height` pixels with rows `stride` bytes apart.
+// SAFETY: the bytes must stay valid and unaliased while the context lives
+unsafe fn context_at(
+    base: *mut u8,
+    (width, height, stride, len): (usize, usize, usize, usize),
+    scale: f32,
+    view: RectF,
+) -> Ref {
+    assert!(stride >= width * 4 && len >= stride * height);
     // SAFETY: as the caller promises, over rows the canvas holds; the color space is released once
     // the context holds it
     unsafe {
         let cs = ffi::CGColorSpaceCreateWithName(ffi::kCGColorSpaceSRGB);
         let ctx = ffi::CGBitmapContextCreate(
-            bm.data.as_mut_ptr().cast(),
-            bm.width,
-            bm.height,
+            base.cast(),
+            width,
+            height,
             8,
-            bm.stride,
+            stride,
             cs,
             ffi::kCGImageAlphaPremultipliedFirst | ffi::kCGBitmapByteOrder32Little,
         );
         ffi::CGColorSpaceRelease(cs);
-        assert!(
-            !ctx.is_null(),
-            "a bitmap context of {}x{}",
-            bm.width,
-            bm.height
-        );
-        setup(ctx, bm.height, scale.max(0.01), view);
+        assert!(!ctx.is_null(), "a bitmap context of {width}x{height}");
+        setup(ctx, height, scale.max(0.01), view);
         ctx
     }
 }
@@ -143,6 +169,8 @@ unsafe fn item(ctx: Ref, list: &DisplayList, it: &Item, fonts: &mut Fonts, sc: &
                 colors,
                 lines,
             } => border::draw(ctx, *rect, *widths, *colors, *lines),
+            // drawn by the caller, into the bitmap itself
+            Item::Picture { .. } => {}
             Item::Image { rect } => {
                 ffi::CGContextSetRGBStrokeColor(ctx, 0.78, 0.78, 0.78, 1.0);
                 let r = ffi::rect(rect.x + 0.5, rect.y + 0.5, rect.w - 1.0, rect.h - 1.0);

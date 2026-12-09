@@ -106,8 +106,11 @@ pub enum Item {
         color: Rgba,
         glyphs: std::ops::Range<u32>,
     },
-    /// Where an image or other replaced content goes; its pixels are not decoded yet
+    /// Where an image that did not load or other replaced content goes, drawn as a placeholder frame
     Image { rect: RectF },
+    /// An image's pixels, [`DisplayList::images`] entry `image`, scaled to its content box `rect`, its alpha
+    /// scaled by `alpha`
+    Picture { rect: RectF, image: u32, alpha: u8 },
     /// A text decoration line, as a rectangle of its thickness
     Decoration { rect: RectF, color: Rgba },
 }
@@ -135,6 +138,8 @@ pub struct DisplayList {
     pub glyphs: Vec<GlyphPos>,
     /// Clip node 0 clips nothing
     pub clips: Vec<Clip>,
+    /// The decoded images pictures draw, each once
+    pub images: Vec<std::sync::Arc<madcawl_image::Image>>,
     /// Entries left out for the caps
     pub dropped: u64,
     /// Entries left out for lying outside the area asked for
@@ -157,6 +162,7 @@ impl Default for DisplayList {
                 rect: all,
                 parent: 0,
             }],
+            images: Vec::new(),
             dropped: 0,
             culled: 0,
         }

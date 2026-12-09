@@ -267,6 +267,12 @@ pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &m
                 p.rect(side(x, y + 1.0, 1.0, h - 2.0), PLACEHOLDER);
                 p.rect(side(x + w - 1.0, y + 1.0, 1.0, h - 2.0), PLACEHOLDER);
             }
+            Item::Picture { rect, image, alpha } => {
+                let clip = (e.clip != 0).then(|| list.clips[e.clip as usize].rect);
+                let img = &list.images[*image as usize];
+                let s = r.scale.max(0.01);
+                crate::image::draw(p.canvas, r.view, s, *rect, clip, img, *alpha);
+            }
             Item::Glyphs {
                 face,
                 size,

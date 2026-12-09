@@ -133,7 +133,8 @@ impl Encoder {
                         false => culled += 1,
                     }
                 }
-                Item::Image { rect } => {
+                // the wire form has no image pixels yet: a loaded image is drawn as its placeholder too
+                Item::Image { rect } | Item::Picture { rect, .. } => {
                     let r = page.rect(rect);
                     match page.inside(&r) {
                         true => frame(r, scale)
