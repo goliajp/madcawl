@@ -87,3 +87,6 @@ pub(crate) fn decode(data: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
     let rgba = yuv::to_rgba(&rows, frame.ys, frame.uvs, w, h);
     Ok((w as u32, h as u32, rgba))
 }
+
+#[cfg(test)]
+mod tests;

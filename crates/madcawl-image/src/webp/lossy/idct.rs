@@ -29,12 +29,13 @@ pub(super) fn wht(input: &[i16; 16], out: &mut [i16; 384]) {
     }
 }
 
+// the second pass can overflow on extreme coefficients; libwebp's C wraps there on two's complement
 fn mul1(a: i32) -> i32 {
-    ((a * 20091) >> 16) + a
+    (a.wrapping_mul(20091) >> 16).wrapping_add(a)
 }
 
 fn mul2(a: i32) -> i32 {
-    (a * 35468) >> 16
+    a.wrapping_mul(35468) >> 16
 }
 
 /// Adds a block's inverse DCT to the 4x4 pixels at `o` in `dst`, rows `stride` apart.
@@ -61,6 +62,44 @@ pub(super) fn add(input: &[i16], dst: &mut [u8], o: usize, stride: usize) {
         for (k, v) in [a + d, b + c, b - c, a - d].into_iter().enumerate() {
             let p = &mut dst[row + k];
             *p = (i32::from(*p) + (v >> 3)).clamp(0, 255) as u8;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn block(input: [i16; 16], fill: u8) -> [u8; 16] {
+        let mut px = [fill; 16];
+        add(&input, &mut px, 0, 4);
+        px
+    }
+
+    // expected values from libwebp's TransformOne_C built with -fwrapv
+    #[test]
+    fn extreme_coefficients_wrap_as_libwebp_does() {
+        let mut mixed = [0i16; 16];
+        for (k, c) in mixed.iter_mut().enumerate() {
+            *c = if k % 3 == 0 { i16::MIN } else { i16::MAX };
+        }
+        assert_eq!(
+            block(mixed, 0),
+            [255, 0, 0, 0, 0, 255, 255, 0, 255, 0, 0, 0, 0, 0, 0, 255]
+        );
+        assert_eq!(
+            block([i16::MIN; 16], 128),
+            [0, 255, 0, 0, 255, 0, 255, 255, 0, 255, 0, 0, 0, 255, 0, 33]
+        );
+        assert_eq!(
+            block([i16::MAX; 16], 128),
+            [
+                255, 0, 255, 255, 0, 255, 0, 0, 255, 0, 255, 255, 255, 0, 255, 223
+            ]
+        );
+        for v in [i16::MIN, i16::MAX] {
+            let mut out = [0i16; 384];
+            wht(&[v; 16], &mut out);
         }
     }
 }
