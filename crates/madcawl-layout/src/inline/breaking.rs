@@ -3,7 +3,8 @@
 
 use madcawl_text::{After, Kind as SegKind};
 
-use super::collect::{EndWs, Ifc, ItemKind, Seg, collect, shape};
+use super::collect::{EndWs, Ifc, ItemKind, Seg, collect};
+use super::shape::shape;
 use super::{LineRange, advance_at};
 use crate::au::Au;
 use crate::cx::Cx;
