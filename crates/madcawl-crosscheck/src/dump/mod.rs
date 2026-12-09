@@ -27,6 +27,24 @@ mod font;
 /// Whether this build draws with the own faces and raster.
 pub const OWN: bool = !madcawl_text::CORE_TEXT;
 
+/// The system the pages are drawn on, as its version file names it (CoreText's output changes with it);
+/// empty where there is no such file.
+pub fn system() -> String {
+    let Ok(t) = std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist") else {
+        return String::new();
+    };
+    let value = |key: &str| {
+        let rest = &t[t.find(&format!("<key>{key}</key>"))?..];
+        let start = rest.find("<string>")? + "<string>".len();
+        let end = rest[start..].find("</string>")?;
+        Some(rest[start..start + end].to_owned())
+    };
+    match (value("ProductVersion"), value("ProductBuildVersion")) {
+        (Some(v), Some(b)) => format!("macOS {v} ({b})"),
+        _ => String::new(),
+    }
+}
+
 /// The font directories the own faces are read from.
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
 const SYSTEM_DIRS: [&str; 2] = ["/System/Library/Fonts", "/Library/Fonts"];
@@ -46,12 +64,14 @@ const GENERICS: [(&str, &str); 5] = [
     ("fantasy", "Papyrus"),
 ];
 
-/// How pages are laid out: the viewport in CSS px and device pixels per CSS px, and the root stylesheet
-/// paths from `/` are read below.
+/// How pages are laid out and painted: the viewport in CSS px, device pixels per CSS px, the root
+/// stylesheet paths from `/` are read below, and how much of the page is painted.
 pub struct Setup {
     pub viewport: (f32, f32),
     pub scale: f32,
     pub root: Option<PathBuf>,
+    /// Paint the whole layout height (to the largest bitmap drawn) rather than the viewport
+    pub full: bool,
 }
 
 /// Dumps pages one after another with one set of faces.
@@ -69,7 +89,10 @@ impl Dumper {
         {
             let mut files = Vec::new();
             for d in SYSTEM_DIRS {
-                font_files(Path::new(d), 4, &mut files);
+                font_files(Path::new(d), 4, &mut files).map_err(|e| format!("{d}: {e}"))?;
+            }
+            if files.is_empty() {
+                return Err(format!("no font files in {}", SYSTEM_DIRS.join(", ")));
             }
             files.sort();
             // a face with a glyph for every character, searched last, as CoreText does
@@ -159,11 +182,12 @@ fn dump(
         height = (root.offset.y + o.y + o.h).px();
         walk(&root.frag, root.offset, 0, &mut texts, &mut recs);
     }
+    // the raster cuts a taller view at its largest bitmap
     let view = RectF {
         x: 0.0,
         y: 0.0,
         w,
-        h,
+        h: if setup.full { height.max(h) } else { h },
     };
     let list = paint(layout, dom, styles, Some(view));
     let raster = Raster { view, scale };
@@ -207,17 +231,14 @@ fn dump(
     }
 }
 
-// the font files below `dir`, `depth` levels down at most
+// the font files below `dir`, `depth` levels down at most; a directory that cannot be read is an error
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
-fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in entries.flatten() {
-        let p = e.path();
+fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let p = e?.path();
         if p.is_dir() {
             if depth > 0 {
-                font_files(&p, depth - 1, out);
+                font_files(&p, depth - 1, out)?;
             }
         } else if p.extension().is_some_and(|x| {
             ["ttf", "otf", "ttc", "otc"]
@@ -227,6 +248,7 @@ fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
+    Ok(())
 }
 
 // the alpha of `list` drawn on nothing: its coverage

@@ -6,6 +6,7 @@ use std::io::{self, Read, Write};
 use crate::model::{IRect, Kind, Page, Para, Rec};
 
 const MAGIC: u32 = 0x4d43_5843;
+const HEAD: u32 = 0x4d43_5848;
 // the longest list or string read: a guard against a stream out of step, not a limit on pages
 const MAX_LEN: u64 = 1 << 30;
 
@@ -77,6 +78,38 @@ impl R<'_> {
             y1: self.u32()? as i32,
         })
     }
+}
+
+/// What a dump stream starts with: whether the build draws with the own implementation, and the system
+/// it runs on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Head {
+    pub own: bool,
+    pub system: String,
+}
+
+pub fn write_head(h: &Head, out: &mut dyn Write) -> io::Result<()> {
+    let mut w = W(out);
+    w.u32(HEAD)?;
+    w.u32(u32::from(h.own))?;
+    w.bytes(h.system.as_bytes())?;
+    w.0.flush()
+}
+
+pub fn read_head(input: &mut dyn Read) -> io::Result<Head> {
+    let mut r = R(input);
+    if r.u32()? != HEAD {
+        return Err(bad("not a dump stream"));
+    }
+    let own = match r.u32()? {
+        0 => false,
+        1 => true,
+        _ => return Err(bad("a build of no known kind")),
+    };
+    Ok(Head {
+        own,
+        system: r.string()?,
+    })
 }
 
 /// Writes `p` to `out`.
@@ -232,6 +265,11 @@ mod tests {
             text: vec![0, 255],
         };
         let mut buf = Vec::new();
+        let head = Head {
+            own: true,
+            system: "macOS 27.2 (27C5)".into(),
+        };
+        write_head(&head, &mut buf).unwrap();
         write_page(&p, &mut buf).unwrap();
         write_page(
             &Page {
@@ -243,6 +281,7 @@ mod tests {
         )
         .unwrap();
         let mut rd = &buf[..];
+        assert_eq!(read_head(&mut rd).unwrap(), head);
         assert_eq!(read_page(&mut rd).unwrap(), p);
         let e = read_page(&mut rd).unwrap();
         assert_eq!(e.error.as_deref(), Some("no file"));

@@ -17,21 +17,31 @@
 //!
 //! OPTIONS: `--root <dir>` (stylesheet paths from `/` are read below it), `--font <file>` (added to both
 //! sides' faces; repeatable), `--scale <n>` (device pixels per CSS px, 1), `--viewport <w>x<h>` (CSS
-//! px, 800x600, as WPT reference tests are drawn). `compare` also takes `--ratio <share>` and `--floor
-//! <coverage>`, C's limits (0.08 and 64), and `--keep <dir>`, where it writes, for every page that fails
-//! B or C, both bitmaps (PPM) and text images (PGM).
+//! px, 800x600, as WPT reference tests are drawn), `--full` (lay out in the viewport but paint and compare
+//! the whole page height, up to the largest bitmap drawn). `compare` also takes `--ratio <share>` and
+//! `--floor <coverage>`, C's limits (0.08 and 64), `--page-timeout <s>` (60), after which a build is
+//! stopped and the page counts as an error, and `--keep <dir>`, where it writes, for every page that
+//! fails B or C, both bitmaps (PPM) and text images (PGM). `compare` checks that `--own` is the own build
+//! and `--reference` the CoreText one, and stops when a build fails on its first page.
 //!
-//! A build that crashes on a page is started again; the page counts as an error.
+//! A build that crashes on a page, or takes too long, is started again; the page counts as an error.
+//! The dump, compare and glyphs commands run on macOS only.
 
-use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::io::{BufRead, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::Duration;
 
-use madcawl_crosscheck::dump::{Dumper, OWN, Setup};
+use madcawl_crosscheck::dump::{Dumper, OWN, Setup, system};
 use madcawl_crosscheck::judge::{Lines, Status, judge};
 use madcawl_crosscheck::model::Page;
 use madcawl_crosscheck::stats::{Tally, quantile};
-use madcawl_crosscheck::wire::{read_page, write_page};
+use madcawl_crosscheck::wire::{Head, write_head, write_page};
+
+mod build;
+use build::Build;
+
+// seconds a build may take over a page before it is stopped
+const PAGE_TIMEOUT: u64 = 60;
 
 struct Opts {
     setup: Setup,
@@ -42,6 +52,7 @@ struct Opts {
     reference: Option<PathBuf>,
     keep: Option<PathBuf>,
     lines: Lines,
+    timeout: Duration,
 }
 
 fn opts(args: &[String]) -> Result<Opts, String> {
@@ -50,6 +61,7 @@ fn opts(args: &[String]) -> Result<Opts, String> {
             viewport: (800.0, 600.0),
             scale: 1.0,
             root: None,
+            full: false,
         },
         fonts: Vec::new(),
         pass: Vec::new(),
@@ -57,9 +69,15 @@ fn opts(args: &[String]) -> Result<Opts, String> {
         reference: None,
         keep: None,
         lines: Lines::default(),
+        timeout: Duration::from_secs(PAGE_TIMEOUT),
     };
     let mut it = args.iter();
     while let Some(k) = it.next() {
+        if k == "--full" {
+            o.setup.full = true;
+            o.pass.push(k.clone());
+            continue;
+        }
         let v = it.next().ok_or_else(|| format!("{k} wants a value"))?;
         match k.as_str() {
             "--root" => o.setup.root = Some(PathBuf::from(v)),
@@ -75,11 +93,15 @@ fn opts(args: &[String]) -> Result<Opts, String> {
             "--keep" => o.keep = Some(PathBuf::from(v)),
             "--ratio" => o.lines.ratio = v.parse().map_err(|_| format!("--ratio {v}"))?,
             "--floor" => o.lines.floor = v.parse().map_err(|_| format!("--floor {v}"))?,
+            "--page-timeout" => {
+                let secs: u64 = v.parse().map_err(|_| format!("--page-timeout {v}"))?;
+                o.timeout = Duration::from_secs(secs.max(1));
+            }
             _ => return Err(format!("unknown option {k}")),
         }
         if !matches!(
             k.as_str(),
-            "--own" | "--reference" | "--keep" | "--ratio" | "--floor"
+            "--own" | "--reference" | "--keep" | "--ratio" | "--floor" | "--page-timeout"
         ) {
             o.pass.extend([k.clone(), v.clone()]);
         }
@@ -103,63 +125,17 @@ fn dump(o: Opts) -> Result<(), String> {
     let mut d = Dumper::new(o.setup, &o.fonts)?;
     let out = std::io::stdout();
     let mut out = BufWriter::new(out.lock());
+    let head = Head {
+        own: OWN,
+        system: system(),
+    };
+    write_head(&head, &mut out).map_err(|e| e.to_string())?;
     for line in std::io::stdin().lock().lines() {
         let line = line.map_err(|e| e.to_string())?;
         let page = d.page(Path::new(line.trim_end()));
         write_page(&page, &mut out).map_err(|e| e.to_string())?;
     }
     Ok(())
-}
-
-/// A build running `dump`.
-struct Build {
-    bin: PathBuf,
-    args: Vec<String>,
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
-}
-
-impl Build {
-    fn start(bin: &Path, args: &[String]) -> Result<Build, String> {
-        let mut child = Command::new(bin)
-            .arg("dump")
-            .args(args)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("{}: {e}", bin.display()))?;
-        let input = child.stdin.take().expect("piped");
-        let output = BufReader::new(child.stdout.take().expect("piped"));
-        Ok(Build {
-            bin: bin.to_owned(),
-            args: args.to_vec(),
-            child,
-            input,
-            output,
-        })
-    }
-
-    fn ask(&mut self, path: &str) -> std::io::Result<()> {
-        writeln!(self.input, "{path}")?;
-        self.input.flush()
-    }
-
-    // the answer to the last question; a build that has died is started again and the page is an error
-    fn answer(&mut self) -> Result<Page, String> {
-        match read_page(&mut self.output) {
-            Ok(p) => Ok(p),
-            Err(e) => {
-                let _ = self.child.kill();
-                let status = self.child.wait().map_err(|e| e.to_string())?;
-                *self = Build::start(&self.bin, &self.args)?;
-                Ok(Page {
-                    error: Some(format!("the build stopped ({status}): {e}")),
-                    ..Page::default()
-                })
-            }
-        }
-    }
 }
 
 fn ppm(path: &Path, p: &Page) -> std::io::Result<()> {
@@ -185,8 +161,20 @@ fn clean(s: &str) -> String {
 fn compare(o: Opts) -> Result<(), String> {
     let own_bin = o.own.as_deref().ok_or("--own is needed")?;
     let ref_bin = o.reference.as_deref().ok_or("--reference is needed")?;
-    let mut own = Build::start(own_bin, &o.pass)?;
-    let mut reference = Build::start(ref_bin, &o.pass)?;
+    let mut own = Build::start(own_bin, &o.pass, o.timeout)?;
+    let mut reference = Build::start(ref_bin, &o.pass, o.timeout)?;
+    if !own.head.own || reference.head.own {
+        return Err(format!(
+            "{} must be the own build and {} the CoreText one; they are {} and {}",
+            own_bin.display(),
+            ref_bin.display(),
+            kind(own.head.own),
+            kind(reference.head.own)
+        ));
+    }
+    if own.head.system != reference.head.system {
+        return Err("the two builds report different systems".to_owned());
+    }
     let lines = o.lines;
     let large_from = (lines.floor as f64 / lines.ratio) as u64;
     let mut tally = Tally::default();
@@ -195,8 +183,8 @@ fn compare(o: Opts) -> Result<(), String> {
     for (n, line) in std::io::stdin().lock().lines().enumerate() {
         let line = line.map_err(|e| e.to_string())?;
         let path = line.trim_end();
-        own.ask(path).map_err(|e| e.to_string())?;
-        reference.ask(path).map_err(|e| e.to_string())?;
+        own.ask(path);
+        reference.ask(path);
         let (po, pr) = (own.answer()?, reference.answer()?);
         if let Some(e) = po.error.as_ref().or(pr.error.as_ref()) {
             tally.errors += 1;
@@ -241,6 +229,7 @@ fn compare(o: Opts) -> Result<(), String> {
             w(pgm(&at("ref-text.pgm"), &pr))?;
         }
     }
+    writeln!(out, "#system\t{}", own.head.system).map_err(|e| e.to_string())?;
     writeln!(out, "{}", tally.line()).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -248,8 +237,14 @@ fn compare(o: Opts) -> Result<(), String> {
 fn summary(files: &[String]) -> Result<(), String> {
     let mut t = Tally::default();
     let mut found = 0;
+    let mut systems: Vec<String> = Vec::new();
     for f in files {
         let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
+        for s in text.lines().filter_map(|l| l.strip_prefix("#system\t")) {
+            if !systems.iter().any(|x| x == s) {
+                systems.push(s.to_owned());
+            }
+        }
         for l in text.lines().filter(|l| l.starts_with("#tally")) {
             t.merge(&Tally::parse(l).ok_or_else(|| format!("{f}: a tally that does not read"))?);
             found += 1;
@@ -258,6 +253,7 @@ fn summary(files: &[String]) -> Result<(), String> {
     if found != files.len() {
         return Err(format!("{found} tallies in {} files", files.len()));
     }
+    println!("system {}", systems.join(" / "));
     println!("pages {} errors {}", t.pages, t.errors);
     for (name, l) in ["A", "B", "C"].iter().zip(&t.layers) {
         println!("{name} pass {} fail {} excluded {}", l[0], l[1], l[2]);
@@ -280,12 +276,25 @@ fn summary(files: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn kind(own: bool) -> &'static str {
+    if own { "own" } else { "CoreText" }
+}
+
+// pages are drawn by both implementations only where CoreText is
+fn mac_only() -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        Ok(())
+    } else {
+        Err("dump, compare and glyphs run on macOS only".to_owned())
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
-        Some("dump") => opts(&args[1..]).and_then(dump),
-        Some("compare") => opts(&args[1..]).and_then(compare),
-        Some("glyphs") => opts(&args[1..]).and_then(glyphs),
+        Some("dump") => mac_only().and_then(|_| opts(&args[1..])).and_then(dump),
+        Some("compare") => mac_only().and_then(|_| opts(&args[1..])).and_then(compare),
+        Some("glyphs") => mac_only().and_then(|_| opts(&args[1..])).and_then(glyphs),
         Some("summary") => summary(&args[1..]),
         _ => Err(format!(
             "usage: madcawl-crosscheck dump|compare|glyphs|summary (this build: {})",
