@@ -249,10 +249,7 @@ fn a_sticky_box_keeps_to_a_scrollport_inside_borders_of_whole_device_pixels() {
         ..Default::default()
     };
     let st = madcawl_css::style::style_document(&dom, device, &mut |_| None);
-    for (scale, want) in [
-        (1.0, [1.0, 91.0, 1278.0, 10.0]),
-        (2.0, [0.5, 90.5, 1279.0, 10.0]),
-    ] {
+    for (scale, want) in [(1.0, [1.0, 91.0, 1278.0, 10.0]), (2.0, [0.5, 90.5, 1279.0, 10.0])] {
         let mut l = layout(&dom, &st, 1280.0, 800.0).with_scale(scale as f32);
         let got = rect(&mut l, &dom, "k");
         let close = got.iter().zip(want).all(|(a, b)| (a - b).abs() <= 0.05);

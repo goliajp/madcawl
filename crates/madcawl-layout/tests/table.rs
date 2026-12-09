@@ -335,10 +335,7 @@ fn a_rows_generated_block_is_wrapped_in_an_anonymous_cell() {
     let dom = parse(html);
     let st = style(&dom);
     let mut l = layout(&dom, &st, 1280.0, 800.0);
-    for (id, r) in [
-        ("t", [0.0, 0.0, 40.906, 20.0]),
-        ("c", [30.0, 0.0, 10.906, 20.0]),
-    ] {
+    for (id, r) in [("t", [0.0, 0.0, 40.906, 20.0]), ("c", [30.0, 0.0, 10.906, 20.0])] {
         let got = rect(&mut l, &dom, id);
         let close = got.iter().zip(r).all(|(a, b)| (a - b).abs() <= 0.02);
         assert!(close, "#{id}: {got:?}, webkit {r:?}");
@@ -413,15 +410,11 @@ fn collapsed_borders_split_in_device_pixels() {
 #[test]
 fn white_space_between_table_parts_is_discarded_whatever_white_space_says() {
     let rects = |html: &str, ids: &[&str]| {
-        let html = format!(
-            "<!doctype html><body style='margin:0;font:16px/20px Menlo;white-space:pre'>{html}"
-        );
+        let html = format!("<!doctype html><body style='margin:0;font:16px/20px Menlo;white-space:pre'>{html}");
         let dom = parse(&html);
         let st = style(&dom);
         let mut l = layout(&dom, &st, 1280.0, 800.0);
-        ids.iter()
-            .map(|id| rect(&mut l, &dom, id))
-            .collect::<Vec<_>>()
+        ids.iter().map(|id| rect(&mut l, &dom, id)).collect::<Vec<_>>()
     };
     let table = |ws: &str| {
         format!(
@@ -440,9 +433,7 @@ fn white_space_between_table_parts_is_discarded_whatever_white_space_says() {
     // white space beside an inline that is not a table part is content: it lies in the anonymous cell
     // with that inline and pushes the next cell over by one advance
     let cell_x = |ws: &str| {
-        let html = format!(
-            "<div style=display:table-row><span>x</span>{ws}<div id=e style=display:table-cell>e</div></div>"
-        );
+        let html = format!("<div style=display:table-row><span>x</span>{ws}<div id=e style=display:table-cell>e</div></div>");
         rects(&html, &["e"])[0][0]
     };
     let (tight, spaced) = (cell_x(""), cell_x(" "));

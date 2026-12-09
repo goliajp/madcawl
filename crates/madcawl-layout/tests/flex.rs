@@ -119,11 +119,7 @@ fn anonymous_items_take_no_edges_of_their_container() {
              <div style='display:flex'><div id=a>aaa</div></div>"
         )
     };
-    for (css, x) in [
-        ("", 0.0),
-        ("margin-left:100px", 100.0),
-        ("padding:0 7px", 7.0),
-    ] {
+    for (css, x) in [("", 0.0), ("margin-left:100px", 100.0), ("padding:0 7px", 7.0)] {
         let html = body(css);
         same_without_reuse(&html, 1280.0, 800.0);
         let dom = parse(&html);
