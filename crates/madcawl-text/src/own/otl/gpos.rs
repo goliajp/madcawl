@@ -51,6 +51,7 @@ pub(crate) fn pairs(gpos: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut [Slot], 
         if lookup.kind != PAIR {
             continue;
         }
+        work.lookup(&lookup);
         let mut i = 0;
         while i < buf.len() {
             if gdef.skips(lookup.flag, buf[i].glyph) {

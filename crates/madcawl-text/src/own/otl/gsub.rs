@@ -25,6 +25,7 @@ pub(crate) fn ligatures(
         if lookup.kind != LIGATURE {
             continue;
         }
+        work.lookup(&lookup);
         let mut removed = false;
         let mut i = 0;
         'glyphs: while i < buf.len() {

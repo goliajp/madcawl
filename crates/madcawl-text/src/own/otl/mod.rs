@@ -115,6 +115,12 @@ impl<'a> Lookup<'a> {
             Some(s)
         })
     }
+
+    /// Whether the flag asks for mark attachment classes or a mark filtering set, which are not read here: such
+    /// a lookup passes over no marks it would not pass over without them.
+    pub fn marks_unread(&self) -> bool {
+        self.flag & (MARK_ATTACHMENT_TYPE | USE_MARK_FILTERING_SET) != 0
+    }
 }
 
 /// The index of `glyph` in a coverage table, `None` when not covered.
@@ -185,6 +191,8 @@ pub(crate) struct Gdef<'a>(pub Bytes<'a>);
 const IGNORE_BASE: u16 = 2;
 const IGNORE_LIGATURES: u16 = 4;
 const IGNORE_MARKS: u16 = 8;
+const USE_MARK_FILTERING_SET: u16 = 0x10;
+const MARK_ATTACHMENT_TYPE: u16 = 0xFF00;
 
 impl Gdef<'_> {
     /// Whether a lookup with `flag` passes over `glyph`.
@@ -235,6 +243,8 @@ pub(crate) struct Work {
     left: u32,
     /// Whether the run ran out.
     pub exhausted: bool,
+    /// Lookups applied whose flag asks for mark attachment classes or a mark filtering set.
+    pub marks_unread: u32,
 }
 
 impl Work {
@@ -243,6 +253,7 @@ impl Work {
         Work {
             left: n.saturating_mul(WORK_PER_GLYPH).max(MIN_WORK),
             exhausted: false,
+            marks_unread: 0,
         }
     }
 
@@ -254,5 +265,10 @@ impl Work {
         }
         self.left -= 1;
         true
+    }
+
+    /// A lookup about to be applied.
+    pub fn lookup(&mut self, lookup: &Lookup) {
+        self.marks_unread += u32::from(lookup.marks_unread());
     }
 }

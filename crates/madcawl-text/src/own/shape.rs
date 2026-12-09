@@ -80,6 +80,7 @@ pub(crate) fn shape(
     }
     fonts.complex_chars += complex;
     fonts.layout_exhausted += u64::from(work.exhausted);
+    fonts.marks_unread += u64::from(work.marks_unread);
     total as f32
 }
 

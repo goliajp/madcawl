@@ -32,6 +32,8 @@ pub struct Fonts {
     pub(super) complex_chars: u64,
     /// Runs whose `GSUB` and `GPOS` work reached its limit, the lookups left unapplied.
     pub(super) layout_exhausted: u64,
+    /// Lookups applied whose flag asks for mark attachment classes or a mark filtering set, not read here.
+    pub(super) marks_unread: u64,
 }
 
 impl Default for Fonts {
@@ -51,6 +53,7 @@ impl Fonts {
             fallbacks: Lru::new(FALLBACKS, usize::MAX),
             complex_chars: 0,
             layout_exhausted: 0,
+            marks_unread: 0,
         }
     }
 
@@ -121,6 +124,12 @@ impl Fonts {
     /// HarfBuzz), so that the lookups left were not applied: a malformed or hostile font.
     pub fn layout_exhausted(&self) -> u64 {
         self.layout_exhausted
+    }
+
+    /// Lookups applied whose flag asks for mark attachment classes or a mark filtering set; these are not
+    /// read, so such a lookup passes over only the marks its ignore flags name.
+    pub fn marks_unread(&self) -> u64 {
+        self.marks_unread
     }
 
     fn forget_matches(&mut self) {

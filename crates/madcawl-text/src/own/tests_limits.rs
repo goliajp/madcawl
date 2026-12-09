@@ -1,8 +1,8 @@
-//! Shaping under fonts and text made to cost too much: long runs of ligatures, and lookups whose counts
-//! and shared offsets multiply the work per glyph.
+//! Shaping under fonts and text made to cost too much: long runs of ligatures, lookups whose counts and
+//! shared offsets multiply the work per glyph, and lookup flags that are not read.
 
-use super::sfnt::build::u16s;
-use super::sfnt::tests::{A, F, FI, REGULAR, Sample, V, sample};
+use super::sfnt::build::{layout, liga, u16s};
+use super::sfnt::tests::{A, F, FI, I, REGULAR, Sample, V, sample};
 use super::{Fonts, Scratch, shape};
 use crate::face::FaceId;
 use crate::shape::{Glyph, RunSpec};
@@ -114,3 +114,13 @@ fn shared_pair_subtables_stop_at_the_work_limit() {
     assert_eq!(fonts.layout_exhausted(), 0);
 }
 
+#[test]
+fn lookups_asking_for_unread_mark_flags_are_counted() {
+    for (flag, counted) in [(0, 0), (0x10, 1), (0x0300, 1), (8, 0)] {
+        let gsub = layout(b"latn", b"liga", 4, flag, &[liga(&[(&[F, I], FI)])], None);
+        let mut fonts = with_tables(&[(b"GSUB", &gsub)]);
+        let glyphs = run(&mut fonts, "fi");
+        assert_eq!(glyphs.iter().map(|g| g.id).collect::<Vec<_>>(), [FI]);
+        assert_eq!(fonts.marks_unread(), counted, "flag {flag:#x}");
+    }
+}
