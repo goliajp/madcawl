@@ -1,15 +1,17 @@
 //! The fragments of a page in tree order, and what each text run holds of its paragraph's text: found as
 //! painting finds a run's glyphs, by taking its node's segments while their advances fill its width. An
-//! image showing its alternative text (none loads) is sized by that text's glyphs, so the text counts as a
-//! paragraph of its own, the image box's, and is excluded as one when its faces differ.
+//! image of `auto` width showing its alternative text (none loads) is sized by that text's glyphs, so the
+//! text counts as a paragraph of its own, the image box's, and is excluded as one when its faces differ.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use madcawl_css::style::{Size, SizeKw, Styles};
 use madcawl_layout::tree::{Kind as BoxKind, NONE as NO_BOX};
 use madcawl_layout::{Au, FragKind, Fragment, InlineText, Layout, Point};
 use madcawl_text::Kind as SegKind;
 
+use super::fit::{self, Up};
 use crate::model::{Kind, NONE, Para, Rec};
 
 /// The shaped text of the page's paragraphs, and how far each text node's runs have got, to find the
@@ -35,7 +37,7 @@ fn context_root(tree: &madcawl_layout::BoxTree, mut b: u32) -> u32 {
 }
 
 impl Texts {
-    pub(super) fn new(layout: &mut Layout) -> Texts {
+    pub(super) fn new(layout: &mut Layout, styles: &Styles) -> Texts {
         let tree = layout.boxes();
         let mut para_of = HashMap::new();
         for b in 0..tree.len() as u32 {
@@ -57,8 +59,14 @@ impl Texts {
             }
         }
         let tree = layout.boxes();
+        // the alternative text sizes the image's box only when its width is `auto`
+        let auto = |b: u32| {
+            styles
+                .get(tree.get(b).node)
+                .is_some_and(|s| s.boxm.width == Size::Kw(SizeKw::Auto))
+        };
         let replaced: Vec<(u32, u32)> = (0..tree.len() as u32)
-            .filter(|&b| matches!(tree.get(b).kind, BoxKind::Replaced { .. }))
+            .filter(|&b| matches!(tree.get(b).kind, BoxKind::Replaced { .. }) && auto(b))
             .map(|b| (b, tree.get(b).node.index()))
             .collect();
         let mut alts = HashMap::new();
@@ -192,19 +200,8 @@ impl Texts {
                 k += 1;
             }
         }
-        let (start, mut used) = (k, Au::ZERO);
-        // as painting does: a tab is a run alone
-        if mine(k) && t.segs[k].tab {
-            k += 1;
-        } else {
-            while mine(k) && !t.segs[k].tab && used + t.segs[k].adv <= width {
-                if t.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
-                    break;
-                }
-                used += t.segs[k].adv;
-                k += 1;
-            }
-        }
+        let start = k;
+        let k = t.run_end(item, k, width);
         self.cursor.insert(node, (item, k));
         (para, (start as u32, (k - start) as u32))
     }
@@ -224,15 +221,23 @@ impl Fnv {
     }
 }
 
-// `frag` (at `at` on the page) and the fragments below it into `out`, parents first; the paragraph of the
+/// Where a fragment is walked: its offset on the page, its depth, and what it takes from its parent.
+pub(super) struct At {
+    pub at: Point,
+    pub depth: u16,
+    pub up: Up,
+}
+
+// `frag` (at `w.at` on the page) and the fragments below it into `out`, parents first; the paragraph of the
 // first text run met, which a line box takes as its own
 pub(super) fn walk(
     frag: &Arc<Fragment>,
-    at: Point,
-    depth: u16,
+    w: At,
+    styles: &Styles,
     texts: &mut Texts,
     out: &mut Vec<Rec>,
 ) -> u32 {
+    let At { at, depth, up } = w;
     let kind = match frag.kind {
         FragKind::Box => Kind::Box,
         FragKind::Line => Kind::Line,
@@ -249,6 +254,7 @@ pub(super) fn walk(
         Some(&(b, _)) if kind == Kind::Box => b,
         _ => NONE,
     };
+    let (fit, up) = fit::of(styles, frag.node, kind, up);
     let at_rec = out.len();
     out.push(Rec {
         kind,
@@ -257,9 +263,15 @@ pub(super) fn walk(
         para: if alt != NONE { alt } else { para },
         segs,
         rect: [at.x.px(), at.y.px(), frag.size.w.px(), frag.size.h.px()],
+        fit,
     });
     for c in frag.children.iter() {
-        let p = walk(&c.frag, at + c.offset, depth.saturating_add(1), texts, out);
+        let w = At {
+            at: at + c.offset,
+            depth: depth.saturating_add(1),
+            up,
+        };
+        let p = walk(&c.frag, w, styles, texts, out);
         if para == NONE {
             para = p;
         }

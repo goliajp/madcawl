@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use super::Lines;
-use crate::model::{Kind, NONE, Page, Rec};
+use crate::model::{HEIGHT_BY_CONTENT, Kind, NONE, Page, Rec, WIDTH_BY_CONTENT};
 
 /// Where comparing stops: the index of the first fragment not compared, the top of it or, for a paragraph,
 /// of the box its lines are in (the smaller of the two sides), CSS px, and why it stops there.
@@ -16,6 +16,8 @@ pub struct Cut {
     pub excluded: Option<String>,
     /// Its paragraph breaks into lines differently
     pub breaks: bool,
+    /// Its paragraph is an image's alternative text
+    pub alt: bool,
 }
 
 // per paragraph, its text runs: (line of the paragraph, node, first segment, segments)
@@ -71,7 +73,8 @@ pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
             .chain(r.iter())
             .map(|x| x.rect[1])
             .fold(f32::INFINITY, f32::min);
-        for para in [o.map(|x| x.para), r.map(|x| x.para)].into_iter().flatten() {
+        for x in [o, r].into_iter().flatten() {
+            let para = x.para;
             if para == NONE {
                 continue;
             }
@@ -107,6 +110,7 @@ pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
                     y: holder,
                     excluded,
                     breaks: differ,
+                    alt: x.kind == Kind::Box,
                 });
             }
         }
@@ -120,6 +124,7 @@ pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
                 y: top,
                 excluded: None,
                 breaks: false,
+                alt: false,
             });
         }
     }
@@ -167,10 +172,10 @@ fn describe(r: &Rec) -> String {
 }
 
 /// The first row B and C do not compare when comparing stops at `cut`, CSS px: the cut's top, or higher, the
-/// top of a fragment holding the cut whose left or right edge moves by more than the line allows. Such a
-/// box is sized by what lies past the cut (a float, an inline block, a table cell, shrinking to fit an
-/// excluded paragraph), and its borders and backgrounds above the cut, and what is placed beside it,
-/// move with it. Whether it is raised so is returned as well.
+/// top of a fragment holding the cut whose width its content decides (a float, an inline block, a table
+/// cell, shrinking to fit an excluded paragraph) and whose left or right edge moves by more than the line
+/// allows: its borders and backgrounds above the cut, and what is placed beside it, move with it. Whether
+/// it is raised so is returned as well.
 pub(super) fn first_row(own: &Page, reference: &Page, cut: &Cut, lines: &Lines) -> (f32, bool) {
     let mut holders = ancestors(&own.recs, cut.index);
     holders.extend(ancestors(&reference.recs, cut.index));
@@ -179,6 +184,9 @@ pub(super) fn first_row(own: &Page, reference: &Page, cut: &Cut, lines: &Lines) 
         let (Some(o), Some(r)) = (own.recs.get(i), reference.recs.get(i)) else {
             continue;
         };
+        if (o.fit | r.fit) & WIDTH_BY_CONTENT == 0 {
+            continue;
+        }
         let moved = (o.rect[0] - r.rect[0]).abs() > lines.edge
             || (o.rect[0] + o.rect[2] - r.rect[0] - r.rect[2]).abs() > lines.edge;
         if moved {
@@ -189,26 +197,29 @@ pub(super) fn first_row(own: &Page, reference: &Page, cut: &Cut, lines: &Lines) 
 }
 
 /// A's verdict: the first box that moves by more than the line allows, if any, as words; and whether an
-/// edge left out (see [`boxes`]) moves by more: one of a fragment holding the cut, and one below the cut's
-/// top.
+/// edge left out (see [`boxes`]) moves by more: the right or the bottom edge of a fragment holding the
+/// cut, and one below the cut's top.
 pub(super) struct Boxes {
     pub failure: Option<String>,
-    pub held: bool,
+    pub held_right: bool,
+    pub held_bottom: bool,
     pub beside: bool,
 }
 
 /// The first box that moves by more than the line allows, if any, as words. Before the cut, what is sized
-/// or placed by what lies past it is not compared: the right and bottom edges of the fragments holding
-/// the cut, and, as B and C compare no row below the cut's top, a fragment whose top lies below it (in a
-/// table cell beside the cut one, aligned to its row's baseline) and the bottom edge of one reaching
-/// below it.
+/// or placed by what lies past it is not compared: of the fragments holding the cut, the right edge of
+/// one whose width its content decides and the bottom edge of one whose height it does; and, as B and C
+/// compare no row below the cut's top, the top and bottom edges of a fragment whose top lies below it on
+/// both sides (in a table cell beside the cut one, aligned to its row's baseline) and the bottom edge of
+/// one whose height its content decides reaching below it on both.
 pub(super) fn boxes(own: &Page, reference: &Page, cut: Option<&Cut>, lines: &Lines) -> Boxes {
-    let mut left_out = [false; 2];
+    let mut left_out = [false; 3];
     let failure = first_moved(own, reference, cut, lines, &mut left_out);
     Boxes {
         failure,
-        held: left_out[0],
-        beside: left_out[1],
+        held_right: left_out[0],
+        held_bottom: left_out[1],
+        beside: left_out[2],
     }
 }
 
@@ -217,7 +228,7 @@ fn first_moved(
     reference: &Page,
     cut: Option<&Cut>,
     lines: &Lines,
-    left_out: &mut [bool; 2],
+    left_out: &mut [bool; 3],
 ) -> Option<String> {
     let end = cut.map_or(own.recs.len(), |c| c.index);
     if let Some(c) = cut
@@ -250,20 +261,28 @@ fn first_moved(
             ]
         };
         let (eo, er) = (edges(o), edges(r));
-        // a fragment holding where comparing stopped is sized by what lies past it; one lying below
-        // its top, in the rows B and C do not compare, is placed beside it (a table cell in its row),
-        // and the bottom of one reaching below its top is sized with it
+        // a fragment holding where comparing stopped is sized by what lies past it where its content
+        // decides its size; one lying below its top, in the rows B and C do not compare, is placed
+        // beside it (a table cell in its row), and the bottom of one reaching below its top is sized
+        // with it when its content decides its height
         let holder = holders.binary_search(&i).is_ok();
+        let fit = o.fit | r.fit;
+        let held = [
+            holder && fit & WIDTH_BY_CONTENT != 0,
+            holder && fit & HEIGHT_BY_CONTENT != 0,
+        ];
         let row = cut.map_or(f32::INFINITY, |c| c.y);
-        let (under, reaching) = (eo[1].max(er[1]) > row, eo[3].max(er[3]) > row);
+        let (under, reaching) = (eo[1].min(er[1]) > row, eo[3].min(er[3]) > row);
         for k in 0..4 {
             let d = (eo[k] - er[k]).abs();
-            if holder && k >= 2 {
-                left_out[0] |= d > lines.edge;
+            if k >= 2 && held[k - 2] {
+                left_out[k - 2] |= d > lines.edge;
                 continue;
             }
-            if under || reaching && k == 3 {
-                left_out[1] |= d > lines.edge;
+            if !holder
+                && (under && k % 2 == 1 || reaching && k == 3 && fit & HEIGHT_BY_CONTENT != 0)
+            {
+                left_out[2] |= d > lines.edge;
                 continue;
             }
             if d > lines.edge {

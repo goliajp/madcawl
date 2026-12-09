@@ -122,6 +122,7 @@ mod tests {
                 para: NONE,
                 segs: (0, 0),
                 rect: [0.0, 0.0, 10.0, 20.0],
+                fit: 0,
             }],
             width_px: 1,
             height_px: 1,

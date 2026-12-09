@@ -16,8 +16,9 @@ use crate::model::{IRect, Page};
 use crate::page;
 
 mod faces;
+mod fit;
 mod texts;
-use texts::{Texts, walk};
+use texts::{At, Texts, walk};
 
 /// Whether this build draws with the own faces and raster.
 pub const OWN: bool = !madcawl_text::CORE_TEXT;
@@ -77,9 +78,9 @@ impl Dumper {
 
     /// Each paragraph of the page at `path` as a line: its number, its text and its glyphs (face and id).
     pub fn glyphs(&mut self, path: &Path) -> Result<Vec<String>, String> {
-        self.laid_out(path, |_, layout, _, _| {
+        self.laid_out(path, |_, layout, _, styles| {
             layout.fragments();
-            Texts::new(layout).listing(layout)
+            Texts::new(layout, styles).listing(layout)
         })
     }
 
@@ -119,13 +120,18 @@ fn dump(
     let scale = setup.scale;
     // laid out first, as painting finds it
     let root = layout.fragments().cloned();
-    let mut texts = Texts::new(layout);
+    let mut texts = Texts::new(layout, styles);
     let paras = texts.paras(layout);
     let (mut recs, mut height) = (Vec::new(), 0.0);
     if let Some(root) = root {
         let o = root.frag.overflow;
         height = (root.offset.y + o.y + o.h).px();
-        walk(&root.frag, root.offset, 0, &mut texts, &mut recs);
+        let at = At {
+            at: root.offset,
+            depth: 0,
+            up: fit::Up::default(),
+        };
+        walk(&root.frag, at, styles, &mut texts, &mut recs);
     }
     // the raster cuts a taller view at its largest bitmap
     let view = RectF {

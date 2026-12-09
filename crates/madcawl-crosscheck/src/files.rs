@@ -34,7 +34,7 @@ pub fn summary(files: &[String]) -> Result<(), String> {
             }
         }
         for l in text.lines().filter(|l| l.starts_with("#tally")) {
-            t.merge(&Tally::parse(l).ok_or_else(|| format!("{f}: a tally that does not read"))?);
+            t.merge(&Tally::parse(l).map_err(|e| format!("{f}: {e}"))?);
             found += 1;
         }
     }
@@ -51,9 +51,10 @@ pub fn summary(files: &[String]) -> Result<(), String> {
         t.breaks, t.structure
     );
     println!(
-        "sized past the cut: A edges of holders left out that moved {} below the cut's top {} B and C rows stopped higher {}",
-        t.held_edges, t.beside_cut, t.raised_rows
+        "sized past the cut: A holder right edges left out that moved {} bottom edges {} edges below the cut's top {} B and C rows stopped higher {}",
+        t.held_right, t.held_bottom, t.beside_cut, t.raised_rows
     );
+    println!("excluded at an image's alternative text {}", t.alt_cuts);
     for (name, h) in [("all", &t.all), ("large", &t.large)] {
         let q = |v| quantile(h, v).map_or("-".to_owned(), |r| format!("{r:.3}"));
         println!(

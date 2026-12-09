@@ -215,9 +215,10 @@ fn compare(o: Opts) -> Result<(), String> {
             None => "-".to_owned(),
             Some(c) if c.excluded.is_some() => {
                 format!(
-                    "excluded@{} y {}: {}",
+                    "excluded@{} y {}{}: {}",
                     c.index,
                     c.y,
+                    if c.alt { " (alternative text)" } else { "" },
                     c.excluded.as_deref().unwrap_or("")
                 )
             }
@@ -225,7 +226,8 @@ fn compare(o: Opts) -> Result<(), String> {
             Some(c) => format!("structure@{} y {}", c.index, c.y),
         };
         let marks = [
-            (v.held_edges, " [holder edges left out]"),
+            (v.held_right, " [holder right edge left out]"),
+            (v.held_bottom, " [holder bottom edge left out]"),
             (v.beside_cut, " [edges below the cut left out]"),
             (v.raised_rows, " [rows raised]"),
         ];
