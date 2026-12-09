@@ -6,9 +6,9 @@
 #   deploy/render/build.sh target/release/madcawl-shell madcawl-render
 #
 # Run it with the fonts mounted read-only, an output directory the user 65534 can write, the page on
-# stdin, and the caps on the container as well as on the process:
+# stdin, the caps on the container as well as on the process, and `--init` so that Ctrl-C ends it:
 #
-#   docker run --rm -i --network none --read-only --user 65534:65534 \
+#   docker run --rm -i --init --network none --read-only --user 65534:65534 \
 #     --memory 512m --memory-swap 512m --cpus 1 --pids-limit 8 \
 #     -v /srv/fonts:/fonts:ro -v /srv/out:/out \
 #     madcawl-render - -o /out/page --width 800 --scale 2 --fonts /fonts \
@@ -18,8 +18,10 @@
 # Exit status: 0 wrote /out/page.png, .webp and .json; 1 failed; 2 a usage error; 3 `--max-mem` was
 # reached; 4 `--max-cpu` was reached; 137 the process was killed outright, by the container's memory cap
 # (`--memory`, the cgroup's memory.max) or by the CPU limit's hard backstop two seconds after `--max-cpu`.
-# Only 0 leaves the three files. 3 and 4 leave nothing; 137 can leave `page.*.<pid>.tmp` files if the
-# kill came while they were being written, which the caller removes. Keep `--max-mem` well below
+# Only 0 leaves the three files, and `/out/page.json` is the sign that all three are whole: they are
+# written under temporary names and renamed `.png`, `.webp`, then `.json`. 3 and 4 leave nothing. 137 can
+# leave `page.*.<pid>.tmp` files, or a `page.png` or `page.webp` without `page.json` when the kill came
+# between the renames; the caller then removes every file under the prefix. Keep `--max-mem` well below
 # `--memory`, so that the process's own limit is the one reached and the cap is only the outer bound.
 
 set -eu
@@ -30,8 +32,13 @@ ctx=$(mktemp -d)
 trap 'rm -rf "${ctx:?}"' EXIT
 mkdir -p "$ctx/rootfs"
 cp "$bin" "$ctx/rootfs/madcawl-shell"
+libs=$(ldd "$bin")
+if printf '%s\n' "$libs" | grep 'not found'; then
+  echo "build.sh: $bin needs libraries this host does not have" >&2
+  exit 1
+fi
 # each line of ldd is `name => /path (addr)` or `/path (addr)` for the loader; vdso has no file
-ldd "$bin" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' | while read -r lib; do
+printf '%s\n' "$libs" | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^\//) print $i }' | while read -r lib; do
   cp -L --parents "$lib" "$ctx/rootfs/"
 done
 cp "$here/Dockerfile" "$ctx/Dockerfile"
