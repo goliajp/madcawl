@@ -111,20 +111,22 @@ impl TextRuns {
         let t = self.contexts.get(&root)?.as_ref()?;
         let it = &t.items[item];
         let mine = |k: usize| t.segs.get(k).is_some_and(|s| s.item == Some(item));
-        // a run after the first starts where a line did: collapsible spaces there were removed at the end
-        // of a line that made no fragment for them; other space separators are not collapsible, and make
-        // fragments where they hang
+        // a run after the first starts where a line did: white space there was removed at the end of a
+        // line that made no fragment for it (spaces, and U+1680 where spaces are collapsible); other space
+        // separators are kept, and make fragments where they hang
         if k != it.first_seg
             && matches!(
                 collapse,
                 WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks
             )
         {
-            let collapsible = |k: usize| {
+            let removed = |k: usize| {
                 t.segs[k].kind == SegKind::Space
-                    && t.text[t.segs[k].range.clone()].iter().all(|&u| u == 0x20)
+                    && t.text[t.segs[k].range.clone()]
+                        .iter()
+                        .all(|&u| u == 0x20 || u == 0x1680)
             };
-            while mine(k) && collapsible(k) {
+            while mine(k) && removed(k) {
                 k += 1;
             }
         }

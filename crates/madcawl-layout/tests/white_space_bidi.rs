@@ -65,16 +65,23 @@ fn white_space_at_a_lines_end_goes_to_its_end_in_the_paragraphs_direction() {
 #[test]
 fn a_forced_break_after_moved_white_space_stays_at_the_lines_right_end() {
     // the spaces go to the left of `ab`, and the `<br>` after them to the line's right edge, so the span
-    // covers the line and no more
+    // covers the line and no more; on a line of only spaces every segment but the `<br>` moves, and the
+    // spaces take the room at the line's right
     for ws in ["pre", "pre-wrap"] {
         let body = format!(
-            "<div style='width:100px;direction:rtl;white-space:{ws}'><span id=b>ab  <br></span></div>"
+            "<div style='width:100px;direction:rtl;white-space:{ws}'><span id=b>ab  <br></span></div>\
+             <div style='width:100px;direction:rtl;white-space:{ws}'><span id=o>  <br></span></div>"
         );
-        let r = rects(&body, &["b"]);
+        let r = rects(&body, &["b", "o"]);
         assert!(
             near(r[0][0], 100.0 - 4.0 * CH) && near(r[0][2], 4.0 * CH),
             "{ws}: {:?}",
             r[0]
+        );
+        assert!(
+            near(r[1][0], 100.0 - 2.0 * CH) && near(r[1][2], 2.0 * CH),
+            "{ws}: {:?}",
+            r[1]
         );
     }
 }

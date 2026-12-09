@@ -4,13 +4,13 @@
 //! Collapsible spaces at a line's end are removed (CSS Text 3, 4.1.2 step 3), and so is U+1680 OGHAM SPACE
 //! MARK where `white-space` is `normal`, `nowrap` or `pre-line`; spaces, other space separators and
 //! preserved tabs left there hang or take room as `white-space` says (step 4). A hanging glyph is still
-//! enclosed in its parent inline box (8.2), so only the removed spaces are outside the box fragments.
+//! enclosed in its parent inline box (8.2), so only the removed white space is outside the box fragments.
 //!
 //! Bidi reordering puts the white space at a line's end at the paragraph's embedding level (UAX #9, L1), so
 //! it comes last in the paragraph's direction, after the rest of the line in visual order (L2): in a right
 //! to left paragraph it goes to the line's left. Layout otherwise places a line's segments left to right in
-//! logical order, so that white space is moved there on its own; the removed spaces, which draw nothing and
-//! are in no box, and a forced break, which takes no room, come after the rest of the line.
+//! logical order, so that white space is moved there on its own; the removed white space, which draws
+//! nothing and is in no box, and a forced break, which takes no room, come after the rest of the line.
 
 use std::ops::Range;
 
@@ -20,7 +20,7 @@ use super::advance_at;
 use super::collect::Seg;
 use crate::au::Au;
 
-// where the removed spaces at the end of `segs` start, and a forced break after them
+// where the white space removed at the end of `segs` starts, and a forced break after it
 fn removed_from(segs: &[Seg], text: &[u16]) -> usize {
     let hard = segs.last().is_some_and(|s| s.kind == SegKind::Hard);
     let before = segs.len() - usize::from(hard);
@@ -31,15 +31,15 @@ fn removed_from(segs: &[Seg], text: &[u16]) -> usize {
     if k == before { segs.len() } else { k }
 }
 
-/// How many of a line's segments its box fragments cover: all but the collapsible spaces removed at its
-/// end, and the forced break after them; a line of only those keeps its first segment, as the line's start.
+/// How many of a line's segments its box fragments cover: all but the white space removed at its end, and
+/// the forced break after it; a line of only those keeps its first segment, as the line's start.
 pub(super) fn kept(segs: &[Seg], text: &[u16]) -> usize {
     removed_from(segs, text).max(1)
 }
 
 /// The segments of a line in a right to left paragraph that bidi reordering moves to the line's left: the
-/// white space at its end, but the removed spaces. A forced break after it is not: it takes no room, and
-/// stays at the line's right end, where an inline box ending at the break ends.
+/// white space at its end, but the removed white space. A forced break after it is not: it takes no room,
+/// and stays at the line's right end, where an inline box ending at the break ends.
 fn moved(segs: &[Seg], text: &[u16]) -> Range<usize> {
     let mut end = removed_from(segs, text);
     if end > 0 && segs[end - 1].kind == SegKind::Hard {
@@ -62,7 +62,8 @@ pub(super) struct Placed {
 
 /// Places a line from `x0` whose content without the white space hanging at its end is `width` wide.
 /// Segments moved in a right to left paragraph go to the left of the rest in reverse order; the rest ends
-/// at `x0 + width`, and a forced break or removed spaces after the moved segments come after the rest.
+/// at `x0 + width`, and a forced break or removed white space after the moved segments comes after the
+/// rest.
 pub(super) fn place(segs: &[Seg], x0: Au, width: Au, rtl: bool, text: &[u16]) -> Placed {
     let mut x = x0;
     let mut xs: Vec<(Au, Au, Au)> = segs

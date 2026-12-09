@@ -251,7 +251,7 @@ fn run_end(segs: &[Seg], placed: &Placed, start: usize) -> usize {
 }
 
 // whether the run from segment `start` makes no fragment: the segments of a text after a moved segment of
-// it are collapsible spaces removed at the line's end, which painting skips where its next run of the text
+// it are white space removed at the line's end, which painting skips where its next run of the text
 // starts, or a preserved newline, which takes no room
 fn dropped(segs: &[Seg], placed: &Placed, start: usize) -> bool {
     start > 0 && placed.moved.contains(&(start - 1)) && segs[start - 1].item == segs[start].item
