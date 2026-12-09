@@ -21,7 +21,6 @@ use std::time::{Duration, Instant};
 
 use madcawl_dom::{Dom, NodeKind};
 use madcawl_html::Encoding;
-use madcawl_shell::faces::Faces;
 use madcawl_shell::load::{self, Sheets};
 use madcawl_shell::{Read, Shown, audit, read, render, rusage, shot};
 #[cfg(all(target_os = "macos", not(feature = "own")))]
@@ -47,10 +46,6 @@ struct Args<'a> {
     path: &'a str,
     charset: Option<Encoding>,
     stats: Option<&'a str>,
-    out: Option<&'a str>,
-    scale: f32,
-    full: bool,
-    faces: Faces,
 }
 
 fn parse_args<'a>(args: &[&'a str]) -> Option<Args<'a>> {
@@ -62,30 +57,17 @@ fn parse_args<'a>(args: &[&'a str]) -> Option<Args<'a>> {
         path,
         charset: None,
         stats: None,
-        out: None,
-        scale: 2.0,
-        full: false,
-        faces: Faces::default(),
     };
     let mut rest = rest.iter();
     while let Some(&opt) = rest.next() {
-        if opt == "--full" && *cmd == "shot" {
-            a.full = true;
-            continue;
-        }
         let v = *rest.next()?;
         match opt {
             "--charset" => a.charset = Some(Encoding::for_label(v.as_bytes())?),
             "--stats" if *cmd == "read" => a.stats = Some(v),
-            "-o" if *cmd == "shot" => a.out = Some(v),
-            "--scale" if *cmd == "shot" && matches!(v, "1" | "2") => a.scale = v.parse().ok()?,
-            _ if *cmd == "shot" && a.faces.option(opt, v) => {}
             _ => return None,
         }
     }
-    let ok =
-        matches!(*cmd, "read" | "audit") || *cmd == "shot" && a.out.is_some() && a.faces.complete();
-    ok.then_some(a)
+    matches!(*cmd, "read" | "audit").then_some(a)
 }
 
 struct Run {
@@ -247,18 +229,6 @@ fn cmd_audit(a: &Args) -> std::io::Result<bool> {
     })
 }
 
-fn cmd_shot(a: &Args) -> std::io::Result<()> {
-    let bytes = input(a.path)?;
-    let base = (a.path != "-").then(|| Path::new(a.path).parent().unwrap_or(Path::new(".")));
-    let o = shot::Options {
-        scale: a.scale,
-        full: a.full,
-    };
-    let out = Path::new(a.out.unwrap_or("out.png"));
-    let e = shot::command(&bytes, base, a.charset, out, o, &a.faces)?;
-    std::io::stderr().write_all(e.as_bytes())
-}
-
 fn usage() -> ExitCode {
     #[cfg(all(target_os = "macos", not(feature = "own")))]
     eprintln!("{USAGE}{USAGE_SYSTEM}{}{}", render::USAGE, serve::USAGE);
@@ -284,6 +254,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["render", rest @ ..] => return render::main(rest),
+        ["shot", rest @ ..] => return shot::main(rest).unwrap_or_else(usage),
         #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["--serve", rest @ ..] => {
             return match serve::parse_args(rest) {
@@ -311,7 +282,6 @@ fn main() -> ExitCode {
     };
     let done = match a.cmd {
         "read" => cmd_read(&a).map(|_| true),
-        "shot" => cmd_shot(&a).map(|_| true),
         _ => cmd_audit(&a),
     };
     match done {

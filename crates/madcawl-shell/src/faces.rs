@@ -66,10 +66,34 @@ impl Faces {
             )));
         }
         for (g, f) in &self.families {
+            if !fonts.has_family(f) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    UnknownFamily(format!("no face of the family {f} under {}", dir.display())),
+                ));
+            }
             fonts.set_generic(g, f);
         }
         Ok(Some(fonts))
     }
+}
+
+/// A `--family` naming a family none of the font files has.
+#[derive(Debug)]
+struct UnknownFamily(String);
+
+impl std::fmt::Display for UnknownFamily {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for UnknownFamily {}
+
+/// Whether `e` is a mistake on the command line found only once the font files were read, which a
+/// command reports as a usage error.
+pub fn is_usage(e: &io::Error) -> bool {
+    e.get_ref().is_some_and(|i| i.is::<UnknownFamily>())
 }
 
 /// The usage line of the options, for commands that draw.

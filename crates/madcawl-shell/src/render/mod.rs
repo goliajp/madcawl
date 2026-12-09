@@ -267,6 +267,9 @@ pub fn main(args: &[&str]) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("madcawl-shell: {e}");
+            if crate::faces::is_usage(&e) {
+                return ExitCode::from(2);
+            }
             ExitCode::FAILURE
         }
     }
