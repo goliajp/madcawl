@@ -30,6 +30,15 @@ fn system_fonts_by_weight_and_the_monospaced_design() {
     if madcawl_text::CORE_TEXT {
         check(&html, &[("b", [0.0, 15.434, 63.858, 14.133])]);
     }
+    if cfg!(all(target_os = "macos", feature = "own")) {
+        let dom = parse(&html);
+        let st = style(&dom);
+        let mut l = layout(&dom, &st, 1280.0, 800.0);
+        let fonts = &mut l.shaper().fonts;
+        let face = fonts.select(&["system-ui"], 400.0, false);
+        let name = fonts.postscript_name(face);
+        assert!(name.starts_with(".SFNS"), "system-ui is {name}");
+    }
 }
 
 #[test]
@@ -189,6 +198,18 @@ fn inline_boxes_aligned_to_the_line_edges_relative_and_holding_positioned_boxes(
     );
 }
 
+// the face of the glyph for the first `unit` of the text
+fn face_of(t: &madcawl_layout::InlineText, unit: u16) -> madcawl_text::FaceId {
+    for s in &t.segs {
+        if let Some(k) = t.text[s.range.clone()].iter().position(|&u| u == unit) {
+            let glyphs = &s.glyphs.as_ref().expect("shaped").glyphs;
+            let g = glyphs.iter().find(|g| g.cluster as usize == k);
+            return g.expect("its glyph").face;
+        }
+    }
+    panic!("no {unit:#x} in the text")
+}
+
 #[test]
 fn text_in_a_fallback_face_takes_that_faces_line_height() {
     check(
@@ -202,13 +223,22 @@ fn text_in_a_fallback_face_takes_that_faces_line_height() {
         ],
     );
     // the emoji's face is taller than Times: the line is as tall as that face's metrics make it, which
-    // CoreText reports for Apple Color Emoji scaled by 1.25 from what the font file says
+    // CoreText reports for Apple Color Emoji scaled by 1.25 from what the font file says; the own faces
+    // do not scale them, so their line is shorter than webkit's 26, a known difference
     let html = "<!doctype html><meta charset=utf-8><body style='margin:0'>\
                 <div id=g style='font:16px Times'>emoji 😀 here</div>";
     let dom = parse(html);
     let st = style(&dom);
     let mut l = layout(&dom, &st, 1280.0, 800.0);
+    let tree = l.boxes();
+    let root = (0..tree.len() as u32)
+        .find(|&b| tree.get(b).node == by_id(&dom, "g") && tree.get(b).kind.is_block_container())
+        .expect("the div's box");
+    let t = l.inline_text(root).expect("its text");
+    let face = face_of(&t, 0xd83d);
     let fonts = &mut l.shaper().fonts;
+    // another fallback face would give another line height
+    assert_eq!(fonts.postscript_name(face), "AppleColorEmoji");
     let emoji = fonts.named("AppleColorEmoji").expect("Apple Color Emoji");
     let m = fonts.metrics(emoji);
     let normal =
