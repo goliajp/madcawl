@@ -1,12 +1,12 @@
 //! An inline formatting context flattened: one string of its text with white space processed, an item per
-//! piece of it (a text node's run, an atomic inline as U+FFFC, a `<br>` as a newline), the inline boxes with
-//! the text range each covers, then shaped into segments with their advances.
+//! piece of it (a text node's run, an atomic inline as U+FFFC, a `<br>` as a newline), and the inline boxes
+//! with the text range each covers; `shape` cuts it into segments with their advances.
 
 use std::ops::Range;
 use std::sync::Arc;
 
 use madcawl_css::style::{TextWrapMode, WhiteSpaceCollapse};
-use madcawl_text::{After, Direction, Kind as SegKind, Shaped, Span, Style};
+use madcawl_text::{After, Kind as SegKind, Shaped, Span};
 
 use madcawl_dom::NodeId;
 
@@ -96,6 +96,30 @@ pub struct Seg {
     pub shaped: Option<Arc<Shaped>>,
 }
 
+impl Seg {
+    /// White space that is trailing at a line's end (UAX #9, L1) and may hang there (CSS Text 3, 4.1.2
+    /// step 4): spaces and other space separators of bidi class WS, and preserved tabs
+    pub fn is_ws(&self) -> bool {
+        self.kind == SegKind::Space || self.tab > Au::ZERO
+    }
+
+    /// Collapsible spaces: only U+0020 is left of collapsible white space once collapsing turned the rest
+    /// into it. Only these leave a line empty; other space separators do not
+    pub fn collapsible_in(&self, text: &[u16]) -> bool {
+        self.end_ws == EndWs::Hang && text[self.range.clone()].iter().all(|&u| u == 0x20)
+    }
+
+    /// White space removed at a line's end rather than hung (CSS Text 3, 4.1.2 step 3): collapsible
+    /// spaces, and U+1680 OGHAM SPACE MARK where `white-space` is `normal`, `nowrap` or `pre-line`
+    pub fn removed_in(&self, text: &[u16]) -> bool {
+        self.end_ws == EndWs::Hang
+            && self.kind == SegKind::Space
+            && text[self.range.clone()]
+                .iter()
+                .all(|&u| u == 0x20 || u == 0x1680)
+    }
+}
+
 /// Tab stops are this many spaces apart (`tab-size`'s initial value; the property is not read).
 // where tab stops are differs from CSS Text 3 (4.2, "tab-size"):
 // - they are measured from where the line's content starts (after a float or `text-indent`), not from
@@ -117,7 +141,7 @@ pub struct Ifc {
     pub floats: Vec<(usize, u32)>,
     /// The out-of-flow boxes, each with the text offset it comes at
     pub abs: Vec<(usize, u32)>,
-    spans: Vec<Span>,
+    pub(super) spans: Vec<Span>,
 }
 
 fn is_space(u: u16) -> bool {
@@ -145,6 +169,11 @@ impl Ifc {
                     if !prev_space {
                         self.text.push(0x20);
                     }
+                }
+                // tabs and segment breaks become spaces, kept (CSS Text 4, the definition of
+                // `preserve-spaces`)
+                WhiteSpaceCollapse::PreserveSpaces if u == 0x09 || u == 0x0a => {
+                    self.text.push(0x20)
                 }
                 _ if u == 0x0d => {}
                 _ => self.text.push(u),
@@ -247,129 +276,4 @@ pub fn collect(cx: &mut Cx, root: u32, out: &mut Ifc) {
             }
         }
     }
-}
-
-/// Shapes the collected text; `atomic` gives each atomic item's margin box width, by item.
-pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
-    ifc.spans.clear();
-    for it in &ifc.items {
-        let f = cx.font(it.b);
-        ifc.spans.push(Span {
-            range: it.range.clone(),
-            style: Style {
-                face: f.face,
-                size: f.size,
-                features: 0,
-            },
-        });
-    }
-    let dir = match cx.style(root).text.direction {
-        madcawl_css::style::Direction::Rtl => Direction::Rtl,
-        madcawl_css::style::Direction::Ltr => Direction::Ltr,
-    };
-    cx.para.shape(cx.shaper, &ifc.text, &ifc.spans, dir);
-    ifc.segs.clear();
-    for s in cx.para.segments() {
-        let item = &ifc.items[s.span];
-        let adv = match item.kind {
-            ItemKind::Atomic => atomic[s.span],
-            ItemKind::Break => Au::ZERO,
-            ItemKind::Text => Au::from_px(s.advance()),
-        };
-        // a break opportunity in text that does not wrap is none
-        let after = match s.after {
-            After::Break if !item.wrap || !ascii_break(&ifc.text, s.range.end) => After::Join,
-            a => a,
-        };
-        let seg = Seg {
-            range: s.range.clone(),
-            item: s.span,
-            kind: s.kind,
-            after,
-            adv,
-            lead: Au::ZERO,
-            trail: Au::ZERO,
-            fallback: None,
-            tab: Au::ZERO,
-            end_ws: item.end_ws,
-            shaped: s.shaped.clone(),
-        };
-        // `break-spaces` wraps after every preserved space (CSS Text 3, 3, the definition of `break-spaces`)
-        if item.kind == ItemKind::Text
-            && item.wrap
-            && item.end_ws == EndWs::Keep
-            && s.kind == SegKind::Space
-            && s.range.len() > 1
-        {
-            let style = ifc.spans[s.span].style;
-            for at in s.range.clone() {
-                let one = cx.shaper.shape_word(&ifc.text[at..at + 1], &style, s.level & 1 == 1);
-                ifc.segs.push(Seg {
-                    range: at..at + 1,
-                    after: if at + 1 == s.range.end { after } else { After::Break },
-                    adv: Au::from_px(one.advance),
-                    shaped: Some(one),
-                    ..seg.clone()
-                });
-            }
-        } else {
-            ifc.segs.push(seg);
-        }
-    }
-    // only a preserved tab is left in the text: collapsing white space turns the others into spaces
-    for k in 0..ifc.segs.len() {
-        let s = &ifc.segs[k];
-        if ifc.items[s.item].kind != ItemKind::Text || ifc.text[s.range.clone()] != [0x09] {
-            continue;
-        }
-        let style = ifc.spans[s.item].style;
-        let space = cx.shaper.shape_word(&[0x20], &style, false).advance;
-        let interval = Au::from_px(space * TAB_SIZE as f32);
-        ifc.segs[k].tab = interval;
-        ifc.segs[k].adv = interval;
-    }
-    for k in 0..ifc.segs.len() {
-        let it = &ifc.items[ifc.segs[k].item];
-        if it.kind == ItemKind::Text {
-            let shaped = ifc.segs[k].shaped.clone();
-            ifc.segs[k].fallback = crate::style::fallback_extent(cx, it.b, shaped);
-        }
-    }
-    for k in 0..ifc.boxes.len() {
-        let r = ifc.boxes[k].range.clone();
-        if r.is_empty() {
-            // an empty box's borders and padding come before what follows it
-            let at = ifc.segs.partition_point(|s| s.range.start < r.start);
-            let ib = &ifc.boxes[k];
-            if let Some(s) = ifc.segs.get_mut(at) {
-                s.lead += ib.start.0 + ib.start.1 + ib.end.0 + ib.end.1;
-            }
-            continue;
-        }
-        let first = ifc.segs.partition_point(|s| s.range.end <= r.start);
-        let last = ifc.segs.partition_point(|s| s.range.start < r.end);
-        if first >= last {
-            continue;
-        }
-        let ib = &mut ifc.boxes[k];
-        ib.segs = Some((first, last - 1));
-        ifc.segs[first].lead += ib.start.0 + ib.start.1;
-        ifc.segs[last - 1].trail += ib.end.0 + ib.end.1;
-    }
-}
-
-// between two printable ASCII characters WebKit breaks only after `-` and `?` before a letter or digit, and
-// before an opening bracket after one; a break UAX #14 finds anywhere else between them (after `/`, `%`,
-// before `$` and the like) is not taken
-fn ascii_break(text: &[u16], at: usize) -> bool {
-    let (Some(&a), Some(&b)) = (text.get(at.wrapping_sub(1)), text.get(at)) else {
-        return true;
-    };
-    let graphic = |u: u16| (0x21..=0x7e).contains(&u);
-    if !graphic(a) || !graphic(b) {
-        return true;
-    }
-    let (a, b) = (a as u8, b as u8);
-    matches!(a, b'-' | b'?') && b.is_ascii_alphanumeric()
-        || matches!(b, b'(' | b'[' | b'{' | b'<') && a.is_ascii_alphanumeric()
 }

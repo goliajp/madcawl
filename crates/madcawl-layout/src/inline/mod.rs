@@ -1,13 +1,15 @@
-//! Inline layout: an inline formatting context flattened and shaped (`collect`), broken into lines greedily
-//! at its break opportunities (`breaking`), and each line box given its height from the inline boxes and
-//! atomic inlines on it (`line`).
+//! Inline layout: an inline formatting context flattened (`collect`) and shaped (`shape`), broken into lines
+//! greedily at its break opportunities (`breaking`), and each line box given its height from the inline
+//! boxes and atomic inlines on it (`line`).
 
 mod breaking;
 mod collect;
 mod line;
 mod painting;
 mod pieces;
+mod shape;
 mod shift;
+mod trailing;
 
 use std::ops::Range;
 
@@ -107,7 +109,7 @@ pub fn layout(cx: &mut Cx, b: u32, inner: Space, at: Point) -> Lines {
     let mut ifc = Ifc::default();
     collect::collect(cx, b, &mut ifc);
     let (laid, widths) = atomics(cx, &ifc, inner);
-    collect::shape(cx, b, &mut ifc, &widths);
+    shape::shape(cx, b, &mut ifc, &widths);
     let indent = crate::style::lp(cx.style(b).text.text_indent, inner.width);
     let mut lb = line::Builder::new(cx, b, &ifc, &laid, inner);
     let (mut floats, mut fstatics) = (Vec::new(), Vec::new());

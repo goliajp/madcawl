@@ -3,9 +3,10 @@
 //! by taking the node's segments in order while their advances fill the run's width, line by line. A
 //! segment of no width once the run is full is left to the next run: a line starts at it.
 //!
-//! Layout places a line's segments left to right in logical order; inside a run, a stretch of right to
-//! left segments is mirrored in the room it takes, so its words read right to left. Reordering across
-//! runs and lines (the rest of bidi reordering) is not done.
+//! Layout places a line's segments left to right in logical order, but for the white space at the end of a
+//! line in a right to left paragraph, which it moves to the line's left in runs of their own; inside a run,
+//! a stretch of right to left segments is mirrored in the room it takes, so its words read right to left.
+//! Reordering across runs and lines (the rest of bidi reordering) is not done.
 
 use std::collections::HashMap;
 
@@ -110,15 +111,22 @@ impl TextRuns {
         let t = self.contexts.get(&root)?.as_ref()?;
         let it = &t.items[item];
         let mine = |k: usize| t.segs.get(k).is_some_and(|s| s.item == Some(item));
-        // a run after the first starts where a line did: collapsible spaces there hung at the end of a
-        // line that made no fragment
+        // a run after the first starts where a line did: white space there was removed at the end of a
+        // line that made no fragment for it (spaces, and U+1680 where spaces are collapsible); other space
+        // separators are kept, and make fragments where they hang
         if k != it.first_seg
             && matches!(
                 collapse,
                 WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks
             )
         {
-            while mine(k) && t.segs[k].kind == SegKind::Space {
+            let removed = |k: usize| {
+                t.segs[k].kind == SegKind::Space
+                    && t.text[t.segs[k].range.clone()]
+                        .iter()
+                        .all(|&u| u == 0x20 || u == 0x1680)
+            };
+            while mine(k) && removed(k) {
                 k += 1;
             }
         }

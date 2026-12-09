@@ -204,6 +204,19 @@ fn orders_mixed_direction_lines() {
     assert_eq!(order, [0, 1, 4, 3, 2, 5, 6]);
 }
 
+#[test]
+fn control_characters_and_narrow_no_break_space_are_text_and_line_separator_breaks() {
+    let (mut shaper, mut para) = (Shaper::default(), Paragraph::new());
+    let style = style(&mut shaper, "Helvetica");
+    let spans = [Span { range: 0..3, style }];
+    let kinds = [(0x0b, Kind::Text), (0x0c, Kind::Text), (0x202f, Kind::Text)];
+    for (u, kind) in kinds.into_iter().chain([(0x2028, Kind::Hard)]) {
+        para.shape(&mut shaper, &[0x61, u, 0x62], &spans, Direction::Ltr);
+        let at = para.segments().iter().find(|s| s.range.contains(&1));
+        assert_eq!(at.map(|s| s.kind), Some(kind), "{u:x}");
+    }
+}
+
 // every line fits the width unless it holds a single word
 fn assert_lines_fit(para: &Paragraph, width: f32, lines: &[Line]) {
     for l in lines {

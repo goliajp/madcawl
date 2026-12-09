@@ -3,7 +3,8 @@
 
 use madcawl_text::{After, Kind as SegKind};
 
-use super::collect::{EndWs, Ifc, ItemKind, Seg, collect, shape};
+use super::collect::{EndWs, Ifc, ItemKind, Seg, collect};
+use super::shape::shape;
 use super::{LineRange, advance_at};
 use crate::au::Au;
 use crate::cx::Cx;
@@ -15,6 +16,13 @@ fn seg_width(s: &Seg) -> Au {
 // the width segment `s` takes starting `at` from the start of its line
 fn width_at(s: &Seg, at: Au) -> Au {
     s.lead + advance_at(s, at) + s.trail
+}
+
+// white space at a line's end that does not take room there: collapsible spaces are removed (CSS Text 3,
+// 4.1.2 step 3), and spaces, other space separators and preserved tabs hang (step 4) unless `white-space`
+// is `pre` or `break-spaces`
+fn hangs(s: &Seg) -> bool {
+    s.is_ws() && s.end_ws != EndWs::Keep
 }
 
 // the white space at a line's end hangs only as far as it overflows when the line ends at a forced break,
@@ -40,12 +48,12 @@ pub fn next_line(segs: &[Seg], start: usize, avail: Au) -> LineRange {
             let s = &segs[k];
             let a = width_at(s, w + ww);
             match s.kind {
-                SegKind::Space if s.end_ws != EndWs::Keep => {
+                // a forced break takes no room and leaves the white space before it at the line's end
+                SegKind::Hard => {}
+                _ if hangs(s) => {
                     wh += a;
                     wc |= s.end_ws == EndWs::HangUnlessForced;
                 }
-                // a forced break takes no room and leaves the white space before it at the line's end
-                SegKind::Hard => {}
                 _ => (wh, wc, text) = (Au::ZERO, false, true),
             }
             ww += a;
@@ -109,12 +117,12 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
         };
         let at_line = width_at(s, line);
         match s.kind {
-            SegKind::Space if s.end_ws != EndWs::Keep => {
+            SegKind::Hard => {}
+            _ if hangs(s) => {
                 hang += at_line;
                 whang += a;
                 cond |= s.end_ws == EndWs::HangUnlessForced;
             }
-            SegKind::Hard => {}
             _ => (hang, whang, cond) = (Au::ZERO, Au::ZERO, false),
         }
         word += a;

@@ -54,6 +54,28 @@ fn glyphs_start_at_their_run_over_several_text_nodes() {
 }
 
 #[test]
+fn white_space_removed_at_a_lines_end_draws_on_neither_line() {
+    // U+1680 at the end of the first line is removed as spaces are; in a right to left paragraph the em
+    // space before it goes to the line's left on its own. The second line draws `cd` only, from its run
+    for dir in ["ltr", "rtl"] {
+        let html = format!(
+            "<body style='margin:0;font:20px/30px Helvetica'><div style='width:40px;direction:{dir}'>\
+             ab&#x2003;&#x1680;cd</div>"
+        );
+        let (list, xs) = list_and_runs(&html);
+        let second: Vec<f32> = list
+            .glyphs
+            .iter()
+            .filter(|g| g.y > 30.0)
+            .map(|g| g.x)
+            .collect();
+        assert_eq!(second.len(), 2, "{dir}: {:?}", list.glyphs);
+        let run = xs.last().copied().unwrap_or(f32::NAN);
+        assert!((second[0] - run).abs() < 0.05, "{dir}: {second:?} {xs:?}");
+    }
+}
+
+#[test]
 fn zero_width_segments_stay_on_their_line() {
     // the long word does not fit after "aaa ", so the zero width space and the combining mark before it
     // start the second line with it: the first line has the glyphs of "aaa" only

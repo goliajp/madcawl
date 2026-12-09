@@ -84,7 +84,7 @@ impl Layout<'_> {
             let mut ifc = Ifc::default();
             collect::collect(cx, root, &mut ifc);
             let widths = vec![Au::ZERO; ifc.items.len()];
-            collect::shape(cx, root, &mut ifc, &widths);
+            super::shape::shape(cx, root, &mut ifc, &widths);
             read(cx, ifc)
         })
     }

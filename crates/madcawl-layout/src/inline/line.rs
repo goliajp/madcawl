@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 
 use madcawl_css::style::{Direction, TextAlign, VAlign, VerticalAlign};
-use madcawl_text::Kind as SegKind;
 
 use super::collect::{Ifc, ItemKind};
 use super::{LineRange, Lines};
@@ -12,8 +11,8 @@ use crate::au::{Au, Point, Size};
 use crate::cx::{Cx, Laid, Space};
 use crate::fragment::{Child, FragKind, Fragment};
 
-use super::pieces::positions;
 use super::shift::{valign_shift, vbox};
+use super::trailing::place;
 use crate::style::line_height;
 
 /// An inline box's vertical metrics: its baseline's shift from the root's, the extent of its line height
@@ -196,7 +195,7 @@ impl<'i> Builder<'i> {
                 }
                 ItemKind::Break => filled = true,
                 ItemKind::Text => {
-                    filled |= s.kind == SegKind::Text || self.ifc.items[s.item].preserve;
+                    filled |= self.ifc.items[s.item].preserve || !s.collapsible_in(&self.ifc.text);
                     if let Some((a, d)) = s.fallback
                         && !self.item_aligned(s.item)
                     {
@@ -225,11 +224,11 @@ impl<'i> Builder<'i> {
         self.out.empty = false;
         let (height, baseline) = (bottom - top, -top);
         let x0 = left + self.offset(avail - r.width);
-        let xs = positions(segs, x0);
+        let placed = place(segs, x0, r.width, self.rtl, &self.ifc.text);
         let mut kids = Vec::new();
-        self.text_runs(r, &xs, baseline, &mut kids);
-        self.box_pieces(r, &xs, baseline, &on_line, &mut kids);
-        self.empty_boxes(r, &xs, baseline, &empties, &mut kids);
+        self.text_runs(r, &placed, baseline, &mut kids);
+        self.box_pieces(r, &placed.xs, baseline, &on_line, &mut kids);
+        self.empty_boxes(r, &placed, baseline, &empties, &mut kids);
         let line_at = Point {
             x: Au::ZERO,
             y: self.y,
@@ -243,7 +242,7 @@ impl<'i> Builder<'i> {
                 .m(0);
             let off = self.item_off(item);
             let offset = Point {
-                x: xs[k].1 + laid.ml + off.x,
+                x: placed.xs[k].1 + laid.ml + off.x,
                 y: baseline + t + mt + off.y,
             };
             let st = laid.statics.iter().map(|&(a, p)| (a, p + offset + line_at));
@@ -253,7 +252,7 @@ impl<'i> Builder<'i> {
                 frag: laid.frag.clone(),
             });
         }
-        self.out_of_flow(segs, &xs, last_line);
+        self.out_of_flow(segs, &placed, last_line);
         let size = Size {
             w: self.inner.width,
             h: height,
