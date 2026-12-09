@@ -27,6 +27,7 @@ impl Palette {
         // an index past the palette reads as opaque black, as libpng pads it
         let mut p = Palette { table: [[0, 0, 0, 255]; 256], key: None };
         let trns = trns.unwrap_or(&[]);
+        let mask = if hdr.depth == 16 { 0xffff } else { (1u16 << hdr.depth) - 1 };
         match hdr.color {
             3 => {
                 let plte = plte.ok_or(Error::Malformed)?;
@@ -36,16 +37,18 @@ impl Palette {
                 for (e, rgb) in p.table.iter_mut().zip(plte.as_chunks::<3>().0) {
                     *e = [rgb[0], rgb[1], rgb[2], 255];
                 }
-                for (e, &a) in p.table.iter_mut().zip(trns) {
+                // alpha past the palette's length is dropped: those indices stay opaque black
+                for (e, &a) in p.table.iter_mut().zip(trns).take(plte.len() / 3) {
                     e[3] = a;
                 }
             }
+            // the key is masked to the bit depth, as libpng compares it
             0 if trns.len() == 2 => {
-                let v = u16::from_be_bytes([trns[0], trns[1]]);
+                let v = u16::from_be_bytes([trns[0], trns[1]]) & mask;
                 p.key = Some([v, v, v]);
             }
             2 if trns.len() == 6 => {
-                let v = |i: usize| u16::from_be_bytes([trns[i], trns[i + 1]]);
+                let v = |i: usize| u16::from_be_bytes([trns[i], trns[i + 1]]) & mask;
                 p.key = Some([v(0), v(2), v(4)]);
             }
             _ => {}
@@ -68,6 +71,8 @@ pub(super) struct Rows {
     prev: Vec<u8>,
     fill: usize,
     out: Vec<u8>,
+    // rows unfiltered and placed, over all passes
+    finished: u32,
     done: bool,
 }
 
@@ -88,6 +93,7 @@ impl Rows {
             prev: Vec::new(),
             fill: 0,
             out: vec![0; n],
+            finished: 0,
             done: false,
         };
         r.start_pass();
@@ -96,6 +102,10 @@ impl Rows {
 
     pub(super) fn done(&self) -> bool {
         self.done
+    }
+
+    pub(super) fn finished(&self) -> u32 {
+        self.finished
     }
 
     /// Where the next inflated bytes go: never empty while rows remain.
@@ -154,6 +164,7 @@ impl Rows {
         self.cur = cur;
         self.fill = 0;
         self.row += 1;
+        self.finished += 1;
         if self.row == self.ph {
             self.pass += 1;
             self.start_pass();

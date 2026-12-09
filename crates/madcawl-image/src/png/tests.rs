@@ -115,23 +115,45 @@ fn idat_ends(b: &[u8]) -> Vec<usize> {
     ends
 }
 
+/// A decode of a cut-short file: an error before any row, or rows matching the full image with the rest
+/// transparent. Returns how many pixels differ from the full image.
+pub(crate) fn check_partial(name: &str, n: usize, got: &Result<crate::Image, Error>, full: &crate::Image) -> usize {
+    let img = match got {
+        Ok(img) => img,
+        Err(e) => panic!("{name} at {n}: {e:?}"),
+    };
+    assert_eq!((img.width, img.height), (full.width, full.height), "{name} at {n}");
+    let (a, b) = (img.data.as_chunks::<4>().0, full.data.as_chunks::<4>().0);
+    for (i, (p, q)) in a.iter().zip(b).enumerate() {
+        assert!(p == q || *p == [0; 4], "{name} at {n}: pixel {i} is {p:?}, full image has {q:?}");
+    }
+    a.iter().zip(b).filter(|(p, q)| p != q).count()
+}
+
 #[test]
-fn a_cut_short_file_is_truncated() {
+fn a_cut_short_file_gives_the_rows_so_far() {
+    // a file shorter than the signature is not recognised as PNG at all
+    const SIG: usize = 8;
+    let mut partial = 0;
     for (name, bytes) in fixtures("png") {
         let full = decode(&bytes, Limits::default()).expect("full");
-        let ends = idat_ends(&bytes);
-        // reading stops at the end of the chunk that completes the image, which may leave the zlib
-        // trailer in a later chunk unread
-        let done = (8..=bytes.len()).find(|&n| decode(&bytes[..n], Limits::default()).is_ok()).expect("some");
-        assert!(ends.contains(&done), "{name}: complete at {done}, chunks end at {ends:?}");
-        assert!(ends.len() < 2 || done >= ends[ends.len() - 2], "{name}: complete at {done}");
-        for n in 8..done {
+        // an error until the first row is in, then never again, with ever fewer pixels missing
+        let first_ok = (0..bytes.len()).find(|&n| decode(&bytes[..n], Limits::default()).is_ok()).expect("some");
+        assert!(first_ok > 33 + 12, "{name}: an image before its first IDAT, at {first_ok}");
+        for n in SIG..first_ok {
             assert_eq!(decode(&bytes[..n], Limits::default()), Err(Error::Truncated), "{name} at {n}");
         }
-        for n in done..bytes.len() {
-            assert_eq!(decode(&bytes[..n], Limits::default()).as_ref(), Ok(&full), "{name} at {n}");
+        let mut missing = usize::MAX;
+        for n in first_ok..bytes.len() {
+            let got = decode(&bytes[..n], Limits::default());
+            let m = check_partial(&name, n, &got, &full);
+            assert!(m <= missing, "{name} at {n}: {m} pixels missing, {missing} before");
+            missing = m;
+            partial += usize::from(m > 0);
         }
+        assert_eq!(missing, 0, "{name}: the full file less its last byte still decodes in full");
     }
+    assert!(partial > 1000, "{partial} partial decodes");
 }
 
 pub(crate) fn fix_crcs(b: &mut [u8]) {
@@ -147,7 +169,7 @@ pub(crate) fn fix_crcs(b: &mut [u8]) {
     }
 }
 
-fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+pub(crate) fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
     let mut c = (data.len() as u32).to_be_bytes().to_vec();
     c.extend_from_slice(kind);
     c.extend_from_slice(data);
@@ -156,7 +178,7 @@ fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
     c
 }
 
-fn png(w: u32, ht: u32, depth: u8, color: u8, body: &[u8]) -> Vec<u8> {
+pub(crate) fn png(w: u32, ht: u32, depth: u8, color: u8, body: &[u8]) -> Vec<u8> {
     let mut ihdr = w.to_be_bytes().to_vec();
     ihdr.extend_from_slice(&ht.to_be_bytes());
     ihdr.extend_from_slice(&[depth, color, 0, 0, 0]);
@@ -201,8 +223,15 @@ fn broken_image_data() {
     // ten million inflated bytes for a 1x1 image: read only as far as the image needs
     let bomb = decode(get("bomb.png"), Limits::default()).expect("bomb");
     assert_eq!(bomb.data, [0, 0, 0, 255]);
-    assert_eq!(decode(get("short.png"), Limits::default()), Err(Error::Malformed));
-    assert_eq!(decode(get("early_iend.png"), Limits::default()), Err(Error::Malformed));
+    // a zlib stream with two of the four rows: those two, the rest transparent
+    let short = decode(get("short.png"), Limits::default()).expect("short");
+    assert_eq!(short.data, [[0, 0, 0, 255]; 8].as_flattened().iter().chain(&[0; 32]).copied().collect::<Vec<_>>());
+    // IEND before the image data is complete: an error or the rows so far, as much as the cut stream gives
+    let full = crate::Image { width: 4, height: 4, data: [[0, 0, 0, 255]; 16].as_flattened().to_vec() };
+    match decode(get("early_iend.png"), Limits::default()) {
+        Err(e) => assert_eq!(e, Error::Malformed),
+        got => _ = check_partial("early_iend", 0, &got, &full),
+    }
     assert_eq!(decode(get("filter5.png"), Limits::default()), Err(Error::Malformed));
     // a palette image without its palette, and an unknown critical chunk
     let idat = chunk(b"IDAT", &[0x78, 0x01, 0x63, 0x60, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01]);
