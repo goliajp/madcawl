@@ -1,18 +1,18 @@
-//! per-block huffman decoding, sequential and progressive, following libjpeg's jdhuff and jdphuff;
-//! each returns false on a code its table does not have
+//! per-block huffman decoding, sequential and progressive, following libjpeg's jdhuff and jdphuff
 
-use super::huffman::{Bits, Huffman};
+use super::bits::Bits;
+use super::huffman::Huffman;
 use super::markers::NATURAL;
 
 /// A whole block of a sequential scan.
-pub(super) fn sequential(b: &mut Bits, dc: &Huffman, ac: &Huffman, pred: &mut i32, blk: &mut [i16; 64]) -> bool {
+pub(super) fn sequential(b: &mut Bits, dc: &Huffman, ac: &Huffman, pred: &mut i32, blk: &mut [i16; 64]) {
     *blk = [0; 64];
-    let Some(s) = b.decode(dc) else { return false };
+    let s = b.decode(dc);
     *pred = pred.wrapping_add(b.receive_extend(u32::from(s)));
     blk[0] = *pred as i16;
     let mut k = 1;
     while k < 64 {
-        let Some(rs) = b.decode(ac) else { return false };
+        let rs = b.decode(ac);
         let (r, s) = (usize::from(rs >> 4), u32::from(rs & 15));
         if s != 0 {
             k += r;
@@ -24,15 +24,13 @@ pub(super) fn sequential(b: &mut Bits, dc: &Huffman, ac: &Huffman, pred: &mut i3
         }
         k += 1;
     }
-    true
 }
 
 /// The first scan of a block's DC coefficient.
-pub(super) fn dc_first(b: &mut Bits, dc: &Huffman, pred: &mut i32, al: u8, blk: &mut [i16; 64]) -> bool {
-    let Some(s) = b.decode(dc) else { return false };
+pub(super) fn dc_first(b: &mut Bits, dc: &Huffman, pred: &mut i32, al: u8, blk: &mut [i16; 64]) {
+    let s = b.decode(dc);
     *pred = pred.wrapping_add(b.receive_extend(u32::from(s)));
     blk[0] = pred.wrapping_shl(u32::from(al)) as i16;
-    true
 }
 
 /// A refinement scan of a block's DC coefficient: one more bit.
@@ -49,14 +47,14 @@ pub(super) struct Band {
 }
 
 /// The first scan of a band of AC coefficients; `eobrun` counts blocks still to skip.
-pub(super) fn ac_first(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u32, blk: &mut [i16; 64]) -> bool {
+pub(super) fn ac_first(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u32, blk: &mut [i16; 64]) {
     if *eobrun > 0 {
         *eobrun -= 1;
-        return true;
+        return;
     }
     let mut k = band.ss;
     while k <= band.se {
-        let Some(rs) = b.decode(ac) else { return false };
+        let rs = b.decode(ac);
         let (r, s) = (u32::from(rs >> 4), u32::from(rs & 15));
         if s != 0 {
             k += r as usize;
@@ -70,7 +68,6 @@ pub(super) fn ac_first(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u32
         }
         k += 1;
     }
-    true
 }
 
 /// One correction bit for a coefficient already nonzero.
@@ -81,12 +78,12 @@ fn correct(b: &mut Bits, c: &mut i16, p1: i16) {
 }
 
 /// A refinement scan of a band of AC coefficients.
-pub(super) fn ac_refine(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u32, blk: &mut [i16; 64]) -> bool {
+pub(super) fn ac_refine(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u32, blk: &mut [i16; 64]) {
     let p1 = 1i16.wrapping_shl(u32::from(band.al));
     let mut k = band.ss;
     if *eobrun == 0 {
         while k <= band.se {
-            let Some(rs) = b.decode(ac) else { return false };
+            let rs = b.decode(ac);
             let mut r = i32::from(rs >> 4);
             let mut s = 0i16;
             if rs & 15 != 0 {
@@ -124,5 +121,4 @@ pub(super) fn ac_refine(b: &mut Bits, ac: &Huffman, band: &Band, eobrun: &mut u3
         }
         *eobrun -= 1;
     }
-    true
 }

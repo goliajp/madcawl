@@ -19,10 +19,15 @@ pub(super) enum Color {
     Ycck,
 }
 
-/// One component's samples after the inverse DCT, at its own (downsampled) size.
+/// One component's samples after the inverse DCT, at its own (downsampled) size: all of its rows, or a
+/// ring of the last two MCU rows while a sequential scan is rendered as it is decoded.
 struct Plane {
     data: Vec<u8>,
     stride: usize,
+    /// rows held; row `r` is at `r % cap`
+    cap: usize,
+    /// rows decoded so far
+    avail: usize,
     w: usize,
     rows: usize,
     /// the frame's maximum sampling factors over the component's
@@ -32,33 +37,49 @@ struct Plane {
     v: usize,
 }
 
-fn plane(c: &mut Component, hmax: usize, vmax: usize) -> Plane {
-    let (bw, bh) = c.used_blocks();
-    let stride = bw * 8;
-    let mut data = vec![0u8; stride * bh * 8];
-    let quant = c.quant.unwrap_or([0; 64]);
-    for by in 0..bh {
-        for bx in 0..bw {
-            let at = by * 8 * stride + bx * 8;
-            idct(&c.coefs[by * c.bw + bx], &quant, &mut data[at..], stride);
+impl Plane {
+    fn new(c: &Component, hmax: usize, vmax: usize, cap: usize) -> Plane {
+        let stride = c.used_blocks().0 * 8;
+        Plane {
+            data: vec![0u8; stride * cap],
+            stride,
+            cap,
+            avail: 0,
+            w: c.w,
+            rows: c.rows,
+            hmax,
+            vmax,
+            h: c.h,
+            v: c.v,
         }
     }
-    c.coefs = Vec::new();
-    Plane {
-        data,
-        stride,
-        w: c.w,
-        rows: c.rows,
-        hmax,
-        vmax,
-        h: c.h,
-        v: c.v,
-    }
-}
 
-impl Plane {
+    /// Transforms the component's blocks held in `coefs` into rows.
+    fn store(&mut self, c: &Component) {
+        let (bw, bh) = c.used_blocks();
+        let quant = c.quant.unwrap_or([0; 64]);
+        for (i, line) in c.coefs.chunks_exact(c.bw).enumerate() {
+            let by = c.row0 + i;
+            if by >= bh {
+                break;
+            }
+            let top = (by * 8) % self.cap;
+            for (bx, blk) in line[..bw].iter().enumerate() {
+                idct(blk, &quant, &mut self.data[top * self.stride + bx * 8..], self.stride);
+            }
+            self.avail = self.rows.min(by * 8 + 8);
+        }
+    }
+
     fn row(&self, r: usize) -> &[u8] {
-        &self.data[r * self.stride..r * self.stride + self.w]
+        let at = (r % self.cap) * self.stride;
+        &self.data[at..at + self.w]
+    }
+
+    /// Whether output row `y` can be made from the rows decoded so far.
+    fn ready(&self, y: usize) -> bool {
+        let last = if self.vmax == 2 * self.v { y / 2 + 1 } else { y * self.v / self.vmax };
+        self.avail >= self.rows || last < self.avail
     }
 
     /// Output row `y`, upsampled into `out` (at least the image width long).
@@ -158,26 +179,89 @@ pub(super) fn pixel(color: Color, s: &[u8; 4]) -> [u8; 4] {
     [b, g, r, 255]
 }
 
-pub(super) fn render(f: &mut Frame, color: Color) -> Image {
-    let (hmax, vmax, width, height) = (f.hmax, f.vmax, f.width, f.height);
-    let planes: Vec<Plane> = f.comps.iter_mut().map(|c| plane(c, hmax, vmax)).collect();
-    let mut rows: Vec<Vec<u8>> = planes.iter().map(|p| vec![0u8; width.max(2 * p.w)]).collect();
-    let mut data = vec![0u8; width * height * 4];
-    for (y, line) in data.chunks_exact_mut(width * 4).enumerate() {
-        for (p, row) in planes.iter().zip(&mut rows) {
-            p.upsample(y, row);
-        }
-        for (x, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let mut s = [0u8; 4];
-            for (c, row) in rows.iter().enumerate() {
-                s[c] = row[x];
-            }
-            px.copy_from_slice(&pixel(color, &s));
+/// Component planes to pixels, row by row as the planes fill.
+pub(super) struct Render {
+    planes: Vec<Plane>,
+    /// one upsampled row per component
+    rows: Vec<Vec<u8>>,
+    color: Color,
+    width: usize,
+    height: usize,
+    /// the next output row
+    y: usize,
+    data: Vec<u8>,
+}
+
+impl Render {
+    fn with(f: &Frame, color: Color, planes: Vec<Plane>) -> Render {
+        Render {
+            rows: planes.iter().map(|p| vec![0u8; f.width.max(2 * p.w)]).collect(),
+            planes,
+            color,
+            width: f.width,
+            height: f.height,
+            y: 0,
+            data: vec![0u8; f.width * f.height * 4],
         }
     }
-    Image {
-        width: width as u32,
-        height: height as u32,
-        data,
+
+    /// For a frame decoded in one sequential scan: planes hold two MCU rows, filled by `store`.
+    pub fn streaming(f: &Frame, color: Color) -> Render {
+        let single = f.comps.len() == 1;
+        let planes = f.comps.iter().map(|c| Plane::new(c, f.hmax, f.vmax, 16 * if single { 1 } else { c.v }));
+        Render::with(f, color, planes.collect())
+    }
+
+    /// For a frame whose coefficients are all decoded: transforms them, freeing each component's blocks
+    /// before the next plane and the pixels are allocated.
+    pub fn whole(f: &mut Frame, color: Color) -> Image {
+        let (hmax, vmax) = (f.hmax, f.vmax);
+        let mut planes = Vec::with_capacity(f.comps.len());
+        for c in &mut f.comps {
+            let mut p = Plane::new(c, hmax, vmax, c.used_blocks().1 * 8);
+            c.row0 = 0;
+            p.store(c);
+            c.coefs = Vec::new();
+            planes.push(p);
+        }
+        Render::with(f, color, planes).finish()
+    }
+
+    /// Transforms the MCU row of coefficients the frame holds.
+    pub fn store(&mut self, f: &Frame) {
+        for (p, c) in self.planes.iter_mut().zip(&f.comps) {
+            p.store(c);
+        }
+    }
+
+    /// Converts every output row the planes can give so far.
+    pub fn emit(&mut self) {
+        while self.y < self.height && self.planes.iter().all(|p| p.ready(self.y)) {
+            for (p, row) in self.planes.iter().zip(&mut self.rows) {
+                p.upsample(self.y, row);
+            }
+            let line = &mut self.data[self.y * self.width * 4..(self.y + 1) * self.width * 4];
+            for (x, px) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let mut s = [0u8; 4];
+                for (c, row) in self.rows.iter().enumerate() {
+                    s[c] = row[x];
+                }
+                px.copy_from_slice(&pixel(self.color, &s));
+            }
+            self.y += 1;
+        }
+    }
+
+    /// The image, rows no scan reached taken as decoded (zero coefficients, gray).
+    pub fn finish(mut self) -> Image {
+        for p in &mut self.planes {
+            p.avail = p.rows;
+        }
+        self.emit();
+        Image {
+            width: self.width as u32,
+            height: self.height as u32,
+            data: self.data,
+        }
     }
 }

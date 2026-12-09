@@ -1,6 +1,6 @@
 //! marker segments: finding markers, and parsing the frame, scan and table segments
 
-use super::huffman::Huffman;
+use super::huffman::Spec;
 use crate::Error;
 
 /// Zigzag position to natural (row-major) position, with 16 extra entries so a corrupt run length that
@@ -66,7 +66,10 @@ pub(super) struct Component {
     /// blocks across and down as stored, padded to whole MCUs
     pub bw: usize,
     pub bh: usize,
+    /// blocks of `bw` across, from block row `row0` down: the whole component, or while a sequential scan
+    /// is rendered as it is decoded, the block rows of one MCU row
     pub coefs: Vec<[i16; 64]>,
+    pub row0: usize,
 }
 
 impl Component {
@@ -124,6 +127,7 @@ pub(super) fn frame(data: &[u8], progressive: bool) -> Result<Frame, Error> {
             bw: 0,
             bh: 0,
             coefs: Vec::new(),
+            row0: 0,
         });
     }
     let hmax = comps.iter().map(|c| c.h).max().unwrap_or(1);
@@ -147,10 +151,17 @@ pub(super) fn frame(data: &[u8], progressive: bool) -> Result<Frame, Error> {
     })
 }
 
-/// Allocates the coefficient blocks; called once the size has passed `Limits`.
-pub(super) fn allocate(f: &mut Frame) {
+/// Allocates the coefficient blocks, of the whole image or, for a sequential frame decoded in one scan,
+/// of one MCU row; called once the size has passed `Limits`.
+pub(super) fn allocate(f: &mut Frame, one_row: bool) {
+    let single = f.comps.len() == 1;
     for c in &mut f.comps {
-        c.coefs = vec![[0; 64]; c.bw * c.bh];
+        let rows = match (one_row, single) {
+            (false, _) => c.bh,
+            (true, true) => 1,
+            (true, false) => c.v,
+        };
+        c.coefs = vec![[0; 64]; c.bw * rows];
     }
 }
 
@@ -180,8 +191,8 @@ pub(super) fn dqt(mut data: &[u8], tables: &mut [Option<[u16; 64]>; 4]) -> Resul
     Ok(())
 }
 
-/// One DHT segment, which may define several tables.
-pub(super) fn dht(mut data: &[u8], dc: &mut [Option<Huffman>; 4], ac: &mut [Option<Huffman>; 4]) -> Result<(), Error> {
+/// One DHT segment, which may define several tables; the codes are checked when a scan uses a table.
+pub(super) fn dht(mut data: &[u8], dc: &mut [Option<Spec>; 4], ac: &mut [Option<Spec>; 4]) -> Result<(), Error> {
     while let Some((&tc, rest)) = data.split_first() {
         let (class, t) = (tc >> 4, usize::from(tc & 15));
         if class > 1 || t > 3 || rest.len() < 16 {
@@ -193,7 +204,10 @@ pub(super) fn dht(mut data: &[u8], dc: &mut [Option<Huffman>; 4], ac: &mut [Opti
         if total > 256 || rest.len() < 16 + total {
             return Err(Error::Malformed);
         }
-        let table = Huffman::new(&counts, &rest[16..16 + total])?;
+        let table = Spec {
+            counts,
+            values: rest[16..16 + total].to_vec(),
+        };
         if class == 0 {
             dc[t] = Some(table);
         } else {
@@ -255,4 +269,9 @@ pub(super) fn adobe_transform(data: &[u8]) -> Option<u8> {
     } else {
         None
     }
+}
+
+/// Whether an APP0 segment is JFIF: libjpeg counts it only when the payload has the 14 bytes of the header.
+pub(super) fn is_jfif(data: &[u8]) -> bool {
+    data.len() >= 14 && data.starts_with(b"JFIF\0")
 }
