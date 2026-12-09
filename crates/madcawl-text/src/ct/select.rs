@@ -1,7 +1,8 @@
 //! Matching a family list, weight and style to an installed face.
 
-use super::{FaceId, Fonts, MatchKey, REF_SIZE};
-use crate::ffi::{self, Cf};
+use super::ffi::{self, Cf};
+use super::font::{Fonts, MatchKey, REF_SIZE};
+use crate::face::FaceId;
 use crate::lru::FxBuild;
 use std::hash::{BuildHasher, Hash, Hasher};
 

@@ -11,6 +11,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# the raster drawn here instead of through CoreGraphics on macOS, over madcawl-text's own faces; the only
+# raster elsewhere
+own = ["madcawl-text/own"]
+
 [dependencies]
 madcawl-css = { path = "../madcawl-css" }
 madcawl-dom = { path = "../madcawl-dom" }

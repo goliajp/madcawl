@@ -120,6 +120,13 @@ unsafe extern "C" {
         glyphs: *mut u16,
         n: CFIndex,
     ) -> bool;
+    pub fn CTFontGetAdvancesForGlyphs(
+        font: CFTypeRef,
+        orientation: u32,
+        glyphs: *const u16,
+        advances: *mut CGSize,
+        n: CFIndex,
+    ) -> f64;
     pub fn CTFontGetSize(font: CFTypeRef) -> f64;
     pub fn CTFontGetAscent(font: CFTypeRef) -> f64;
     pub fn CTFontGetDescent(font: CFTypeRef) -> f64;

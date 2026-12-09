@@ -2,7 +2,7 @@
 //! the raster draws text (antialiased, no font smoothing, subpixel
 //! positions quantized), with its pen a fraction of a pixel across.
 
-use crate::raster::ffi::{self, Ref};
+use crate::raster::cg::ffi::{self, Ref};
 
 /// Where a glyph's bitmap lies around its pen position, device pixels:
 /// its left edge from the pen, its top edge above the baseline, its size.

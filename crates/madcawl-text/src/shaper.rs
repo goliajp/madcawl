@@ -1,8 +1,9 @@
-//! Shaping a word: the cache first, then font fallback by grapheme cluster and CoreText.
+//! Shaping a word: the cache first, then font fallback by grapheme cluster, then the implementation's shaper.
 
 use crate::cache::{ShapeCache, Shaped};
-use crate::font::{FaceId, Fonts};
-use crate::shape::{self, Glyph, Run, Scratch};
+use crate::face::FaceId;
+use crate::imp::{self, Fonts, Scratch};
+use crate::shape::{Glyph, RunSpec};
 use madcawl_unicode::{Script, Source, Utf16, grapheme_breaks, props};
 use std::sync::Arc;
 
@@ -80,15 +81,14 @@ impl Shaper {
             let k = if rtl { n - 1 - k } else { k };
             let (start, face) = self.runs[k];
             let end = self.runs.get(k + 1).map_or(text.len(), |r| r.0);
-            let font = self.fonts.instance(face, style.size);
-            let run = Run {
+            let run = RunSpec {
                 face,
-                font: &font,
+                size: style.size,
                 rtl,
                 features: style.features,
                 base: start as u32,
             };
-            advance += shape::shape_run(
+            advance += imp::shape(
                 &mut self.fonts,
                 &run,
                 &text[start..end],

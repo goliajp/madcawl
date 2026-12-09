@@ -1,6 +1,8 @@
 //! A display list written in its wire form: the result passes the check
 //! a compositor makes, and the glyphs it points at are in the atlas.
 
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod common;
 
 use common::{VIEW, parse, style};

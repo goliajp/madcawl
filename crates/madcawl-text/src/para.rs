@@ -180,7 +180,8 @@ impl Paragraph {
         }
     }
 
-    #[cfg(test)]
+    // the tests read it, and they run over CoreText faces
+    #[cfg(all(test, target_os = "macos", not(feature = "own")))]
     pub(crate) fn held(&self) -> usize {
         [
             self.segments.capacity(),

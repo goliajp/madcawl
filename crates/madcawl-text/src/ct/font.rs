@@ -1,31 +1,12 @@
 //! Font faces through CoreText: matching a family list, weight and style to an installed face, metrics, sized
 //! instances, and per-script fallback.
 
-use crate::ffi::{self, Cf};
+use super::ffi::{self, Cf};
+use crate::face::{FaceId, Metrics};
 use crate::lru::{FxBuild, Lru};
 use madcawl_unicode::Script;
 use std::collections::HashMap;
-use std::hash::Hash;
 use std::sync::Arc;
-
-mod select;
-
-/// An installed face, by its index in [`Fonts`].
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
-pub struct FaceId(pub u32);
-
-/// Vertical metrics in em units (multiply by the font size for pixels).
-#[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub struct Metrics {
-    pub ascent: f32,
-    pub descent: f32,
-    pub leading: f32,
-    pub x_height: f32,
-    pub cap_height: f32,
-    pub underline_position: f32,
-    pub underline_thickness: f32,
-    pub units_per_em: u32,
-}
 
 struct Face {
     // the face at REF_SIZE; sized instances are copies of it
@@ -36,13 +17,13 @@ struct Face {
 }
 
 // a request to `select`, stored next to the face it matched
-struct MatchKey {
-    families: Box<[Box<str>]>,
-    weight: u32,
-    italic: bool,
+pub(super) struct MatchKey {
+    pub(super) families: Box<[Box<str>]>,
+    pub(super) weight: u32,
+    pub(super) italic: bool,
 }
 
-const REF_SIZE: f64 = 16.0;
+pub(super) const REF_SIZE: f64 = 16.0;
 const INSTANCES: usize = 256;
 const MATCHES: usize = 512;
 const FALLBACKS: usize = 1024;
@@ -53,7 +34,7 @@ pub struct Fonts {
     faces: Vec<Face>,
     by_name: HashMap<String, FaceId, FxBuild>,
     instances: Lru<(FaceId, u32), Arc<Cf>>,
-    matches: Lru<u64, (MatchKey, FaceId)>,
+    pub(super) matches: Lru<u64, (MatchKey, FaceId)>,
     fallbacks: Lru<(FaceId, Script), FaceId>,
     system: Option<FaceId>,
 }
@@ -151,7 +132,8 @@ impl Fonts {
         id
     }
 
-    fn named(&mut self, name: &str) -> Option<FaceId> {
+    /// The installed face with PostScript name `name`, or the one CoreText gives in its place.
+    pub fn named(&mut self, name: &str) -> Option<FaceId> {
         let s = ffi::string(name)?;
         // SAFETY: `s` is a live CFString
         let f = Cf::new(unsafe { ffi::CTFontCreateWithName(s.get(), REF_SIZE, std::ptr::null()) })?;
@@ -247,6 +229,54 @@ impl Fonts {
     /// Entries in the fallback cache, and how many it has evicted.
     pub fn fallback_stats(&self) -> (usize, u64) {
         (self.fallbacks.len(), self.fallbacks.evictions)
+    }
+
+    /// The glyphs of `text` from `face`'s character map alone, one per UTF-16 code unit (no shaping and no
+    /// fallback: a unit the face lacks gets glyph 0), into `glyphs`, and their advances at `size` pixels into
+    /// `advances`; the total advance.
+    pub fn nominal_glyphs(
+        &mut self,
+        face: FaceId,
+        size: f32,
+        text: &[u16],
+        glyphs: &mut Vec<u16>,
+        advances: &mut Vec<f64>,
+    ) -> f64 {
+        let font = self.instance(face, size);
+        glyphs.clear();
+        glyphs.resize(text.len(), 0);
+        let mut sizes = vec![ffi::CGSize::default(); text.len()];
+        // SAFETY: both buffers hold one entry per UTF-16 unit; `font` is a live CTFont
+        let width = unsafe {
+            ffi::CTFontGetGlyphsForCharacters(
+                font.get(),
+                text.as_ptr(),
+                glyphs.as_mut_ptr(),
+                text.len() as ffi::CFIndex,
+            );
+            ffi::CTFontGetAdvancesForGlyphs(
+                font.get(),
+                0,
+                glyphs.as_ptr(),
+                sizes.as_mut_ptr(),
+                glyphs.len() as ffi::CFIndex,
+            )
+        };
+        advances.clear();
+        advances.extend(sizes.iter().map(|s| s.width));
+        width
+    }
+
+    /// The ascent and descent of `face` at `size` pixels.
+    pub fn sized_extent(&mut self, face: FaceId, size: f32) -> (f64, f64) {
+        let font = self.instance(face, size);
+        // SAFETY: `font` is a live CTFont
+        unsafe {
+            (
+                ffi::CTFontGetAscent(font.get()),
+                ffi::CTFontGetDescent(font.get()),
+            )
+        }
     }
 
     /// Calls `f` with the face at `size` pixels as a `CTFontRef`, which stays alive for the call, to draw
