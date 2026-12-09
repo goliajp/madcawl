@@ -7,8 +7,10 @@
 #   deploy/render/check.sh <madcawl-shell> <image> <font dir> <page list> <out dir>
 #
 # The font dir must provide the families mapped below: Times (serif), Helvetica (sans-serif) and Menlo
-# (monospace). The page list holds one HTML file path a line. The out dir must not exist yet. The last
-# line is PASS (exit 0) or FAIL (exit 1); exit 2 is a setup that could not start.
+# (monospace). The page list holds one HTML file path a line. The out dir must not exist yet. The image
+# is not built or removed here; the one container the script creates to read the binary from the image is
+# labelled `madcawl-render-check` and removed on every exit. The last line is PASS (exit 0) or FAIL
+# (exit 1); exit 2 is a setup that could not start.
 
 set -u
 bin=$1 image=$2 fonts=$3 list=$4 out=$5
@@ -20,6 +22,11 @@ fail() {
   echo "FAIL: $*"
   failed=1
 }
+
+# the container that `docker create` makes below, removed on every exit once it exists
+cid=
+trap 'if [ -n "$cid" ]; then docker rm -f "$cid" > /dev/null; fi' EXIT
+trap 'exit 2' HUP INT TERM
 
 mkdir "$out" || exit 2
 mkdir "$out/host" "$out/box" "$out/limits" || exit 2
@@ -46,9 +53,10 @@ echo "image $image $(docker image inspect --format '{{.Size}}' "$image") bytes"
 echo "caps --memory $mem --memory-swap $mem --cpus $cpus --pids-limit $pids --network none --read-only --user 65534:65534 --init"
 echo "render --max-mem $max_mem --max-cpu $max_cpu"
 
-cid=$(docker create "$image") || exit 2
+cid=$(docker create --label madcawl-render-check "$image") || exit 2
 docker cp -q "$cid:/madcawl-shell" "$out/image-bin" || exit 2
 docker rm "$cid" > /dev/null || exit 2
+cid=
 hb=$(sha256sum < "$bin" | cut -c1-64)
 ib=$(sha256sum < "$out/image-bin" | cut -c1-64)
 echo "binary host $hb image $ib"
