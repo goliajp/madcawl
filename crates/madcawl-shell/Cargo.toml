@@ -24,6 +24,7 @@ own = ["madcawl-paint/own"]
 madcawl-css = { path = "../madcawl-css" }
 madcawl-dom = { path = "../madcawl-dom" }
 madcawl-html = { path = "../madcawl-html" }
+madcawl-image = { path = "../madcawl-image" }
 madcawl-layout = { path = "../madcawl-layout" }
 madcawl-paint = { path = "../madcawl-paint" }
 madcawl-str = { path = "../madcawl-str" }

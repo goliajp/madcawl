@@ -73,6 +73,12 @@ fn element(b: &ElementBox) -> String {
     if let Some(a) = &b.alt {
         let _ = write!(s, ", \"alt\": {}", string(a));
     }
+    if b.tag == "img" {
+        let _ = write!(s, ", \"decoded\": {}", b.natural.is_some());
+        if let Some((w, h)) = b.natural {
+            let _ = write!(s, ", \"natural_width\": {w}, \"natural_height\": {h}");
+        }
+    }
     s.push('}');
     s
 }

@@ -7,6 +7,7 @@
 //! (`fetch`); and comparing reference test pages painted offscreen
 //! (`reftest`); and rendering a page whole to PNG, WebP and the boxes of
 //! its links and images, under limits a subprocess sets itself (`render`).
+//! The images of a page are loaded without the network (`images`).
 //!
 //! Serving, fetching and the reference tests use the system's frameworks
 //! (the network stack, JavaScriptCore, CoreText's font registration) and
@@ -19,6 +20,7 @@ pub mod audit;
 pub mod faces;
 #[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod fetch;
+pub mod images;
 pub mod limits;
 pub mod load;
 pub mod read;

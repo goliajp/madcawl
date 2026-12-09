@@ -13,10 +13,11 @@ use madcawl_css::style::Styles;
 use madcawl_dom::Dom;
 use madcawl_layout::Layout;
 use madcawl_paint::raster::{self, MAX_PIXELS, MAX_SIDE};
-use madcawl_paint::{Bitmap, Raster, RectF, Rgba};
+use madcawl_paint::{Bitmap, PageImages, Raster, RectF, Rgba};
 use madcawl_text::Fonts;
 
 use crate::faces::{self, Faces};
+use crate::images;
 use crate::load::{self, Sheets};
 use crate::rusage;
 
@@ -65,10 +66,16 @@ pub struct Drawn {
     pub times: [(&'static str, Duration); 2],
 }
 
-/// Paints the `view` of a laid out page and rasters it at `scale`.
-pub fn draw(layout: &mut Layout, dom: &Dom, styles: &Styles, view: RectF, scale: f32) -> Drawn {
+/// Paints the `view` of a laid out page with its loaded `images` and rasters it at `scale`.
+pub fn draw(
+    layout: &mut Layout,
+    dom: &Dom,
+    styles: &Styles,
+    (view, scale): (RectF, f32),
+    images: &PageImages,
+) -> Drawn {
     let t = Instant::now();
-    let list = madcawl_paint::paint(layout, dom, styles, Some(view));
+    let list = madcawl_paint::paint_with_images(layout, dom, styles, Some(view), images);
     let t_paint = t.elapsed();
     let t = Instant::now();
     let bitmap = Raster { view, scale }.draw(&list, &mut layout.shaper().fonts);
@@ -103,8 +110,19 @@ pub fn give(layout: &mut Layout, fonts: Option<Fonts>) {
 
 /// [`shot`] drawn with the faces `fonts`, when given.
 pub fn shot_with(dom: &Dom, styles: &Styles, o: Options, fonts: Option<Fonts>) -> Shot {
+    shot_images(dom, styles, o, fonts, &PageImages::default())
+}
+
+/// [`shot_with`] with the page's loaded `images`.
+pub fn shot_images(
+    dom: &Dom,
+    styles: &Styles,
+    o: Options,
+    fonts: Option<Fonts>,
+    images: &PageImages,
+) -> Shot {
     let t = Instant::now();
-    let mut layout = Layout::new(dom, styles, VIEWPORT.0, VIEWPORT.1);
+    let mut layout = Layout::new(dom, styles, VIEWPORT.0, VIEWPORT.1).with_images(images.sizes());
     give(&mut layout, fonts);
     let tall = page_height(&mut layout);
     let t_layout = t.elapsed();
@@ -119,7 +137,7 @@ pub fn shot_with(dom: &Dom, styles: &Styles, o: Options, fonts: Option<Fonts>) -
         w: VIEWPORT.0,
         h,
     };
-    let d = draw(&mut layout, dom, styles, view, o.scale);
+    let d = draw(&mut layout, dom, styles, (view, o.scale), images);
     Shot {
         bitmap: d.bitmap,
         entries: d.entries,
@@ -139,8 +157,8 @@ fn ms(d: Duration) -> String {
     format!("{:.2}", d.as_secs_f64() * 1e3)
 }
 
-/// Parses, styles, lays out, paints and rasters `bytes`, a page whose stylesheets are read from beside
-/// `base`, with the faces `faces` gives, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
+/// Parses, styles, lays out, paints and rasters `bytes`, a page whose stylesheets and images are read from
+/// beside `base`, with the faces `faces` gives, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
 /// list's counts, each stage's milliseconds, the first frame (from the bytes to the bitmap) in wall time
 /// and in this process's CPU time, and the footprint once the bitmap is drawn.
 pub fn command(
@@ -163,7 +181,8 @@ pub fn command(
     };
     let styles = load::style_for(&dom, base, encoding, &mut Sheets::default(), device);
     let t_style = t.elapsed();
-    let s = shot_with(&dom, &styles, o, fonts);
+    let loaded = images::load(&dom, &mut |url| base.and_then(|b| images::beside(b, url)));
+    let s = shot_images(&dom, &styles, o, fonts, &loaded.images);
     let first = start.elapsed();
     let first_cpu = rusage::cpu_time().saturating_sub(cpu);
     let footprint = rusage::footprint();

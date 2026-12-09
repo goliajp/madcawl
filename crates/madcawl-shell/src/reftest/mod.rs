@@ -20,7 +20,9 @@
 //! WPT renders reference tests. A path in a stylesheet `href` that
 //! starts with `/` is read from below `--root`, and with `--root` no
 //! sheet outside it is read; `--font` registers a font file for this
-//! process only, as the suites expect their test fonts installed. A
+//! process only, as the suites expect their test fonts installed. An
+//! image's `src` is read the same way as a stylesheet's `href`, or
+//! from a `data:` URL. A
 //! `.xht` or `.xhtml` file gets what an XML parser would change in it
 //! first, as far as `xhtml` goes; there is no XML parser.
 //!
@@ -38,7 +40,7 @@ use madcawl_css::style::{Device, style_document};
 use madcawl_layout::Layout;
 use madcawl_paint::{Bitmap, Raster, RectF};
 
-use crate::load;
+use crate::{images, load};
 
 mod case;
 mod font;
@@ -96,7 +98,7 @@ pub fn render(path: &Path, root: Option<&Path>) -> std::io::Result<Bitmap> {
         height: h as f64,
         ..Device::default()
     };
-    let styles = style_document(&dom, device, &mut |href| {
+    let read = |href: &str| {
         let file = href.split(['?', '#']).next().unwrap_or("");
         let p = match (file.strip_prefix('/'), root) {
             (Some(rest), Some(r)) => r.join(rest),
@@ -107,17 +109,20 @@ pub fn render(path: &Path, root: Option<&Path>) -> std::io::Result<Bitmap> {
         if root.is_some_and(|r| !within(&p, r)) {
             return None;
         }
-        let b = load::read_file(&p, load::MAX_FILE).ok()?;
-        Some(decode_stylesheet(&b, None, Some(encoding)).0)
+        load::read_file(&p, load::MAX_FILE).ok()
+    };
+    let styles = style_document(&dom, device, &mut |href| {
+        Some(decode_stylesheet(&read(href)?, None, Some(encoding)).0)
     });
-    let mut layout = Layout::new(&dom, &styles, w, h);
+    let loaded = images::load(&dom, &mut |url| read(url));
+    let mut layout = Layout::new(&dom, &styles, w, h).with_images(loaded.images.sizes());
     let view = RectF {
         x: 0.0,
         y: 0.0,
         w,
         h,
     };
-    let list = madcawl_paint::paint(&mut layout, &dom, &styles, Some(view));
+    let list = madcawl_paint::paint_with_images(&mut layout, &dom, &styles, Some(view), &loaded.images);
     Ok(Raster { view, scale: 1.0 }.draw(&list, &mut layout.shaper().fonts))
 }
 
