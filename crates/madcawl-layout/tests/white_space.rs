@@ -195,3 +195,53 @@ fn break_spaces_keeps_the_first_space_with_the_word_before_it() {
     assert!(near(r[0][2], 3.0 * CH), "{:?}", r[0]);
     assert!(near(r[1][2], 2.0 * CH), "{:?}", r[1]);
 }
+
+#[test]
+fn other_space_separators_hang_but_ogham_space_mark_is_removed_where_spaces_are() {
+    // U+202F is an other space separator, though not of bidi class WS: it hangs in its span under `normal`
+    // (CSS Text 3, 4.1.2 step 4), where U+1680 is removed like a collapsible space (step 3) under `normal`,
+    // `nowrap` and `pre-line`
+    let body = |ws: &str, u: &str| {
+        format!(
+            "<div style='width:100px;text-align:right;white-space:{ws}'><span id=s>ab{u}</span></div>"
+        )
+    };
+    let r = rects(&body("normal", "&#x202F;"), &["s"]);
+    assert!(
+        near(r[0][0], 100.0 - 2.0 * CH) && r[0][2] > 2.0 * CH + 0.05,
+        "{:?}",
+        r[0]
+    );
+    for ws in ["normal", "nowrap", "pre-line"] {
+        let r = rects(&body(ws, "&#x1680;"), &["s"]);
+        assert!(
+            near(r[0][0], 100.0 - 2.0 * CH) && near(r[0][2], 2.0 * CH),
+            "{ws}: {:?}",
+            r[0]
+        );
+    }
+    // under `pre-wrap` it is kept: at the end of the block it takes room, as it fits
+    let r = rects(&body("pre-wrap", "&#x1680;"), &["s"]);
+    assert!(
+        near(r[0][0] + r[0][2], 100.0) && r[0][2] > 2.0 * CH + 0.05,
+        "{:?}",
+        r[0]
+    );
+}
+
+#[test]
+fn line_separator_and_form_feed_are_forced_breaks_that_take_no_room() {
+    // both are of line break class BK (CSS Text 3, 5.5): under `pre` the line before them ends at the
+    // right edge, and the text after them is on a line of its own
+    for u in ["&#x2028;", "\u{c}"] {
+        let body = format!(
+            "<div style='width:100px;text-align:right;white-space:pre'><span id=s>ab{u}cd</span></div>"
+        );
+        let r = rects(&body, &["s"]);
+        assert!(
+            near(r[0][0], 100.0 - 2.0 * CH) && near(r[0][2], 2.0 * CH) && r[0][3] > 20.0,
+            "{u}: {:?}",
+            r[0]
+        );
+    }
+}

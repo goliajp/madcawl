@@ -1,10 +1,10 @@
 //! White space at the end of a line: where its segments go on the line, and which of them the line's
 //! inline box fragments cover.
 //!
-//! Collapsible spaces at a line's end are removed (CSS Text 3, 4.1.2 step 3); spaces, other space
-//! separators and preserved tabs left there hang or take room as `white-space` says (step 4). A hanging
-//! glyph is still enclosed in its parent inline box (8.2), so only the removed spaces are outside the box
-//! fragments.
+//! Collapsible spaces at a line's end are removed (CSS Text 3, 4.1.2 step 3), and so is U+1680 OGHAM SPACE
+//! MARK where `white-space` is `normal`, `nowrap` or `pre-line`; spaces, other space separators and
+//! preserved tabs left there hang or take room as `white-space` says (step 4). A hanging glyph is still
+//! enclosed in its parent inline box (8.2), so only the removed spaces are outside the box fragments.
 //!
 //! Bidi reordering puts the white space at a line's end at the paragraph's embedding level (UAX #9, L1), so
 //! it comes last in the paragraph's direction, after the rest of the line in visual order (L2): in a right
@@ -26,7 +26,7 @@ fn removed_from(segs: &[Seg], text: &[u16]) -> usize {
     let before = segs.len() - usize::from(hard);
     let k = segs[..before]
         .iter()
-        .rposition(|s| !s.collapsible_in(text))
+        .rposition(|s| !s.removed_in(text))
         .map_or(0, |k| k + 1);
     if k == before { segs.len() } else { k }
 }

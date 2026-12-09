@@ -98,16 +98,26 @@ pub struct Seg {
 
 impl Seg {
     /// White space that is trailing at a line's end (UAX #9, L1) and may hang there (CSS Text 3, 4.1.2
-    /// step 4): spaces and other space separators (bidi class WS), and preserved tabs
+    /// step 4): spaces and other space separators (bidi class WS, and U+202F, which segmenting takes as
+    /// a space too), and preserved tabs
     pub fn is_ws(&self) -> bool {
         self.kind == SegKind::Space || self.tab > Au::ZERO
     }
 
-    /// Collapsible spaces, removed at a line's end rather than hung (CSS Text 3, 4.1.2 step 3): only
-    /// U+0020 is left of collapsible white space once collapsing turned the rest into it. Only these leave
-    /// a line empty; other space separators do not
+    /// Collapsible spaces: only U+0020 is left of collapsible white space once collapsing turned the rest
+    /// into it. Only these leave a line empty; other space separators do not
     pub fn collapsible_in(&self, text: &[u16]) -> bool {
         self.end_ws == EndWs::Hang && text[self.range.clone()].iter().all(|&u| u == 0x20)
+    }
+
+    /// White space removed at a line's end rather than hung (CSS Text 3, 4.1.2 step 3): collapsible
+    /// spaces, and U+1680 OGHAM SPACE MARK where `white-space` is `normal`, `nowrap` or `pre-line`
+    pub fn removed_in(&self, text: &[u16]) -> bool {
+        self.end_ws == EndWs::Hang
+            && self.kind == SegKind::Space
+            && text[self.range.clone()]
+                .iter()
+                .all(|&u| u == 0x20 || u == 0x1680)
     }
 }
 

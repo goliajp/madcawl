@@ -4,7 +4,8 @@
 use crate::cache::Shaped;
 use crate::shaper::{Shaper, Style};
 use madcawl_unicode::{
-    Bidi, BidiClass, Direction, LineBreak as Lb, LineBreaks, Script, Source, Utf16, props,
+    Bidi, BidiClass, Direction, GeneralCategory, LineBreak as Lb, LineBreaks, Script, Source,
+    Utf16, props,
 };
 use std::ops::Range;
 use std::sync::Arc;
@@ -19,7 +20,7 @@ pub struct Span {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     Text,
-    /// Only white space (bidi class WS); it hangs at the end of a line.
+    /// Only white space (bidi class WS but forced breaks, and U+202F); it hangs at the end of a line.
     Space,
     /// A forced break (a newline or another hard line break character); not shaped.
     Hard,
@@ -76,12 +77,16 @@ pub struct Paragraph {
     scratch: Vec<u8>,
 }
 
+// form feed and U+2028 LINE SEPARATOR are of bidi class WS but of line break class BK, which is a forced
+// break (CSS Text 3, 5.5); U+202F NARROW NO-BREAK SPACE is an other space separator (general category Zs,
+// CSS Text 3, 4.1), hanging at a line's end like spaces, although of bidi class CS
 fn kind(cp: u32) -> Kind {
     let p = props(cp);
     match p.bidi {
         BidiClass::B => Kind::Hard,
-        BidiClass::WS => Kind::Space,
         _ if matches!(p.line, Lb::BK | Lb::CR | Lb::LF | Lb::NL) => Kind::Hard,
+        BidiClass::WS => Kind::Space,
+        _ if p.category == GeneralCategory::Zs && cp != 0xa0 => Kind::Space,
         _ => Kind::Text,
     }
 }
