@@ -13,7 +13,9 @@ use madcawl_dom::Dom;
 use madcawl_layout::Layout;
 use madcawl_paint::raster::{self, MAX_PIXELS, MAX_SIDE};
 use madcawl_paint::{Bitmap, Raster, RectF, Rgba};
+use madcawl_text::Fonts;
 
+use crate::faces::Faces;
 use crate::load::{self, Sheets};
 use crate::rusage;
 
@@ -88,8 +90,21 @@ pub fn max_height(width: f32, scale: f32) -> f32 {
 
 /// Lays out, paints and rasters `dom` under `styles`.
 pub fn shot(dom: &Dom, styles: &Styles, o: Options) -> Shot {
+    shot_with(dom, styles, o, None)
+}
+
+/// Gives `layout` the faces `fonts` in place of its own, when there are any.
+pub fn give(layout: &mut Layout, fonts: Option<Fonts>) {
+    if let Some(f) = fonts {
+        layout.shaper().fonts = f;
+    }
+}
+
+/// [`shot`] drawn with the faces `fonts`, when given.
+pub fn shot_with(dom: &Dom, styles: &Styles, o: Options, fonts: Option<Fonts>) -> Shot {
     let t = Instant::now();
     let mut layout = Layout::new(dom, styles, VIEWPORT.0, VIEWPORT.1);
+    give(&mut layout, fonts);
     let tall = page_height(&mut layout);
     let t_layout = t.elapsed();
     let h = if o.full {
@@ -124,7 +139,7 @@ fn ms(d: Duration) -> String {
 }
 
 /// Parses, styles, lays out, paints and rasters `bytes`, a page whose stylesheets are read from beside
-/// `base`, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
+/// `base`, with the faces `faces` gives, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
 /// list's counts, each stage's milliseconds, the first frame (from the bytes to the bitmap) in wall time
 /// and in this process's CPU time, and the footprint once the bitmap is drawn.
 pub fn command(
@@ -133,7 +148,9 @@ pub fn command(
     charset: Option<Encoding>,
     out: &Path,
     o: Options,
+    faces: &Faces,
 ) -> io::Result<String> {
+    let fonts = faces.load()?;
     let cpu = rusage::cpu_time();
     let start = Instant::now();
     let (dom, encoding) = load::parse(bytes, charset);
@@ -145,7 +162,7 @@ pub fn command(
     };
     let styles = load::style_for(&dom, base, encoding, &mut Sheets::default(), device);
     let t_style = t.elapsed();
-    let s = shot(&dom, &styles, o);
+    let s = shot_with(&dom, &styles, o, fonts);
     let first = start.elapsed();
     let first_cpu = rusage::cpu_time().saturating_sub(cpu);
     let footprint = rusage::footprint();

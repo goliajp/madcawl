@@ -22,6 +22,7 @@ fn options(width: f32, scale: f32) -> Options {
         charset: None,
         max_mem: None,
         max_cpu: None,
+        faces: Default::default(),
     }
 }
 

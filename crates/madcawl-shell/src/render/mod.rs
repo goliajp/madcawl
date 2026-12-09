@@ -25,6 +25,7 @@ use madcawl_layout::Layout;
 use madcawl_paint::trim::trim;
 use madcawl_paint::{RectF, Rgba, encode_webp, raster};
 
+use crate::faces::Faces;
 use crate::load::{self, MAX_FILE, Sheets};
 use crate::{limits, rusage, shot};
 
@@ -53,6 +54,7 @@ pub struct Options {
     /// MiB
     pub max_mem: Option<usize>,
     pub max_cpu: Option<u64>,
+    pub faces: Faces,
 }
 
 pub fn parse_args(args: &[&str]) -> Option<Options> {
@@ -67,6 +69,7 @@ pub fn parse_args(args: &[&str]) -> Option<Options> {
         charset: None,
         max_mem: None,
         max_cpu: None,
+        faces: Faces::default(),
     };
     let mut rest = rest.iter();
     while let Some(&opt) = rest.next() {
@@ -80,10 +83,11 @@ pub fn parse_args(args: &[&str]) -> Option<Options> {
             "--charset" => o.charset = Some(Encoding::for_label(v.as_bytes())?),
             "--max-mem" => o.max_mem = Some(v.parse().ok().filter(|m| (1..=1 << 20).contains(m))?),
             "--max-cpu" => o.max_cpu = Some(v.parse().ok().filter(|s| (1..=86_400).contains(s))?),
+            _ if o.faces.option(opt, v) => {}
             _ => return None,
         }
     }
-    (!o.out.is_empty()).then_some(o)
+    (!o.out.is_empty() && o.faces.complete()).then_some(o)
 }
 
 /// The three files a render writes.
@@ -120,6 +124,7 @@ pub fn render(
     o: &Options,
     mut times: Vec<(&'static str, Duration)>,
 ) -> io::Result<Rendered> {
+    let fonts = o.faces.load()?;
     let cpu = rusage::cpu_time();
     let (dom, encoding) = timed(&mut times, "parse", || load::parse(bytes, o.charset));
     let device = madcawl_css::style::Device {
@@ -132,6 +137,7 @@ pub fn render(
         load::style_for(&dom, base, encoding, &mut Sheets::default(), device)
     });
     let mut layout = Layout::new(&dom, &styles, o.width, LAYOUT_HEIGHT).with_scale(o.scale);
+    shot::give(&mut layout, fonts);
     let tall = timed(&mut times, "layout", || shot::page_height(&mut layout));
     let cap = shot::max_height(o.width, o.scale);
     let view = RectF {
@@ -254,6 +260,7 @@ fn run(o: &Options) -> io::Result<()> {
 pub fn main(args: &[&str]) -> ExitCode {
     let Some(o) = parse_args(args) else {
         eprintln!("usage: {}", USAGE.trim_end());
+        eprint!("{}", crate::faces::USAGE);
         return ExitCode::from(2);
     };
     match run(&o) {

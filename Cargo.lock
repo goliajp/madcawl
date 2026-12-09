@@ -187,6 +187,7 @@ dependencies = [
  "madcawl-str",
  "madcawl-text",
  "madcawl-wire",
+ "torajs-flate",
 ]
 
 [[package]]
@@ -205,6 +206,7 @@ dependencies = [
  "madcawl-netd",
  "madcawl-paint",
  "madcawl-str",
+ "madcawl-text",
  "madcawl-wire",
 ]
 
@@ -260,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "torajs-x509"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "torajs-crypto",
 ]
