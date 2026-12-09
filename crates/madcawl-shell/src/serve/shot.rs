@@ -147,13 +147,11 @@ impl Page {
         self.last_used = Instant::now();
         self.sync();
         let (area, cut) = bounded(self.shot_area(&req.area)?, req.scale);
-        let mut marks = match req.marks {
+        let marks = match req.marks {
             false => Vec::new(),
             true => self.marked(area)?,
         };
         let (bm, drawn, [layout, paint, raster]) = self.draw(area, req.scale, &marks);
-        // a mark the raster left out is not listed: its reference would point at nothing on the picture
-        marks.truncate(drawn);
         let t = Instant::now();
         let png = encode_png(&bm).map_err(|e| e.to_string())?;
         Ok(Taken {
@@ -162,7 +160,7 @@ impl Page {
             height: bm.height,
             area,
             cut,
-            marks,
+            marks: marks.into_iter().take(drawn).collect(),
             times: [
                 ("layout", layout),
                 ("paint", paint),
