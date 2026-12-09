@@ -4,12 +4,12 @@
 //! `<prefix>.json`: the trimmed size, whether the page was cut at the bitmap's limit, each stage's time,
 //! and the box of every `a` and `img` element, one per line fragment, in CSS px of the trimmed page.
 //!
-//! Nothing is fetched. An image is drawn from a `data:` URL, from the file a `--resource <url>=<file>`
-//! maps its exact URL to (the URL is everything before the last `=`), or for a file's page from the
-//! local file beside it its URL names; only a file's page reads stylesheets, the local files beside it its
-//! `<link>`s name. A page from stdin reads no file but its `--resource` files and the fonts. Run as a subprocess it can limit its own
-//! memory and CPU time ([`crate::limits`]); reaching a limit exits with a fixed code and leaves no output
-//! file. The files are written under temporary names and renamed only once all three are complete,
+//! Nothing is fetched. An image is drawn from a `data:` URL, from the file a `--resource <url> <file>`
+//! maps its exact URL to, or for a file's page from the local file its URL names below the page's
+//! directory; only a file's page reads stylesheets, the local files beside it its `<link>`s name. A page
+//! from stdin reads no file but its `--resource` files and the fonts. Run as a subprocess it can limit its
+//! own memory and CPU time ([`crate::limits`]); reaching a limit exits with a fixed code and leaves no
+//! output file. The files are written under temporary names and renamed only once all three are complete,
 //! `.json` last: a caller takes the `.json` as the sign that the set is whole, and removes any `*.tmp` a
 //! process killed outright (the CPU limit's hard backstop) leaves behind. Boxes are not clipped to the
 //! trimmed bitmap, and a page cut at the bitmap's limit keeps a margin below the cut.
@@ -36,7 +36,7 @@ pub use json::{Report, json};
 
 pub const USAGE: &str =
     "madcawl-shell render <file|-> -o <prefix> [--width <css px, 320-1600>] [--scale 1|2]
-           [--charset <label>] [--max-mem <MiB>] [--max-cpu <seconds>] [--resource <url>=<file>]...
+           [--charset <label>] [--max-mem <MiB>] [--max-cpu <seconds>] [--resource <url> <file>]...
          writes <prefix>.png, .webp and .json; exits 3 at the memory limit, 4 at the CPU limit
        ";
 
@@ -89,10 +89,11 @@ pub fn parse_args(args: &[&str]) -> Option<Options> {
             "--max-mem" => o.max_mem = Some(v.parse().ok().filter(|m| (1..=1 << 20).contains(m))?),
             "--max-cpu" => o.max_cpu = Some(v.parse().ok().filter(|s| (1..=86_400).contains(s))?),
             "--resource" => {
-                let (url, file) = v
-                    .rsplit_once('=')
-                    .filter(|(u, f)| !u.is_empty() && !f.is_empty())?;
-                o.resources.push((url.to_owned(), PathBuf::from(file)));
+                let file = *rest.next()?;
+                if v.is_empty() || file.is_empty() {
+                    return None;
+                }
+                o.resources.push((v.to_owned(), PathBuf::from(file)));
             }
             _ if o.faces.option(opt, v) => {}
             _ => return None,
@@ -203,10 +204,10 @@ pub fn render(
     })
 }
 
-// the bytes of an image URL: the file a `--resource` names for it, or else one beside a file's page
-fn resource(o: &Options, base: Option<&Path>, url: &str) -> Option<Vec<u8>> {
+// the file of an image URL: the one a `--resource` names for it, or else one below a file's page
+fn resource(o: &Options, base: Option<&Path>, url: &str) -> Option<std::fs::File> {
     if let Some((_, f)) = o.resources.iter().find(|(u, _)| u == url) {
-        return load::read_file(f, MAX_FILE).ok();
+        return load::open_regular(f).ok();
     }
     images::beside(base?, url)
 }

@@ -84,3 +84,57 @@ fn command_writes_a_png() {
     assert_eq!(bad.status.code(), Some(2), "no -o is a usage error");
     std::fs::remove_dir_all(&dir).expect("the scratch directory goes");
 }
+
+// a 2x1 GIF, red then blue
+const GIF: &[u8] = &[
+    b'G', b'I', b'F', b'8', b'9', b'a', 2, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255, 0x2c, 0, 0,
+    0, 0, 2, 0, 1, 0, 0, 2, 2, 0x44, 0x0a, 0, 0x3b,
+];
+
+#[test]
+fn command_draws_images_beside_the_page() {
+    let dir = std::env::temp_dir().join(format!("madcawl-shot-img-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("i")).expect("a scratch directory");
+    std::fs::write(dir.join("i/g.gif"), GIF).unwrap();
+    // a file beside the page's directory, which the page names with `..`
+    let outside = format!("madcawl-shot-img-{}.gif", std::process::id());
+    std::fs::write(std::env::temp_dir().join(&outside), GIF).unwrap();
+    let page = dir.join("p.html");
+    let out = dir.join("p.png");
+    let html = format!(
+        "<body style='margin:0;background:#fff'><img src='i/g.gif' style='display:block;width:4px;height:2px'>\
+         <img src='../{outside}' style='display:block;width:4px;height:2px'>"
+    );
+    std::fs::write(&page, html).unwrap();
+    let r = std::process::Command::new(env!("CARGO_BIN_EXE_madcawl-shell"))
+        .args([
+            "shot",
+            page.to_str().unwrap(),
+            "-o",
+            out.to_str().unwrap(),
+            "--scale",
+            "1",
+        ])
+        .args(faces::args())
+        .output()
+        .expect("the command runs");
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let png = std::fs::read(&out).expect("the PNG is written");
+    let img = madcawl_image::decode(&png, madcawl_image::Limits::default()).expect("it decodes");
+    // premultiplied BGRA
+    let px = |x: u32, y: u32| {
+        let i = ((y * img.width + x) * 4) as usize;
+        [
+            img.data[i],
+            img.data[i + 1],
+            img.data[i + 2],
+            img.data[i + 3],
+        ]
+    };
+    assert_eq!(px(1, 1), [0, 0, 255, 255]);
+    assert_eq!(px(3, 0), [255, 0, 0, 255]);
+    // outside the page's directory: not read, so no red where the second would be
+    assert_ne!(px(1, 3), [0, 0, 255, 255]);
+    std::fs::remove_dir_all(&dir).expect("the scratch directory goes");
+    std::fs::remove_file(std::env::temp_dir().join(&outside)).unwrap();
+}

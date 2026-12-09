@@ -186,13 +186,94 @@ fn an_image_that_does_not_load_keeps_the_placeholder() {
 #[test]
 fn resource_options_are_parsed() {
     let faces = faces::args();
-    let mut args = vec!["-", "-o", "x", "--resource", "cid:a=b@c=/tmp/f.gif"];
-    args.extend(faces.iter().map(String::as_str));
-    let o = parse_args(&args).expect("parses");
-    assert_eq!(o.resources, [("cid:a=b@c".to_owned(), "/tmp/f.gif".into())]);
-    for bad in ["=/tmp/f", "cid:a=", "nofile"] {
-        let mut args = vec!["-", "-o", "x", "--resource", bad];
+    let with = |extra: &[&'static str]| {
+        let mut args = vec!["-", "-o", "x"];
+        args.extend(extra);
         args.extend(faces.iter().map(String::as_str));
-        assert!(parse_args(&args).is_none(), "{bad}");
+        parse_args(&args)
+    };
+    let o = with(&["--resource", "cid:a=b@c", "/tmp/f=1.gif"]).expect("parses");
+    assert_eq!(
+        o.resources,
+        [("cid:a=b@c".to_owned(), "/tmp/f=1.gif".into())]
+    );
+    for bad in [
+        &["--resource", "", "/tmp/f"][..],
+        &["--resource", "cid:a", ""],
+        &["--resource", "cid:a"],
+    ] {
+        assert!(with(bad).is_none(), "{bad:?}");
     }
+}
+
+// a page in `dir/page` drawing `src` as a 30x20 image, rendered from its file
+fn page_image(dir: &std::path::Path, src: &str) -> Vec<u8> {
+    let html =
+        format!("<body style='margin:20px'><img src='{src}' style='width:30px;height:20px'>");
+    render::render(
+        html.as_bytes(),
+        Some(&dir.join("page")),
+        &options(1.0, Vec::new()),
+        Vec::new(),
+    )
+    .expect("renders")
+    .png
+}
+
+#[test]
+fn a_page_reads_images_only_from_below_its_directory_and_only_regular_files() {
+    let dir = std::env::temp_dir().join(format!("madcawl-render-beside-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("page/sub")).unwrap();
+    std::fs::write(dir.join("page/sub/in.gif"), GIF).unwrap();
+    std::fs::write(dir.join("out.gif"), GIF).unwrap();
+    std::os::unix::fs::symlink(dir.join("out.gif"), dir.join("page/link.gif")).unwrap();
+    std::os::unix::fs::symlink(dir.join("page/sub/in.gif"), dir.join("page/inner.gif")).unwrap();
+    let fifo = dir.join("page/fifo.gif");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let none = page_image(&dir, "missing.gif");
+    let loaded = page_image(&dir, "sub/in.gif");
+    assert_ne!(loaded, none, "an image below the page's directory is drawn");
+    assert_eq!(
+        page_image(&dir, "inner.gif"),
+        loaded,
+        "a link that stays below it too"
+    );
+    assert_eq!(page_image(&dir, "./sub/../sub/in.gif?x#y"), loaded);
+    // the open does not wait for a writer, and what is not a regular file is not read
+    for src in [
+        "../out.gif",
+        "sub/../../out.gif",
+        "link.gif",
+        "fifo.gif",
+        "sub",
+        "/etc/passwd",
+    ] {
+        assert_eq!(page_image(&dir, src), none, "{src}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_resource_that_is_not_a_regular_file_is_not_read() {
+    let dir = std::env::temp_dir().join(format!("madcawl-render-fifo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let fifo = dir.join("f.gif");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let html = "<body style='margin:20px'><img src='cid:f' style='width:30px;height:20px'>";
+    let none =
+        render::render(html.as_bytes(), None, &options(1.0, Vec::new()), Vec::new()).unwrap();
+    let o = options(1.0, vec![("cid:f".into(), fifo)]);
+    let r = render::render(html.as_bytes(), None, &o, Vec::new()).unwrap();
+    assert_eq!(r.png, none.png);
+    let _ = std::fs::remove_dir_all(&dir);
 }
