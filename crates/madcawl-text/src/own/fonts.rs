@@ -30,6 +30,8 @@ pub struct Fonts {
     fallbacks: Lru<(FaceId, Script), FaceId>,
     /// Characters of scripts that need complex shaping, shaped one glyph per character.
     pub(super) complex_chars: u64,
+    /// Runs whose `GSUB` and `GPOS` work reached its limit, the lookups left unapplied.
+    pub(super) layout_exhausted: u64,
 }
 
 impl Default for Fonts {
@@ -48,6 +50,7 @@ impl Fonts {
             matches: Lru::new(MATCHES, usize::MAX),
             fallbacks: Lru::new(FALLBACKS, usize::MAX),
             complex_chars: 0,
+            layout_exhausted: 0,
         }
     }
 
@@ -112,6 +115,12 @@ impl Fonts {
     /// glyph per character without contextual forms or mark positioning.
     pub fn complex_chars(&self) -> u64 {
         self.complex_chars
+    }
+
+    /// Runs whose ligature and kerning work reached its limit (64 units a glyph, at least 16384, as in
+    /// HarfBuzz), so that the lookups left were not applied: a malformed or hostile font.
+    pub fn layout_exhausted(&self) -> u64 {
+        self.layout_exhausted
     }
 
     fn forget_matches(&mut self) {

@@ -104,8 +104,10 @@ impl<'a> Lookup<'a> {
             .from(self.table.u16(6 + 2 * k as usize)? as usize)
     }
 
-    pub fn subtables(&self) -> impl Iterator<Item = Bytes<'a>> + '_ {
-        (0..self.count).filter_map(move |k| {
+    /// Every subtable slot the lookup lists, `None` for one that does not resolve: each costs the caller a
+    /// unit of [`Work`] whether it resolves or not.
+    pub fn subtables(&self) -> impl Iterator<Item = Option<Bytes<'a>>> + '_ {
+        (0..self.count).map(move |k| {
             let s = self.raw(k)?;
             if s.u16(0)? == 1 && self.table.u16(0)? == self.extension {
                 return s.from(s.u32(4)? as usize);
@@ -219,4 +221,38 @@ pub(crate) struct Slot {
 /// has taken in are passed over too.
 pub(crate) fn next_unskipped(buf: &[Slot], gdef: Gdef, flag: u16, i: usize) -> Option<usize> {
     (i + 1..buf.len()).find(|&j| !buf[j].removed && !gdef.skips(flag, buf[j].glyph))
+}
+
+// units of work one run may spend in GSUB and GPOS together, per glyph and at least; the factor and floor of
+// HarfBuzz's max_ops
+const WORK_PER_GLYPH: u32 = 64;
+const MIN_WORK: u32 = 16384;
+
+/// The work left for laying out one run: a unit per subtable tried at a position and per ligature tried in a
+/// set. A font whose counts and shared offsets would make each glyph cost billions of steps runs out, and the
+/// lookups left are not applied.
+pub(crate) struct Work {
+    left: u32,
+    /// Whether the run ran out.
+    pub exhausted: bool,
+}
+
+impl Work {
+    pub fn new(glyphs: usize) -> Work {
+        let n = u32::try_from(glyphs).unwrap_or(u32::MAX);
+        Work {
+            left: n.saturating_mul(WORK_PER_GLYPH).max(MIN_WORK),
+            exhausted: false,
+        }
+    }
+
+    /// Takes one unit; false once none is left.
+    pub fn take(&mut self) -> bool {
+        if self.left == 0 {
+            self.exhausted = true;
+            return false;
+        }
+        self.left -= 1;
+        true
+    }
 }

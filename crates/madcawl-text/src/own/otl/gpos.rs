@@ -1,7 +1,7 @@
 //! Pair kerning from `GPOS` (pair adjustment, lookup type 2, formats 1 and 2, directly or through an
 //! extension).
 
-use super::{Gdef, Lookup, Slot, class, coverage, next_unskipped};
+use super::{Gdef, Lookup, Slot, Work, class, coverage, next_unskipped};
 use crate::own::sfnt::Bytes;
 
 const PAIR: u16 = 2;
@@ -42,8 +42,8 @@ fn apply(s: &mut Slot, v: Value) {
     s.advance += v.x_advance as i32;
 }
 
-/// Applies the pair adjustment lookups `lookups` of `gpos` to `buf`, in order.
-pub(crate) fn pairs(gpos: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut [Slot]) {
+/// Applies the pair adjustment lookups `lookups` of `gpos` to `buf`, in order, until `work` runs out.
+pub(crate) fn pairs(gpos: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut [Slot], work: &mut Work) {
     for &index in lookups {
         let Some(lookup) = Lookup::get(gpos, index, EXTENSION) else {
             continue;
@@ -61,7 +61,16 @@ pub(crate) fn pairs(gpos: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut [Slot]) 
                 break;
             };
             let (a, b) = (buf[i].glyph, buf[j].glyph);
-            let hit = lookup.subtables().find_map(|sub| pair(sub, a, b));
+            let mut hit = None;
+            for sub in lookup.subtables() {
+                if !work.take() {
+                    return;
+                }
+                hit = sub.and_then(|sub| pair(sub, a, b));
+                if hit.is_some() {
+                    break;
+                }
+            }
             match hit {
                 Some((v1, v2, second)) => {
                     apply(&mut buf[i], v1);

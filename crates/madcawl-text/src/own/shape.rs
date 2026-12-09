@@ -3,7 +3,7 @@
 //! positioning get one glyph per character, and are counted.
 
 use super::fonts::{Fonts, units};
-use super::otl::{self, Gdef, Slot, gpos, gsub, kern};
+use super::otl::{self, Gdef, Slot, Work, gpos, gsub, kern};
 use crate::shape::{Glyph, NO_LIGATURES, RunSpec};
 use crate::shaper::script_of;
 use madcawl_unicode::{Script, mirror, props};
@@ -45,11 +45,12 @@ pub(crate) fn shape(
         });
     }
     let tag = tag(script);
+    let mut work = Work::new(slots.len());
     let gdef = Gdef(face.table(face.tables.gdef));
     let gsub_table = face.table(face.tables.gsub);
     if spec.features & NO_LIGATURES == 0 {
         otl::feature_lookups(gsub_table, tag, *b"liga", &mut scratch.lookups);
-        gsub::ligatures(gsub_table, gdef, &scratch.lookups, slots);
+        gsub::ligatures(gsub_table, gdef, &scratch.lookups, slots, &mut work);
     }
     for s in slots.iter_mut() {
         s.advance = face.advance(s.glyph) as i32;
@@ -59,7 +60,7 @@ pub(crate) fn shape(
     if scratch.lookups.is_empty() {
         kern::pairs(face.table(face.tables.kern), slots);
     } else {
-        gpos::pairs(gpos_table, gdef, &scratch.lookups, slots);
+        gpos::pairs(gpos_table, gdef, &scratch.lookups, slots, &mut work);
     }
     if spec.rtl {
         slots.reverse();
@@ -78,6 +79,7 @@ pub(crate) fn shape(
         total += advance;
     }
     fonts.complex_chars += complex;
+    fonts.layout_exhausted += u64::from(work.exhausted);
     total as f32
 }
 

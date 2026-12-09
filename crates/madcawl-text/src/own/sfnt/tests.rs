@@ -25,6 +25,9 @@ pub(crate) struct Sample<'a> {
     pub gpos: bool,
     /// A character mapped to glyph 7 besides the usual ones, when not 0.
     pub extra: u32,
+    /// Tables written after the usual ones: one with the tag of a usual table replaces it, as the reader keeps
+    /// the last of a tag.
+    pub tables: &'a [(&'a [u8; 4], &'a [u8])],
 }
 
 pub(crate) const REGULAR: Sample = Sample {
@@ -34,6 +37,7 @@ pub(crate) const REGULAR: Sample = Sample {
     selection: 0x40,
     gpos: true,
     extra: 0,
+    tables: &[],
 };
 
 /// A font of 11 glyphs: .notdef, f, i, the fi ligature, A, V, x, H, a grinning face drawn as a composite, and
@@ -113,6 +117,7 @@ pub(crate) fn sample(s: &Sample, base: usize) -> Vec<u8> {
     } else {
         t.push((b"kern", kern(&[(A, V, -50)])));
     }
+    t.extend(s.tables.iter().map(|&(tag, data)| (tag, data.to_vec())));
     sfnt(&t, base)
 }
 

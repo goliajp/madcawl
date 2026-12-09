@@ -1,6 +1,6 @@
 //! Standard ligatures from `GSUB` (ligature substitution, lookup type 4, directly or through an extension).
 
-use super::{Gdef, Lookup, Slot, coverage, next_unskipped};
+use super::{Gdef, Lookup, Slot, Work, coverage, next_unskipped};
 use crate::own::sfnt::Bytes;
 
 const LIGATURE: u16 = 4;
@@ -8,9 +8,16 @@ const EXTENSION: u16 = 7;
 // components of one ligature at most
 const MAX_COMPONENTS: usize = 16;
 
-/// Applies the ligature lookups `lookups` of `gsub` to `buf`, in order. A ligature takes the cluster of its
-/// first component; glyphs the lookup passes over between components stay where they are.
-pub(crate) fn ligatures(gsub: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut Vec<Slot>) {
+/// Applies the ligature lookups `lookups` of `gsub` to `buf`, in order, until `work` runs out. A ligature
+/// takes the cluster of its first component; glyphs the lookup passes over between components stay where
+/// they are.
+pub(crate) fn ligatures(
+    gsub: Bytes,
+    gdef: Gdef,
+    lookups: &[u16],
+    buf: &mut Vec<Slot>,
+    work: &mut Work,
+) {
     for &index in lookups {
         let Some(lookup) = Lookup::get(gsub, index, EXTENSION) else {
             continue;
@@ -20,12 +27,20 @@ pub(crate) fn ligatures(gsub: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut Vec<
         }
         let mut removed = false;
         let mut i = 0;
-        while i < buf.len() {
+        'glyphs: while i < buf.len() {
             if !buf[i].removed && !gdef.skips(lookup.flag, buf[i].glyph) {
                 for sub in lookup.subtables() {
-                    if ligate(sub, gdef, lookup.flag, buf, i).is_some() {
-                        removed = true;
-                        break;
+                    if !work.take() {
+                        break 'glyphs;
+                    }
+                    let Some(sub) = sub else { continue };
+                    match ligate(sub, gdef, lookup.flag, buf, i, work) {
+                        Some(true) => {
+                            removed = true;
+                            break;
+                        }
+                        Some(false) => {}
+                        None => break 'glyphs,
                     }
                 }
             }
@@ -36,23 +51,30 @@ pub(crate) fn ligatures(gsub: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut Vec<
         if removed {
             buf.retain(|s| !s.removed);
         }
+        if work.exhausted {
+            return;
+        }
     }
 }
 
 // replaces the glyph at `i` by the first ligature of `sub` that the glyphs from `i` spell, marking the other
-// components removed; `None` when none does
-fn ligate(sub: Bytes, gdef: Gdef, flag: u16, buf: &mut [Slot], i: usize) -> Option<()> {
-    if sub.u16(0)? != 1 {
-        return None;
-    }
-    let cov = sub.from(sub.u16(2)? as usize)?;
-    let k = coverage(cov, buf[i].glyph)?;
-    if k >= sub.u16(4)? {
-        return None;
-    }
-    let set = sub.from(sub.u16(6 + 2 * k as usize)? as usize)?;
+// components removed; whether one did, `None` when `work` ran out
+fn ligate(
+    sub: Bytes,
+    gdef: Gdef,
+    flag: u16,
+    buf: &mut [Slot],
+    i: usize,
+    work: &mut Work,
+) -> Option<bool> {
+    let Some(set) = ligature_set(sub, buf[i].glyph) else {
+        return Some(false);
+    };
     let mut at = [0usize; MAX_COMPONENTS];
-    for l in 0..set.u16(0)? as usize {
+    for l in 0..set.u16(0).unwrap_or(0) as usize {
+        if !work.take() {
+            return None;
+        }
         let Some(lig) = set.u16(2 + 2 * l).and_then(|o| set.from(o as usize)) else {
             continue;
         };
@@ -68,10 +90,23 @@ fn ligate(sub: Bytes, gdef: Gdef, flag: u16, buf: &mut [Slot], i: usize) -> Opti
             for &j in &at[1..count] {
                 buf[j].removed = true;
             }
-            return Some(());
+            return Some(true);
         }
     }
-    None
+    Some(false)
+}
+
+// the ligature set of `sub` for a first component `glyph`
+fn ligature_set(sub: Bytes, glyph: u16) -> Option<Bytes> {
+    if sub.u16(0)? != 1 {
+        return None;
+    }
+    let cov = sub.from(sub.u16(2)? as usize)?;
+    let k = coverage(cov, glyph)?;
+    if k >= sub.u16(4)? {
+        return None;
+    }
+    sub.from(sub.u16(6 + 2 * k as usize)? as usize)
 }
 
 // whether the glyphs after `i` match the ligature's components; their indices go to `at[1..]`
