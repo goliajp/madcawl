@@ -250,7 +250,7 @@ impl Frame {
 /// The boxes `dom`'s document generates under `styles`.
 pub fn build(dom: &Dom, styles: &Styles) -> BoxTree {
     let mut t = run(dom, styles).t;
-    crate::table::fix_tree(&mut t, styles);
+    crate::table::fix_tree(&mut t, dom, styles);
     t
 }
 

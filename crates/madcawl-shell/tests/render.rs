@@ -25,6 +25,7 @@ fn options(width: f32, scale: f32) -> Options {
         max_mem: None,
         max_cpu: None,
         faces: faces::faces(),
+        resources: Vec::new(),
     }
 }
 

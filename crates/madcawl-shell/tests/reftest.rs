@@ -102,3 +102,41 @@ fn reference_pages_are_compared_pixel_by_pixel() {
     assert!(got[3][2].parse::<u64>().unwrap() > 1000);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+// a 2x1 GIF, red then blue
+const GIF: &[u8] = &[
+    b'G', b'I', b'F', b'8', b'9', b'a', 2, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 255, 0x2c, 0, 0,
+    0, 0, 2, 0, 1, 0, 0, 2, 2, 0x44, 0x0a, 0, 0x3b,
+];
+
+#[test]
+fn images_are_read_beside_the_page_and_from_the_root() {
+    let dir = std::env::temp_dir().join(format!("madcawl-reftest-img-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("t")).unwrap();
+    std::fs::write(dir.join("t/g.gif"), GIF).unwrap();
+    let put = |name: &str, html: &str| std::fs::write(dir.join(name), html).unwrap();
+    let img = |src: &str| format!("<body style='margin:0'><img src='{src}' style='display:block'>");
+    put("t/beside.html", &img("g.gif"));
+    put("t/root.html", &img("/t/g.gif?v=1"));
+    put("t/up.html", &img("../t/g.gif"));
+    put(
+        "r.html",
+        "<body style='margin:0'><div style='width:1px;height:1px;background:#f00'></div>\
+         <div style='margin:-1px 0 0 1px;width:1px;height:1px;background:#00f'></div>",
+    );
+    let p = |n: &str| dir.join(n).display().to_string();
+    let cases = format!(
+        "beside\t{b}\t0\t0\t==\t{r}\nroot\t{o}\t0\t0\t==\t{r}\nup\t{u}\t0\t0\t==\t{r}\n",
+        b = p("t/beside.html"),
+        o = p("t/root.html"),
+        u = p("t/up.html"),
+        r = p("r.html"),
+    );
+    let got = run(&dir, &cases);
+    let status: Vec<(&str, &str)> = got.iter().map(|l| (l[0].as_str(), l[1].as_str())).collect();
+    assert_eq!(
+        status,
+        [("beside", "pass"), ("root", "pass"), ("up", "pass")]
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

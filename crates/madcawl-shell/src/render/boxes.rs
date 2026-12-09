@@ -4,6 +4,7 @@
 use madcawl_dom::{Dom, NodeId};
 use madcawl_html::Namespace;
 use madcawl_layout::{FragKind, Layout};
+use madcawl_paint::PageImages;
 use madcawl_str::{Atom, DomString, atom};
 
 /// One fragment of an `a` or `img` element, in CSS px from the page's top left.
@@ -18,6 +19,9 @@ pub struct ElementBox {
     pub url: Option<String>,
     /// `alt` of an `img`
     pub alt: Option<String>,
+    /// For an `img`, its natural size in pixels when its image loaded and decoded, `None` when it did not;
+    /// `None` for an `a`
+    pub natural: Option<(u32, u32)>,
 }
 
 /// The string as UTF-8, lone surrogates as U+FFFD.
@@ -37,7 +41,12 @@ fn attr(dom: &Dom, el: NodeId, name: Atom) -> Option<String> {
 }
 
 /// Every fragment of an HTML `a` or `img` element whose top is above `bottom`, in tree order.
-pub fn element_boxes(layout: &mut Layout, dom: &Dom, bottom: f32) -> Vec<ElementBox> {
+pub fn element_boxes(
+    layout: &mut Layout,
+    dom: &Dom,
+    bottom: f32,
+    images: &PageImages,
+) -> Vec<ElementBox> {
     let mut out = Vec::new();
     let Some(root) = layout.fragments() else {
         return out;
@@ -70,6 +79,7 @@ pub fn element_boxes(layout: &mut Layout, dom: &Dom, bottom: f32) -> Vec<Element
             h: f.size.h.px(),
             url,
             alt,
+            natural: images.get(el).map(|i| (i.width, i.height)),
         });
     });
     out

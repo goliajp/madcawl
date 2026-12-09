@@ -1,5 +1,6 @@
-//! Replaced elements: their natural sizes, which this crate does not load, are what WebKit gives them when
-//! nothing loads, and they are sized from those and their computed values.
+//! Replaced elements: an image's natural size is its pixels' when the caller loaded it
+//! ([`crate::Layout::with_images`]); otherwise, and for the other replaced elements, which this crate does not
+//! load, it is what WebKit gives them when nothing loads. They are sized from those and their computed values.
 
 use madcawl_css::style::{ComputedStyle, Size as CssSize, SizeKw};
 use madcawl_dom::NodeId;
@@ -101,6 +102,9 @@ pub(crate) fn alt_text(cx: &mut Cx, b: u32) -> Option<std::sync::Arc<madcawl_tex
 }
 
 fn img(cx: &mut Cx, b: u32, n: NodeId) -> Natural {
+    if let Some(&(w, h)) = cx.images.get(&n) {
+        return Natural::sized(w as f32, h as f32);
+    }
     if let Some(alt) = attr(cx, n, atom!("alt")).filter(|a| !a.is_empty()) {
         return alt_box(cx, b, &alt);
     }
@@ -111,8 +115,8 @@ fn img(cx: &mut Cx, b: u32, n: NodeId) -> Natural {
     }
 }
 
-/// The natural size of a replaced element: for an image, which never loads, nothing or its alternative
-/// text; an `svg` root's ratio from its `viewBox`; a canvas's from its attributes; for form controls what WebKit
+/// The natural size of a replaced element: for an image, its pixels' when it loaded, or else nothing or its
+/// alternative text; an `svg` root's ratio from its `viewBox`; a canvas's from its attributes; for form controls what WebKit
 /// gives them at its default control font; 300 by 150 for the rest.
 pub fn natural(cx: &mut Cx, b: u32) -> Natural {
     let n = cx.tree.get(b).node;
@@ -255,6 +259,10 @@ pub fn layout(cx: &mut Cx, b: u32, space: Space) -> Laid {
     let s = cx.style(b);
     let e = cx.edges(s, space.width);
     let c = used_size(cx, b, space, &e);
+    let n = cx.tree.get(b).node;
+    if !cx.measuring && cx.images.contains_key(&n) {
+        cx.insets.insert(n, [0, 1, 2, 3].map(|i| e.bp(i)));
+    }
     let m = margins_for(c.w, space.width, &e);
     let size = Size {
         w: c.w + e.bp_inline(),

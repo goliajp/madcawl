@@ -28,8 +28,8 @@ pub use anon::Roles;
 use structure::Structure;
 
 /// Adds the anonymous table boxes to a box tree just built.
-pub fn fix_tree(t: &mut BoxTree, styles: &madcawl_css::style::Styles) {
-    anon::fix(t, styles);
+pub fn fix_tree(t: &mut BoxTree, dom: &madcawl_dom::Dom, styles: &madcawl_css::style::Styles) {
+    anon::fix(t, dom, styles);
 }
 
 fn role(cx: &Cx, b: u32) -> Role {

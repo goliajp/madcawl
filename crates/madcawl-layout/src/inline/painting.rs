@@ -123,6 +123,8 @@ impl Layout<'_> {
             scale: self.scale,
             measuring: false,
             inexact: 0,
+            images: &self.images,
+            insets: &mut st.insets,
         };
         Some(f(&mut cx))
     }

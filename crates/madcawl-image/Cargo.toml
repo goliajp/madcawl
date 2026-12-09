@@ -1,0 +1,16 @@
+[package]
+name = "madcawl-image"
+description = "PNG, JPEG, GIF (first frame) and WebP decoded to premultiplied BGRA, the same pixels on every platform"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# inflate for PNG, the one the network stack and the own PNG encoder use
+torajs-flate = { path = "../../../torajs/crates/torajs-flate" }

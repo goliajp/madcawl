@@ -19,10 +19,12 @@
 //! Pages are styled and laid out in an 800x600 viewport at scale 1, as
 //! WPT renders reference tests. A path in a stylesheet `href` that
 //! starts with `/` is read from below `--root`, and with `--root` no
-//! sheet outside it is read; `--font` registers a font file for this
-//! process only, as the suites expect their test fonts installed. A
-//! `.xht` or `.xhtml` file gets what an XML parser would change in it
-//! first, as far as `xhtml` goes; there is no XML parser.
+//! sheet outside it is read (see `files`); `--font` registers a font
+//! file for this process only, as the suites expect their test fonts
+//! installed. An image's `src` is read the same way as a stylesheet's
+//! `href`, or from a `data:` URL. A `.xht` or `.xhtml` file gets what an
+//! XML parser would change in it first, as far as `xhtml` goes; there
+//! is no XML parser.
 //!
 //! `--hashes <file>` writes a line to that file for every page painted:
 //! its path, its size in device pixels and an FNV-1a hash of its
@@ -30,7 +32,7 @@
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use madcawl_css::decode_stylesheet;
@@ -38,9 +40,10 @@ use madcawl_css::style::{Device, style_document};
 use madcawl_layout::Layout;
 use madcawl_paint::{Bitmap, Raster, RectF};
 
-use crate::load;
+use crate::{images, load};
 
 mod case;
+mod files;
 mod font;
 mod verdict;
 mod xhtml;
@@ -96,28 +99,20 @@ pub fn render(path: &Path, root: Option<&Path>) -> std::io::Result<Bitmap> {
         height: h as f64,
         ..Device::default()
     };
+    let files = files::Files::new(base, root);
     let styles = style_document(&dom, device, &mut |href| {
-        let file = href.split(['?', '#']).next().unwrap_or("");
-        let p = match (file.strip_prefix('/'), root) {
-            (Some(rest), Some(r)) => r.join(rest),
-            (Some(_), None) => return None,
-            _ if file.contains(':') || file.is_empty() => return None,
-            _ => base.join(file),
-        };
-        if root.is_some_and(|r| !within(&p, r)) {
-            return None;
-        }
-        let b = load::read_file(&p, load::MAX_FILE).ok()?;
-        Some(decode_stylesheet(&b, None, Some(encoding)).0)
+        Some(decode_stylesheet(&files.read(href)?, None, Some(encoding)).0)
     });
-    let mut layout = Layout::new(&dom, &styles, w, h);
+    let loaded = images::load(&dom, &mut |url| files.open(url));
+    let mut layout = Layout::new(&dom, &styles, w, h).with_images(loaded.images.sizes());
     let view = RectF {
         x: 0.0,
         y: 0.0,
         w,
         h,
     };
-    let list = madcawl_paint::paint(&mut layout, &dom, &styles, Some(view));
+    let list =
+        madcawl_paint::paint_with_images(&mut layout, &dom, &styles, Some(view), &loaded.images);
     Ok(Raster { view, scale: 1.0 }.draw(&list, &mut layout.shaper().fonts))
 }
 
@@ -157,26 +152,6 @@ impl Painter<'_, '_> {
         }
         Ok(b)
     }
-}
-
-/// `p` with `.` and `..` resolved as written, links not looked at.
-fn lexical(p: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for c in p.components() {
-        match c {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                out.pop();
-            }
-            c => out.push(c),
-        }
-    }
-    out
-}
-
-/// Whether `p` stays below `root` once its `..` are resolved.
-fn within(p: &Path, root: &Path) -> bool {
-    lexical(p).starts_with(lexical(root))
 }
 
 /// The command: `[--root <dir>] [--font <file>]... [--hashes <file>]`,
@@ -317,18 +292,4 @@ fn judge(
         Ok(d)
     })?;
     Ok((ok, n, max, flat))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sheets_outside_the_root_are_not_read() {
-        let root = Path::new("/w/root");
-        assert!(within(Path::new("/w/root/a/../b.css"), root));
-        assert!(!within(Path::new("/w/root/../etc/x.css"), root));
-        assert!(!within(Path::new("/w/root/a/../../x.css"), root));
-        assert!(!within(Path::new("/w/rootx/a.css"), root));
-    }
 }

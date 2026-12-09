@@ -101,6 +101,7 @@ unsafe extern "C" {
         intent: i32,
     ) -> Ref;
     pub fn CGContextRelease(ctx: Ref);
+    pub fn CGContextFlush(ctx: Ref);
     pub fn CGImageRelease(img: Ref);
     pub fn CGContextSaveGState(ctx: Ref);
     pub fn CGContextRestoreGState(ctx: Ref);

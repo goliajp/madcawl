@@ -23,6 +23,7 @@ use madcawl_layout::tree::Kind;
 use madcawl_layout::{Au, FragKind, Fragment, Layout, Point};
 use madcawl_str::atom;
 
+use crate::image::PageImages;
 use crate::list::{DisplayList, Item, RectF};
 
 pub use order::Unit;
@@ -32,8 +33,20 @@ const LINE_SLACK: f32 = 256.0;
 use order::{Class, Ctx, Layers, Walk};
 
 /// Builds the display list of `layout`'s document; only entries meeting `area` (CSS px on the page) are
-/// kept when it is given.
+/// kept when it is given. Every image is drawn as one that did not load.
 pub fn paint(layout: &mut Layout, dom: &Dom, styles: &Styles, area: Option<RectF>) -> DisplayList {
+    paint_with_images(layout, dom, styles, area, &PageImages::default())
+}
+
+/// The same with the pixels of the images that loaded, `layout` having been given their sizes
+/// ([`Layout::with_images`]).
+pub fn paint_with_images(
+    layout: &mut Layout,
+    dom: &Dom,
+    styles: &Styles,
+    area: Option<RectF>,
+    images: &PageImages,
+) -> DisplayList {
     let Some(root) = layout.fragments().cloned() else {
         return DisplayList::default();
     };
@@ -57,6 +70,8 @@ pub fn paint(layout: &mut Layout, dom: &Dom, styles: &Styles, area: Option<RectF
         runs,
         slices,
         canvas_from: None,
+        images,
+        table: HashMap::new(),
     };
     p.canvas(root.frag.node);
     let unit = Unit {
@@ -107,6 +122,9 @@ pub(crate) struct Painter<'a, 'l, 'd> {
     slices: HashMap<NodeId, (usize, usize)>,
     /// The element whose background went to the canvas, which it does not paint again
     canvas_from: Option<NodeId>,
+    images: &'a PageImages,
+    /// Where each image went in the list's image table, by the address of its pixels
+    table: HashMap<usize, u32>,
 }
 
 fn rect(at: Point, f: &Fragment) -> RectF {
@@ -179,8 +197,38 @@ impl Painter<'_, '_, '_> {
             self.emit(b, r, u.cx.clip);
         }
         if self.replaced.contains(&n) {
-            self.emit(Item::Image { rect: r }, r, u.cx.clip);
+            match self.picture(n, r, u.cx.alpha) {
+                Some((item, at)) => self.emit(item, at, u.cx.clip),
+                None => self.emit(Item::Image { rect: r }, r, u.cx.clip),
+            }
         }
+    }
+
+    /// A loaded image's pixels over the content box of its border box `r`, and that box; `None` when it
+    /// did not load.
+    fn picture(&mut self, n: NodeId, r: RectF, alpha: f32) -> Option<(Item, RectF)> {
+        let img = self.images.get(n)?;
+        let [t, right, b, l] = self.layout.content_inset(n)?.map(Au::px);
+        let at = RectF {
+            x: r.x + l,
+            y: r.y + t,
+            w: r.w - l - right,
+            h: r.h - t - b,
+        };
+        let next = self.list.images.len() as u32;
+        let image = *self.table.entry(Arc::as_ptr(img) as usize).or_insert(next);
+        if image == next {
+            self.list.images.push(img.clone());
+        }
+        let alpha = (alpha * 255.0).round().clamp(0.0, 255.0) as u8;
+        Some((
+            Item::Picture {
+                rect: at,
+                image,
+                alpha,
+            },
+            at,
+        ))
     }
 
     /// What a box's contents are painted under: its opacity, and its padding box as a clip when its

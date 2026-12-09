@@ -19,6 +19,7 @@ own = ["madcawl-text/own"]
 [dependencies]
 madcawl-css = { path = "../madcawl-css" }
 madcawl-dom = { path = "../madcawl-dom" }
+madcawl-image = { path = "../madcawl-image" }
 madcawl-layout = { path = "../madcawl-layout" }
 madcawl-str = { path = "../madcawl-str" }
 madcawl-text = { path = "../madcawl-text" }

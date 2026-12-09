@@ -223,6 +223,7 @@ fn glyphs_alone(list: &DisplayList) -> DisplayList {
         entries,
         glyphs: list.glyphs.clone(),
         clips: list.clips.clone(),
+        images: Vec::new(),
         dropped: list.dropped,
         culled: list.culled,
     }

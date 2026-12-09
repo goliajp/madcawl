@@ -4,10 +4,12 @@
 //! `<prefix>.json`: the trimmed size, whether the page was cut at the bitmap's limit, each stage's time,
 //! and the box of every `a` and `img` element, one per line fragment, in CSS px of the trimmed page.
 //!
-//! Nothing is fetched: images are never loaded, and only a file's page reads stylesheets, the local files
-//! beside it its `<link>`s name; a page from stdin reads none. Run as a subprocess it can limit its own
-//! memory and CPU time ([`crate::limits`]); reaching a limit exits with a fixed code and leaves no output
-//! file. The files are written under temporary names and renamed only once all three are complete,
+//! Nothing is fetched. An image is drawn from a `data:` URL, from the file a `--resource <url> <file>`
+//! maps its exact URL to, or for a file's page from the local file its URL names below the page's
+//! directory; only a file's page reads stylesheets, the local files beside it its `<link>`s name. A page
+//! from stdin reads no file but its `--resource` files and the fonts. Run as a subprocess it can limit its
+//! own memory and CPU time ([`crate::limits`]); reaching a limit exits with a fixed code and leaves no
+//! output file. The files are written under temporary names and renamed only once all three are complete,
 //! `.json` last: a caller takes the `.json` as the sign that the set is whole, and removes any `*.tmp` a
 //! process killed outright (the CPU limit's hard backstop) leaves behind. Boxes are not clipped to the
 //! trimmed bitmap, and a page cut at the bitmap's limit keeps a margin below the cut.
@@ -16,7 +18,7 @@ mod boxes;
 mod json;
 
 use std::io::{self, Read as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -27,14 +29,14 @@ use madcawl_paint::{RectF, Rgba, encode_webp, raster};
 
 use crate::faces::Faces;
 use crate::load::{self, MAX_FILE, Sheets};
-use crate::{limits, rusage, shot};
+use crate::{images, limits, rusage, shot};
 
 pub use boxes::{ElementBox, element_boxes};
 pub use json::{Report, json};
 
 pub const USAGE: &str =
     "madcawl-shell render <file|-> -o <prefix> [--width <css px, 320-1600>] [--scale 1|2]
-           [--charset <label>] [--max-mem <MiB>] [--max-cpu <seconds>]
+           [--charset <label>] [--max-mem <MiB>] [--max-cpu <seconds>] [--resource <url> <file>]...
          writes <prefix>.png, .webp and .json; exits 3 at the memory limit, 4 at the CPU limit
        ";
 
@@ -55,6 +57,8 @@ pub struct Options {
     pub max_mem: Option<usize>,
     pub max_cpu: Option<u64>,
     pub faces: Faces,
+    /// The files images of these exact URLs are read from
+    pub resources: Vec<(String, PathBuf)>,
 }
 
 pub fn parse_args(args: &[&str]) -> Option<Options> {
@@ -70,6 +74,7 @@ pub fn parse_args(args: &[&str]) -> Option<Options> {
         max_mem: None,
         max_cpu: None,
         faces: Faces::default(),
+        resources: Vec::new(),
     };
     let mut rest = rest.iter();
     while let Some(&opt) = rest.next() {
@@ -83,6 +88,13 @@ pub fn parse_args(args: &[&str]) -> Option<Options> {
             "--charset" => o.charset = Some(Encoding::for_label(v.as_bytes())?),
             "--max-mem" => o.max_mem = Some(v.parse().ok().filter(|m| (1..=1 << 20).contains(m))?),
             "--max-cpu" => o.max_cpu = Some(v.parse().ok().filter(|s| (1..=86_400).contains(s))?),
+            "--resource" => {
+                let file = *rest.next()?;
+                if v.is_empty() || file.is_empty() {
+                    return None;
+                }
+                o.resources.push((v.to_owned(), PathBuf::from(file)));
+            }
             _ if o.faces.option(opt, v) => {}
             _ => return None,
         }
@@ -136,7 +148,12 @@ pub fn render(
     let styles = timed(&mut times, "style", || {
         load::style_for(&dom, base, encoding, &mut Sheets::default(), device)
     });
-    let mut layout = Layout::new(&dom, &styles, o.width, LAYOUT_HEIGHT).with_scale(o.scale);
+    let loaded = timed(&mut times, "images", || {
+        images::load(&dom, &mut |url| resource(o, base, url))
+    });
+    let mut layout = Layout::new(&dom, &styles, o.width, LAYOUT_HEIGHT)
+        .with_scale(o.scale)
+        .with_images(loaded.images.sizes());
     shot::give(&mut layout, fonts);
     let tall = timed(&mut times, "layout", || shot::page_height(&mut layout));
     let cap = shot::max_height(o.width, o.scale);
@@ -147,11 +164,11 @@ pub fn render(
         // whole device rows, so the canvas covers the last row and trim sees no half-covered edge
         h: ((tall.min(cap) * o.scale).ceil().max(1.0)) / o.scale,
     };
-    let d = shot::draw(&mut layout, &dom, &styles, view, o.scale);
+    let d = shot::draw(&mut layout, &dom, &styles, (view, o.scale), &loaded.images);
     times.extend(d.times);
     let drawn_h = d.bitmap.height as f32 / o.scale;
     let mut list = timed(&mut times, "boxes", || {
-        element_boxes(&mut layout, &dom, drawn_h)
+        element_boxes(&mut layout, &dom, drawn_h, &loaded.images)
     });
     let margin = (MARGIN * o.scale).round() as usize;
     let t = timed(&mut times, "trim", || {
@@ -185,6 +202,14 @@ pub fn render(
         json: json(&report),
         report,
     })
+}
+
+// the file of an image URL: the one a `--resource` names for it, or else one below a file's page
+fn resource(o: &Options, base: Option<&Path>, url: &str) -> Option<std::fs::File> {
+    if let Some((_, f)) = o.resources.iter().find(|(u, _)| u == url) {
+        return load::open_regular(f).ok();
+    }
+    images::beside(base?, url)
 }
 
 /// The page's bytes, from stdin for `-`, no more than a file may be.

@@ -36,10 +36,8 @@ impl Display {
     pub fn blockified(self) -> Display {
         use Display::*;
         match self {
-            Inline | InlineBlock | TableRowGroup | TableHeaderGroup | TableFooterGroup
-            | TableRow | TableCell | TableColumnGroup | TableColumn | TableCaption | RubyText => {
-                Block
-            }
+            Inline | InlineBlock => Block,
+            d if d.is_layout_internal() => Block,
             InlineListItem => ListItem,
             InlineTable => Table,
             InlineFlex => Flex,
@@ -48,6 +46,24 @@ impl Display {
             WebkitInlineBox => WebkitBox,
             v => v,
         }
+    }
+
+    /// Whether it is a layout-internal display (CSS Display 2.4): a part
+    /// of a table or ruby that only means something inside one.
+    pub fn is_layout_internal(self) -> bool {
+        use Display::*;
+        matches!(
+            self,
+            TableRowGroup
+                | TableHeaderGroup
+                | TableFooterGroup
+                | TableRow
+                | TableCell
+                | TableColumnGroup
+                | TableColumn
+                | TableCaption
+                | RubyText
+        )
     }
 
     /// Whether its children are flex or grid items, which are

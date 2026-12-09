@@ -117,6 +117,10 @@ pub struct Cx<'a> {
     pub measuring: bool,
     /// Grows each time measuring leaves a result inexact: a box laid out while it grew holds only its size
     pub inexact: u64,
+    /// The natural sizes of the images that loaded, by `img` element
+    pub images: &'a std::collections::HashMap<madcawl_dom::NodeId, (u32, u32)>,
+    /// Where the content box of each of those images is in its border box, as last laid out
+    pub insets: &'a mut std::collections::HashMap<madcawl_dom::NodeId, [Au; 4]>,
 }
 
 /// What a layout did: boxes laid out, how many of them reused the last result, and the float and inline box

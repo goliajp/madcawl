@@ -44,7 +44,11 @@ pub(super) fn kind_of(dom: &Dom, n: NodeId, s: &ComputedStyle) -> Kind {
             .parent(n)
             .is_none_or(|p| dom.namespace(p) != Some(Namespace::Svg));
     if is_html(dom, n, &REPLACED) || svg_root {
-        Kind::Replaced { inline }
+        // a replaced element cannot be a table part: with a layout-internal display its used display is
+        // `inline`, so anonymous table boxes are built around it as around any inline content
+        Kind::Replaced {
+            inline: inline || s.display.is_layout_internal(),
+        }
     } else if is_html(dom, n, &[atom!("br"), atom!("wbr")]) {
         Kind::Break
     } else if matches!(s.display, Display::Inline | Display::Ruby) {

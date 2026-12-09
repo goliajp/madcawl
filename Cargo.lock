@@ -121,6 +121,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "madcawl-image"
+version = "0.0.1"
+dependencies = [
+ "torajs-flate",
+]
+
+[[package]]
 name = "madcawl-js"
 version = "0.0.1"
 dependencies = [
@@ -195,6 +202,7 @@ dependencies = [
  "madcawl-css",
  "madcawl-dom",
  "madcawl-html",
+ "madcawl-image",
  "madcawl-layout",
  "madcawl-str",
  "madcawl-text",
@@ -212,6 +220,7 @@ dependencies = [
  "madcawl-dom",
  "madcawl-form",
  "madcawl-html",
+ "madcawl-image",
  "madcawl-layout",
  "madcawl-mcp",
  "madcawl-net",
