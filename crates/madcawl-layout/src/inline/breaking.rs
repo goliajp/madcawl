@@ -17,10 +17,13 @@ fn width_at(s: &Seg, at: Au) -> Au {
     s.lead + advance_at(s, at) + s.trail
 }
 
-// before a forced break `pre-wrap` white space hangs only when it does not fit, and white space before it
-// hangs only when it all does (CSS Text 3, 4.1.2 step 4 and 8.2)
+// the white space at a line's end hangs only as far as it overflows when the line ends at a forced break,
+// whether a preserved newline or the end of the block (CSS Text 3, 5), and some of that white space is
+// `pre-wrap` (4.1.2 step 4, 8.2). Collapsible spaces before the `pre-wrap` ones then go with them: step 1
+// does not remove them, as preserved spaces follow; collecting drops a collapsible space after a preserved
+// one, so none come after
 fn hangs_conditionally(segs: &[Seg], end: usize, cond: bool) -> bool {
-    cond && segs[end - 1].kind == SegKind::Hard
+    cond && (end == segs.len() || segs[end - 1].kind == SegKind::Hard)
 }
 
 /// One line from segment `start` at `avail`: words while they fit, white space at its end hanging as its
@@ -120,7 +123,8 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
             min = min.max(word - whang);
             (word, whang) = (Au::ZERO, Au::ZERO);
         }
-        if s.after == After::Mandatory {
+        let end = k + 1 == ifc.segs.len();
+        if s.after == After::Mandatory || end {
             // white space hanging only where it overflows counts in the widest line, not in the narrowest
             // word (CSS Text 3, 8.2)
             let kept = hangs_conditionally(&ifc.segs, k + 1, cond);
@@ -128,7 +132,7 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
             (line, hang, cond) = (Au::ZERO, Au::ZERO, false);
         }
     }
-    (min, max) = (min.max(word - whang), max.max(line - hang));
+    min = min.max(word - whang);
     // floats sit side by side at most
     for &(_, f) in &ifc.floats {
         let (a, z) = crate::intrinsic::margin_box_widths(cx, f, cw);

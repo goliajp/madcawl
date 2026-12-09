@@ -41,7 +41,8 @@ pub struct Item {
 pub enum EndWs {
     /// It hangs: `normal`, `nowrap`, `pre-line`
     Hang,
-    /// It hangs, but before a forced break only as far as it overflows: `pre-wrap`
+    /// It hangs, but before a forced break or at the end of the block only as far as it overflows:
+    /// `pre-wrap`
     HangUnlessForced,
     /// It takes room like any other character: `pre`, `break-spaces`
     Keep,

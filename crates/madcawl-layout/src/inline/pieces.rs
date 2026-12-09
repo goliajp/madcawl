@@ -177,7 +177,8 @@ impl Builder<'_> {
         kids: &mut Vec<Child>,
     ) {
         let base = r.segs.start;
-        let end = base + kept(&self.ifc.segs[r.segs.clone()]);
+        let last = r.segs.end == self.ifc.segs.len();
+        let end = base + kept(&self.ifc.segs[r.segs.clone()], last);
         for &k in on_line {
             let ib = &self.ifc.boxes[k];
             let Some((f, l)) = ib.segs else { continue };
@@ -257,11 +258,12 @@ pub(super) fn positions(segs: &[super::collect::Seg], x0: Au) -> Vec<(Au, Au, Au
 }
 
 // how many of a line's segments box pieces cover: white space hanging at its end is in none, nor the forced
-// break after such white space; `pre-wrap` white space before a forced break is, as it hangs only where it
-// overflows
-fn kept(segs: &[super::collect::Seg]) -> usize {
-    let forced = segs.last().is_some_and(|s| s.kind == SegKind::Hard);
-    let before = segs.len() - usize::from(forced);
+// break after such white space; `pre-wrap` white space before a forced break or at the end of the block
+// (`last`) is, as it hangs only where it overflows
+fn kept(segs: &[super::collect::Seg], last: bool) -> usize {
+    let hard = segs.last().is_some_and(|s| s.kind == SegKind::Hard);
+    let forced = hard || last;
+    let before = segs.len() - usize::from(hard);
     let hangs = |s: &super::collect::Seg| {
         s.kind == SegKind::Space
             && (s.end_ws == EndWs::Hang || s.end_ws == EndWs::HangUnlessForced && !forced)
