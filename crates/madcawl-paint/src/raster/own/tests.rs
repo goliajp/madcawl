@@ -34,6 +34,22 @@ fn blending_is_premultiplied_over_srgb_values() {
     let mut px = [9, 9, 9, 9];
     blend(&mut px, Rgba::BLACK, 0);
     assert_eq!(px, [9, 9, 9, 9]);
+    // translucent colors, as CoreGraphics fills them (8-bit premultiplied BGRA, read back)
+    for (dst, c, cov, cg) in [
+        ([255; 4], [77, 179, 26, 77], 31, [247, 253, 249, 255]),
+        ([255; 4], [255, 0, 0, 128], 255, [127, 127, 255, 255]),
+        ([0; 4], [10, 200, 90, 100], 127, [17, 39, 2, 50]),
+        (
+            [77, 51, 26, 128],
+            [230, 51, 128, 204],
+            191,
+            [107, 51, 148, 204],
+        ),
+    ] {
+        let mut px = dst;
+        blend(&mut px, Rgba(c), cov);
+        assert_eq!(px, cg, "{c:?} at {cov} over {dst:?}");
+    }
 }
 
 #[test]

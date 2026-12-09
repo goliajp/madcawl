@@ -30,18 +30,27 @@ pub(super) struct Painter<'a, 'c> {
     pub clip: Bounds,
 }
 
-/// `c` blended over the premultiplied pixel `px` at coverage `cov`.
+/// `c` blended over the premultiplied pixel `px` at coverage `cov`, rounded as CoreGraphics rounds.
 pub(super) fn blend(px: &mut [u8], c: Rgba, cov: u8) {
-    let alpha = (c.0[3] as u32 * cov as u32 + 127) / 255;
+    let (a, cov) = (c.0[3] as u32, cov as u32);
+    let alpha = (a * cov + 127) / 255;
     if alpha == 0 {
         return;
     }
     let keep = 255 - alpha;
     let [r, g, b, _] = c.0;
-    // the source and what it leaves of the pixel added before one division, the sum truncated: what
-    // CoreGraphics gives for an opaque color, to the unit
+    if a == 255 {
+        // the source and what it leaves of the pixel added before one division, the sum truncated
+        for (i, v) in [b, g, r, 255].into_iter().enumerate() {
+            px[i] = ((v as u32 * alpha + px[i] as u32 * keep) / 255) as u8;
+        }
+        return;
+    }
+    // a translucent color premultiplied first, then the source at the coverage and what it leaves of the
+    // pixel each rounded
     for (i, v) in [b, g, r, 255].into_iter().enumerate() {
-        px[i] = ((v as u32 * alpha + px[i] as u32 * keep) / 255) as u8;
+        let src = (v as u32 * a + 127) / 255;
+        px[i] = ((src * cov + 127) / 255 + (px[i] as u32 * keep + 127) / 255) as u8;
     }
 }
 
