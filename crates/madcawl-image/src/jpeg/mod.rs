@@ -30,6 +30,8 @@ mod scan;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_robust;
 
 use crate::{Error, Image, Limits, check};
 use markers::Frame;
