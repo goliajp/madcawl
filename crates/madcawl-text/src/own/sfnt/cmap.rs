@@ -7,6 +7,8 @@ use super::Bytes;
 pub(crate) struct Subtable {
     pub off: u32,
     pub symbol: bool,
+    /// A Macintosh Roman map, indexed by Mac Roman bytes: only its ASCII half are Unicode code points.
+    pub mac_roman: bool,
 }
 
 /// The best subtable for Unicode text: a full-repertoire map first, then a BMP map, then a symbol map, then a
@@ -36,7 +38,15 @@ pub(crate) fn choose(cmap: Bytes) -> Option<Subtable> {
         };
         if best.is_none_or(|(r, _)| rank > r) {
             let symbol = platform == 3 && encoding == 0;
-            best = Some((rank, Subtable { off, symbol }));
+            let mac_roman = platform == 1;
+            best = Some((
+                rank,
+                Subtable {
+                    off,
+                    symbol,
+                    mac_roman,
+                },
+            ));
         }
     }
     best.map(|(_, s)| s)
@@ -44,6 +54,9 @@ pub(crate) fn choose(cmap: Bytes) -> Option<Subtable> {
 
 /// The glyph for code point `cp`, 0 when the map lacks it.
 pub(crate) fn glyph(cmap: Bytes, sub: Subtable, cp: u32) -> u16 {
+    if sub.mac_roman && cp >= 0x80 {
+        return 0;
+    }
     let Some(t) = cmap.from(sub.off as usize) else {
         return 0;
     };

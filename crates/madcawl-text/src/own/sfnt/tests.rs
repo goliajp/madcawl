@@ -188,7 +188,7 @@ fn maps_characters_through_formats_4_and_12() {
     assert_eq!(cmap::glyph(c, sub, 0x10FFFF), 0);
     let bmp = cmap::Subtable {
         off: 20,
-        symbol: false,
+        ..Default::default()
     };
     assert_eq!(c.u16(20), Some(4));
     for (cp, g) in [
@@ -321,3 +321,18 @@ fn a_composite_of_a_many_point_glyph_draws_at_most_65536_points() {
     assert_eq!(c.0, 65538);
 }
 
+#[test]
+fn a_macintosh_roman_map_gives_only_ascii() {
+    let mut t = Vec::new();
+    u16s(&mut t, &[0, 1, 1, 0, 0, 12, 0, 262, 0]);
+    let mut ids = [0u8; 256];
+    ids[0x41] = 5;
+    // Mac Roman 0xE9 is È, not é
+    ids[0xE9] = 6;
+    t.extend(ids);
+    let c = super::Bytes(&t);
+    let sub = cmap::choose(c).expect("a subtable");
+    assert!(sub.mac_roman);
+    assert_eq!(cmap::glyph(c, sub, 'A' as u32), 5);
+    assert_eq!(cmap::glyph(c, sub, 0xE9), 0);
+}
