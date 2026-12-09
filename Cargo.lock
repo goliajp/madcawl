@@ -73,6 +73,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "madcawl-crosscheck"
+version = "0.0.1"
+dependencies = [
+ "madcawl-css",
+ "madcawl-dom",
+ "madcawl-html",
+ "madcawl-layout",
+ "madcawl-paint",
+ "madcawl-text",
+]
+
+[[package]]
 name = "madcawl-css"
 version = "0.0.1"
 dependencies = [

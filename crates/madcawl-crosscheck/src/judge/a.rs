@@ -1,0 +1,208 @@
+//! Layer A, box geometry, and where comparing stops: the first fragment of a paragraph that is excluded or
+//! breaks into lines differently.
+
+use std::collections::HashMap;
+
+use super::Lines;
+use crate::model::{Kind, NONE, Page, Rec};
+
+/// Where comparing stops: the index of the first fragment not compared, the top of it or, for a paragraph,
+/// of the box its lines are in (the smaller of the two sides), CSS px, and why it stops there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cut {
+    pub index: usize,
+    pub y: f32,
+    /// Why its paragraph is excluded; `None` when it is cut for another reason
+    pub excluded: Option<String>,
+    /// Its paragraph breaks into lines differently
+    pub breaks: bool,
+}
+
+// per paragraph, its text runs: (line of the paragraph, node, first segment, segments)
+fn breaks(p: &Page) -> HashMap<u32, Vec<(u32, u32, u32, u32)>> {
+    let mut line_no: HashMap<u32, u32> = HashMap::new();
+    let mut out: HashMap<u32, Vec<_>> = HashMap::new();
+    for r in &p.recs {
+        if r.para == NONE {
+            continue;
+        }
+        match r.kind {
+            Kind::Line => *line_no.entry(r.para).or_default() += 1,
+            Kind::Text => {
+                let line = line_no.get(&r.para).copied().unwrap_or(0);
+                out.entry(r.para)
+                    .or_default()
+                    .push((line, r.node, r.segs.0, r.segs.1));
+            }
+            Kind::Box => {}
+        }
+    }
+    out
+}
+
+// why paragraph `id` is excluded, comparing the faces and glyphs of the two sides
+fn exclusion(own: &Page, reference: &Page, id: u32) -> Option<String> {
+    let find = |p: &Page| p.paras.iter().find(|q| q.id == id).cloned();
+    match (find(own), find(reference)) {
+        (Some(o), Some(r)) if o.faces != r.faces => {
+            Some(format!("faces own [{}] reference [{}]", o.faces, r.faces))
+        }
+        (Some(o), Some(r)) if o.glyphs != r.glyphs => {
+            Some(format!("glyph ids differ in [{}]", o.faces))
+        }
+        (Some(_), Some(_)) => None,
+        _ => Some("a paragraph only one side has".to_owned()),
+    }
+}
+
+/// The first fragment, in tree order, at which the two sides stop being comparable: one of an excluded
+/// paragraph or of one that breaks differently, or one where the two fragment lists stop matching in
+/// kind and node. `None` when the lists match to the end with no such paragraph.
+pub fn cut(own: &Page, reference: &Page) -> Option<Cut> {
+    let (bo, br) = (breaks(own), breaks(reference));
+    let mut state: HashMap<u32, (Option<String>, bool)> = HashMap::new();
+    let n = own.recs.len().max(reference.recs.len());
+    for i in 0..n {
+        let (o, r) = (own.recs.get(i), reference.recs.get(i));
+        let top = o
+            .iter()
+            .chain(r.iter())
+            .map(|x| x.rect[1])
+            .fold(f32::INFINITY, f32::min);
+        for para in [o.map(|x| x.para), r.map(|x| x.para)].into_iter().flatten() {
+            if para == NONE {
+                continue;
+            }
+            let (excluded, differ) = state
+                .entry(para)
+                .or_insert_with(|| {
+                    let ex = exclusion(own, reference, para);
+                    let differ = bo.get(&para) != br.get(&para);
+                    (ex, differ)
+                })
+                .clone();
+            if excluded.is_some() || differ {
+                // the box the paragraph's lines are in can be drawn higher than its first line: its
+                // borders and backgrounds, and inline boxes reaching above the line
+                let holder = [&own.recs, &reference.recs]
+                    .into_iter()
+                    .filter_map(|recs| ancestors(recs, i).last().map(|&k| recs[k].rect[1]))
+                    .fold(top, f32::min);
+                return Some(Cut {
+                    index: i,
+                    y: holder,
+                    excluded,
+                    breaks: differ,
+                });
+            }
+        }
+        let matches = match (o, r) {
+            (Some(o), Some(r)) => o.kind == r.kind && o.node == r.node,
+            _ => false,
+        };
+        if !matches {
+            return Some(Cut {
+                index: i,
+                y: top,
+                excluded: None,
+                breaks: false,
+            });
+        }
+    }
+    None
+}
+
+// the fragments the one at `index` lies in, by the depths of the walk
+fn ancestors(recs: &[Rec], index: usize) -> Vec<usize> {
+    let Some(target) = recs.get(index) else {
+        return Vec::new();
+    };
+    let mut stack: Vec<usize> = Vec::new();
+    for (i, r) in recs[..index].iter().enumerate() {
+        stack.truncate(r.depth as usize);
+        stack.push(i);
+    }
+    stack.truncate(target.depth as usize);
+    stack
+}
+
+fn describe(r: &Rec) -> String {
+    let kind = match r.kind {
+        Kind::Box => "box",
+        Kind::Line => "line",
+        Kind::Text => "text",
+    };
+    let node = if r.node == NONE {
+        "-".to_owned()
+    } else {
+        r.node.to_string()
+    };
+    format!("{kind} of node {node}")
+}
+
+/// The first box that moves by more than the line allows, if any, as words.
+pub(super) fn boxes(
+    own: &Page,
+    reference: &Page,
+    cut: Option<&Cut>,
+    lines: &Lines,
+) -> Option<String> {
+    let end = cut.map_or(own.recs.len(), |c| c.index);
+    if let Some(c) = cut
+        && c.excluded.is_none()
+        && !c.breaks
+    {
+        let (o, r) = (own.recs.get(c.index), reference.recs.get(c.index));
+        let side = |x: Option<&Rec>| x.map_or("nothing".to_owned(), describe);
+        return Some(format!(
+            "fragment {} is {} in own and {} in the reference",
+            c.index,
+            side(o),
+            side(r)
+        ));
+    }
+    let mut holders = cut.map_or(Vec::new(), |c| {
+        let mut v = ancestors(&own.recs, c.index);
+        v.extend(ancestors(&reference.recs, c.index));
+        v
+    });
+    holders.sort_unstable();
+    for i in 0..end {
+        let (o, r) = (&own.recs[i], &reference.recs[i]);
+        let edges = |x: &Rec| {
+            [
+                x.rect[0],
+                x.rect[1],
+                x.rect[0] + x.rect[2],
+                x.rect[1] + x.rect[3],
+            ]
+        };
+        let (eo, er) = (edges(o), edges(r));
+        // a fragment holding where comparing stopped is sized by what lies past it
+        let checked = if holders.binary_search(&i).is_ok() {
+            2
+        } else {
+            4
+        };
+        for k in 0..checked {
+            let d = (eo[k] - er[k]).abs();
+            if d > lines.edge {
+                const EDGE: [&str; 4] = ["left", "top", "right", "bottom"];
+                return Some(format!(
+                    "{} (fragment {i}): {} edge own {} reference {}",
+                    describe(o),
+                    EDGE[k],
+                    eo[k],
+                    er[k]
+                ));
+            }
+        }
+    }
+    if cut.is_none() && (own.height - reference.height).abs() > lines.edge {
+        return Some(format!(
+            "page height own {} reference {}",
+            own.height, reference.height
+        ));
+    }
+    None
+}

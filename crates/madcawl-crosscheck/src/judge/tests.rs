@@ -1,0 +1,256 @@
+//! The rules of each layer on small made-up pages.
+
+use super::*;
+use crate::model::{IRect, Kind, NONE, Page, Para, Rec};
+
+const W: usize = 100;
+const H: usize = 100;
+
+fn rec(kind: Kind, depth: u16, node: u32, para: u32, segs: (u32, u32), rect: [f32; 4]) -> Rec {
+    Rec {
+        kind,
+        depth,
+        node,
+        para,
+        segs,
+        rect,
+    }
+}
+
+fn ir(x0: i32, y0: i32, x1: i32, y1: i32) -> IRect {
+    IRect { x0, y0, x1, y1 }
+}
+
+// a body box holding a paragraph of two lines (paragraph 5) and a box after it
+fn page() -> Page {
+    Page {
+        error: None,
+        scale: 1.0,
+        height: 100.0,
+        recs: vec![
+            rec(Kind::Box, 0, 1, NONE, (0, 0), [0.0, 0.0, 100.0, 100.0]),
+            rec(Kind::Box, 1, 2, NONE, (0, 0), [0.0, 0.0, 100.0, 40.0]),
+            rec(Kind::Line, 2, NONE, 5, (0, 0), [0.0, 0.0, 100.0, 20.0]),
+            rec(Kind::Text, 3, 3, 5, (0, 3), [0.0, 0.0, 80.0, 20.0]),
+            rec(Kind::Line, 2, NONE, 5, (0, 0), [0.0, 20.0, 100.0, 20.0]),
+            rec(Kind::Text, 3, 3, 5, (3, 2), [0.0, 20.0, 50.0, 20.0]),
+            rec(Kind::Box, 1, 4, NONE, (0, 0), [0.0, 60.0, 50.0, 30.0]),
+        ],
+        paras: vec![Para {
+            id: 5,
+            faces: "Times-Roman".into(),
+            glyphs: 42,
+        }],
+        ink: vec![],
+        nontext: vec![ir(-1, 59, 51, 91)],
+        width_px: W,
+        height_px: H,
+        bitmap: vec![255; W * H * 4],
+        text: vec![0; W * H],
+    }
+}
+
+fn lines() -> Lines {
+    Lines::default()
+}
+
+#[test]
+fn the_same_page_passes_every_layer() {
+    let v = judge(&page(), &page(), &lines());
+    assert_eq!(
+        [v.a.status, v.b.status, v.c.status],
+        [Status::Pass; 3],
+        "{v:?}"
+    );
+    assert_eq!(v.cut, None);
+}
+
+#[test]
+fn a_box_may_move_a_css_px_on_each_edge() {
+    let mut r = page();
+    r.recs[6].rect[2] += 1.0;
+    assert_eq!(judge(&page(), &r, &lines()).a.status, Status::Pass);
+    r.recs[6].rect[1] += 1.5;
+    let v = judge(&page(), &r, &lines());
+    assert_eq!(v.a.status, Status::Fail);
+    assert!(v.a.why.contains("top edge"), "{}", v.a.why);
+    let mut r = page();
+    r.height += 2.0;
+    assert!(judge(&page(), &r, &lines()).a.why.contains("page height"));
+}
+
+#[test]
+fn an_excluded_paragraph_stops_the_comparison_and_excludes_the_page() {
+    let mut r = page();
+    r.paras[0].faces = "LastResort".into();
+    // the paragraph is taller, which moves the box after it and the bottom of the box it is in
+    r.recs[1].rect[3] = 45.0;
+    r.recs[6].rect[1] = 65.0;
+    r.height = 110.0;
+    let v = judge(&page(), &r, &lines());
+    let cut = v.cut.as_ref().expect("cut");
+    assert_eq!(cut.index, 2, "at the paragraph's first line");
+    assert_eq!(cut.y, 0.0);
+    assert!(cut.excluded.as_deref().unwrap().contains("LastResort"));
+    assert_eq!(v.a.status, Status::Excluded, "{}", v.a.why);
+    // the box holding it is still compared by its position
+    r.recs[1].rect[0] = 3.0;
+    let v = judge(&page(), &r, &lines());
+    assert_eq!(v.a.status, Status::Fail);
+    assert!(v.a.why.contains("left edge"));
+    let mut r = page();
+    r.paras[0].glyphs = 43;
+    let v = judge(&page(), &r, &lines());
+    assert!(v.cut.unwrap().excluded.unwrap().contains("glyph ids"));
+}
+
+#[test]
+fn different_line_breaks_stop_the_comparison_without_excluding() {
+    let mut r = page();
+    r.recs[3].segs = (0, 2);
+    r.recs[5].segs = (2, 3);
+    r.recs[6].rect[1] = 70.0;
+    let v = judge(&page(), &r, &lines());
+    let cut = v.cut.expect("cut");
+    assert!(cut.breaks && cut.excluded.is_none());
+    assert_eq!(v.a.status, Status::Pass);
+    // fragment lists out of step elsewhere fail
+    let mut r = page();
+    r.recs[6].node = 9;
+    let v = judge(&page(), &r, &lines());
+    assert_eq!(v.a.status, Status::Fail);
+    assert!(v.a.why.contains("fragment 6"), "{}", v.a.why);
+}
+
+#[test]
+fn a_cut_paragraph_stops_rows_from_the_top_of_the_box_its_lines_are_in() {
+    let mut o = page();
+    o.recs[1].rect[1] = 4.0;
+    for x in &mut o.recs[2..6] {
+        x.rect[1] += 10.0;
+    }
+    let mut r = o.clone();
+    r.recs[3].segs = (0, 2);
+    r.recs[5].segs = (2, 3);
+    let cut = judge(&o, &r, &lines()).cut.expect("cut");
+    assert_eq!((cut.index, cut.y), (2, 4.0));
+}
+
+fn paint(p: &mut Page, r: IRect, v: u8) {
+    for y in r.y0..r.y1 {
+        for x in r.x0..r.x1 {
+            let i = (y as usize * W + x as usize) * 4;
+            p.bitmap[i..i + 3].fill(v);
+        }
+    }
+}
+
+#[test]
+fn b_allows_a_share_of_pixels_to_differ_outside_glyphs() {
+    // the compared area: 51 x 32 = 1632 pixels; 0.5% of it is 8.16
+    let mut r = page();
+    paint(&mut r, ir(0, 60, 8, 61), 0);
+    assert_eq!(judge(&page(), &r, &lines()).b.status, Status::Pass);
+    paint(&mut r, ir(0, 61, 1, 62), 0);
+    let v = judge(&page(), &r, &lines());
+    assert_eq!(v.b.status, Status::Fail);
+    assert!(v.b.why.starts_with("9 of 1632"), "{}", v.b.why);
+    // a difference of two in a channel is the same
+    let mut r = page();
+    paint(&mut r, ir(0, 60, 50, 90), 253);
+    assert_eq!(judge(&page(), &r, &lines()).b.status, Status::Pass);
+    // pixels near a glyph are not compared
+    let mut o = page();
+    o.ink = vec![ir(0, 60, 10, 70)];
+    let mut r = o.clone();
+    paint(&mut r, ir(0, 60, 11, 71), 0);
+    assert_eq!(judge(&o, &r, &lines()).b.status, Status::Pass);
+    let mut r = page();
+    r.text[80 * W + 40] = 9;
+    paint(&mut r, ir(39, 79, 42, 82), 0);
+    assert_eq!(judge(&page(), &r, &lines()).b.status, Status::Pass);
+}
+
+fn cover(p: &mut Page, r: IRect, v: u8) {
+    for y in r.y0..r.y1 {
+        for x in r.x0..r.x1 {
+            p.text[y as usize * W + x as usize] = v;
+        }
+    }
+}
+
+#[test]
+fn c_compares_coverage_sums_by_share_or_floor() {
+    let mut o = page();
+    // a 10 x 10 glyph at full coverage: 25500
+    o.ink = vec![ir(10, 10, 20, 20)];
+    cover(&mut o, ir(10, 10, 20, 20), 255);
+    let mut r = o.clone();
+    // 8% of 25500 is 2040: eight pixels lighter by 255 stay inside
+    cover(&mut r, ir(10, 10, 18, 11), 0);
+    let v = judge(&o, &r, &lines());
+    assert_eq!(v.c.status, Status::Pass, "{}", v.c.why);
+    assert_eq!(v.ratios.len(), 1);
+    assert!((v.ratios[0].0 - 2040.0 / 25500.0).abs() < 1e-9);
+    cover(&mut r, ir(18, 10, 19, 11), 0);
+    assert_eq!(judge(&o, &r, &lines()).c.status, Status::Fail);
+    // a faint glyph is held to the floor of 64
+    let mut o = page();
+    o.ink = vec![ir(10, 10, 12, 12)];
+    cover(&mut o, ir(10, 10, 12, 12), 10);
+    let mut r = o.clone();
+    cover(&mut r, ir(10, 10, 12, 12), 26);
+    assert_eq!(judge(&o, &r, &lines()).c.status, Status::Pass);
+    cover(&mut r, ir(10, 10, 11, 11), 27);
+    assert_eq!(judge(&o, &r, &lines()).c.status, Status::Fail);
+}
+
+#[test]
+fn c_counts_overlapping_boxes_once_and_checks_where_the_ink_is() {
+    let mut o = page();
+    o.ink = vec![ir(10, 10, 20, 50), ir(15, 10, 25, 50)];
+    cover(&mut o, ir(10, 10, 25, 50), 255);
+    let v = judge(&o, &o, &lines());
+    assert_eq!(
+        v.ratios,
+        vec![(0.0, 15 * 40 * 255)],
+        "one box over the union"
+    );
+    // the reference's ink a pixel lower passes, two pixels lower fails (its sum is still close)
+    let mut r = o.clone();
+    r.text.fill(0);
+    cover(&mut r, ir(10, 11, 25, 51), 255);
+    assert_eq!(judge(&o, &r, &lines()).c.status, Status::Pass);
+    let mut r = o.clone();
+    r.text.fill(0);
+    cover(&mut r, ir(10, 12, 25, 52), 255);
+    let v = judge(&o, &r, &lines());
+    assert_eq!(v.c.status, Status::Fail);
+    assert!(v.c.why.starts_with("ink at"), "{}", v.c.why);
+    // ink in the gap next to a neighbor's box is the neighbor's
+    let mut o = page();
+    o.ink = vec![ir(10, 10, 20, 50), ir(22, 10, 30, 50)];
+    cover(&mut o, ir(10, 10, 20, 50), 255);
+    cover(&mut o, ir(22, 10, 30, 50), 255);
+    let mut r = o.clone();
+    cover(&mut r, ir(21, 10, 22, 50), 128);
+    assert_eq!(judge(&o, &r, &lines()).c.status, Status::Pass);
+}
+
+#[test]
+fn nothing_below_where_comparing_stopped_counts_in_b_and_c() {
+    let mut o = page();
+    o.ink = vec![ir(10, 30, 20, 40)];
+    cover(&mut o, ir(10, 30, 20, 40), 255);
+    let mut r = o.clone();
+    r.paras[0].glyphs = 1;
+    // the cut is at the paragraph's first line, at the top: nothing is compared
+    paint(&mut r, ir(0, 60, 50, 90), 0);
+    r.text.fill(0);
+    let v = judge(&o, &r, &lines());
+    assert_eq!(
+        [v.b.status, v.c.status],
+        [Status::Excluded, Status::Excluded]
+    );
+    assert!(v.ratios.is_empty());
+}
