@@ -1,13 +1,22 @@
-//! Reference marks drawn over a raster, and PNG bytes made in memory: through CoreGraphics and ImageIO only.
-//! The own raster draws no marks and writes no PNG yet, and says so (the last test).
+//! Reference marks drawn over a raster, by either raster, and PNG bytes made in memory: through ImageIO
+//! only. The own raster writes no PNG yet, and says so (the last test).
 
 mod common;
 
-#[cfg(all(target_os = "macos", not(feature = "own")))]
-mod cg {
+mod both {
     use super::common::{VIEW, raster};
-    use madcawl_paint::raster::{MAX_MARKS, encode_png};
+    use madcawl_paint::raster::MAX_MARKS;
     use madcawl_paint::{Bitmap, Mark, Raster, RectF};
+    use madcawl_text::Fonts;
+
+    // the fonts labels are drawn with: the system's under CoreText, Helvetica given to the own faces
+    fn fonts() -> Fonts {
+        #[allow(unused_mut)]
+        let mut f = Fonts::new();
+        #[cfg(any(not(target_os = "macos"), feature = "own"))]
+        super::common::add_fonts(&mut f);
+        f
+    }
 
     const PAGE: &str = "<body style='margin:0;background:white'><div style='height:100px'></div>";
 
@@ -32,7 +41,7 @@ mod cg {
             view: VIEW,
             scale: 1.0,
         };
-        assert_eq!(r.draw_marks(&mut bm, &[mark]), 1);
+        assert_eq!(r.draw_marks(&mut bm, &[mark], &mut fonts()), 1);
         // the outline runs along the rectangle's edge, its inside stays as it was
         assert!(!white(bm.pixel(90, 41)), "outline at the top edge");
         assert!(!white(bm.pixel(41, 60)), "outline at the left edge");
@@ -73,7 +82,7 @@ mod cg {
             },
             label: "e3k".into(),
         };
-        assert_eq!(r.draw_marks(&mut bm, &[mark]), 1);
+        assert_eq!(r.draw_marks(&mut bm, &[mark], &mut fonts()), 1);
         let black = |p: [u8; 4]| p[..3] == [0, 0, 0];
         let lit = |p: [u8; 4]| p[..3].iter().all(|&c| c > 200);
         // the outline is two device px wide at the element's right edge, device x 34
@@ -99,7 +108,7 @@ mod cg {
             view: VIEW,
             scale: 1.0,
         };
-        assert_eq!(r.draw_marks(&mut bm, &[]), 0);
+        assert_eq!(r.draw_marks(&mut bm, &[], &mut fonts()), 0);
         assert_eq!(bm.data, before);
         let many = vec![
             Mark {
@@ -113,44 +122,57 @@ mod cg {
             };
             MAX_MARKS + 5
         ];
-        assert_eq!(r.draw_marks(&mut bm, &many), MAX_MARKS);
+        assert_eq!(r.draw_marks(&mut bm, &many, &mut fonts()), MAX_MARKS);
     }
 
+    #[cfg(any(not(target_os = "macos"), feature = "own"))]
     #[test]
-    fn png_bytes_carry_the_bitmap_size() {
-        let bm = raster(PAGE);
-        let png = encode_png(&bm).unwrap();
-        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
-        assert_eq!(&png[12..16], b"IHDR");
-        let w = u32::from_be_bytes(png[16..20].try_into().unwrap());
-        let h = u32::from_be_bytes(png[20..24].try_into().unwrap());
-        assert_eq!((w as usize, h as usize), (bm.width, bm.height));
+    fn without_faces_marks_are_outlined_with_empty_labels() {
+        let mut bm = raster("<body style='margin:0;background:white'>");
+        let mark = Mark {
+            rect: RectF {
+                x: 40.0,
+                y: 40.0,
+                w: 100.0,
+                h: 40.0,
+            },
+            label: "e3k".into(),
+        };
+        let r = Raster {
+            view: VIEW,
+            scale: 1.0,
+        };
+        assert_eq!(r.draw_marks(&mut bm, &[mark], &mut Fonts::new()), 1);
+        assert_eq!(
+            bm.pixel(90, 41),
+            [40, 39, 214, 255],
+            "outline in the first color"
+        );
+        assert_eq!(bm.pixel(90, 60), [255; 4], "inside untouched");
+        // the label is the padding alone, 4 px tall, above the corner
+        assert_eq!(bm.pixel(41, 37), [40, 39, 214, 255]);
+        assert_eq!(bm.pixel(41, 35), [255; 4]);
     }
+}
+
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+#[test]
+fn png_bytes_carry_the_bitmap_size() {
+    let bm =
+        common::raster("<body style='margin:0;background:white'><div style='height:100px'></div>");
+    let png = madcawl_paint::raster::encode_png(&bm).unwrap();
+    assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    assert_eq!(&png[12..16], b"IHDR");
+    let w = u32::from_be_bytes(png[16..20].try_into().unwrap());
+    let h = u32::from_be_bytes(png[20..24].try_into().unwrap());
+    assert_eq!((w as usize, h as usize), (bm.width, bm.height));
 }
 
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
 #[test]
-fn the_own_raster_draws_no_marks_and_refuses_png() {
-    use common::{VIEW, raster};
+fn the_own_raster_refuses_png() {
     use madcawl_paint::raster::{encode_png, write_png};
-    use madcawl_paint::{Mark, Raster, RectF};
-    let mut bm = raster("<body style='margin:0;background:white'>");
-    let before = bm.data.clone();
-    let mark = Mark {
-        rect: RectF {
-            x: 4.0,
-            y: 4.0,
-            w: 10.0,
-            h: 10.0,
-        },
-        label: "e1".into(),
-    };
-    let r = Raster {
-        view: VIEW,
-        scale: 1.0,
-    };
-    assert_eq!(r.draw_marks(&mut bm, &[mark]), 0);
-    assert_eq!(bm.data, before);
+    let bm = common::raster("<body style='margin:0;background:white'>");
     let e = encode_png(&bm).expect_err("no PNG");
     assert_eq!(e.kind(), std::io::ErrorKind::Unsupported);
     let path = std::env::temp_dir().join("madcawl-own-unwritten.png");

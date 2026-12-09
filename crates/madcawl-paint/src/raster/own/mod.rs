@@ -5,9 +5,10 @@
 //! sRGB values, in integer arithmetic. Glyphs are placed as the CoreGraphics raster places them: the pen's x
 //! at a quarter of a device pixel, its baseline on a whole one.
 //!
-//! Not written yet: marks (none are drawn) and PNG (an error).
+//! Not written yet: PNG (an error).
 
 mod border;
+mod marks;
 mod paint;
 
 use std::io;
@@ -15,7 +16,6 @@ use std::path::Path;
 
 use madcawl_text::Fonts;
 
-use super::marks::Mark;
 use super::{Bitmap, Canvas, Raster};
 use crate::list::DisplayList;
 
@@ -24,11 +24,6 @@ impl Raster {
     /// the view is drawn from the canvas's top left at `scale`, as far as the canvas reaches.
     pub fn draw_into(&self, list: &DisplayList, fonts: &mut Fonts, canvas: &mut Canvas) {
         paint::draw(self, list, fonts, canvas);
-    }
-
-    /// Draws `marks` over `bm`, which this raster drew. The count drawn: none yet.
-    pub fn draw_marks(&self, _bm: &mut Bitmap, _marks: &[Mark]) -> usize {
-        0
     }
 }
 
