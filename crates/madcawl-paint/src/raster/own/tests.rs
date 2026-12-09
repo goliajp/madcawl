@@ -1,7 +1,7 @@
 use madcawl_text::Fonts;
 
 use super::paint::blend;
-use crate::list::{DisplayList, GlyphPos, Item, Line, RectF, Rgba};
+use crate::list::{DisplayList, Item, Line, RectF, Rgba};
 use crate::raster::{Bitmap, Raster};
 
 const VIEW: RectF = RectF {
@@ -140,7 +140,7 @@ fn glyphs_draw_upright_on_their_baseline_the_same_every_time() {
     let glyph = ids[0];
     assert_ne!(glyph, 0);
     list.glyphs = (0..3)
-        .map(|k| GlyphPos {
+        .map(|k| crate::list::GlyphPos {
             id: glyph,
             x: 2.0 + 10.3 * k as f32,
             y: 16.0,

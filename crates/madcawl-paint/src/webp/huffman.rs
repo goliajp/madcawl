@@ -199,7 +199,7 @@ mod tests {
     fn kraft(lens: &[u8]) -> f64 {
         lens.iter()
             .filter(|&&l| l > 0)
-            .map(|&l| 0.5f64.powi(l as i32))
+            .map(|&l| 1.0 / (1u64 << l) as f64)
             .sum()
     }
 
