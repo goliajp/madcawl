@@ -99,6 +99,9 @@ impl Dumper {
         let (dom, styles) =
             page::load(path, self.setup.root.as_deref(), device).map_err(|e| e.to_string())?;
         let mut layout = Layout::new(&dom, &styles, w, h).with_scale(self.setup.scale);
+        // which face a fallback takes depends on the text shaped before: each page starts afresh, as in a
+        // process of its own
+        self.fonts.forget_fallbacks();
         std::mem::swap(&mut layout.shaper().fonts, &mut self.fonts);
         let r = f(&self.setup, &mut layout, &dom, &styles);
         std::mem::swap(&mut layout.shaper().fonts, &mut self.fonts);

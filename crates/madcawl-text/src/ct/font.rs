@@ -226,6 +226,13 @@ impl Fonts {
         id
     }
 
+    /// Forgets the fallback faces found so far. A cached fallback is reused for any text of its script it
+    /// covers, so which face a character gets depends on the text met before; forgetting them makes a
+    /// document's faces independent of the documents before it.
+    pub fn forget_fallbacks(&mut self) {
+        self.fallbacks = Lru::new(FALLBACKS, usize::MAX);
+    }
+
     /// Entries in the fallback cache, and how many it has evicted.
     pub fn fallback_stats(&self) -> (usize, u64) {
         (self.fallbacks.len(), self.fallbacks.evictions)
