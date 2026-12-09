@@ -2,10 +2,8 @@
 //! paragraphs' glyphs, the painted bitmap, the glyphs alone as coverage, and, over the own faces, every
 //! glyph's ink box.
 //!
-//! The own faces are given every font file of the system's font directories and the files named, with
-//! the generic families mapped to the files CoreText maps them to; CoreText is given the files named, for
-//! this process. A paragraph whose glyphs come from a face the other side does not use shows up as such in
-//! [`Para`] and is excluded by the judge.
+//! Which faces each implementation is given is in [`faces`]. A paragraph whose glyphs come from a face the
+//! other side does not use shows up as such in [`Para`] and is excluded by the judge.
 
 use std::path::{Path, PathBuf};
 
@@ -17,52 +15,33 @@ use madcawl_text::Fonts;
 use crate::model::{IRect, Page};
 use crate::page;
 
+mod faces;
 mod texts;
 use texts::{Texts, walk};
-
-#[cfg(all(target_os = "macos", not(feature = "own")))]
-#[path = "../../../madcawl-shell/src/reftest/font.rs"]
-mod font;
 
 /// Whether this build draws with the own faces and raster.
 pub const OWN: bool = !madcawl_text::CORE_TEXT;
 
-/// The system the pages are drawn on, as its version file names it (CoreText's output changes with it);
-/// empty where there is no such file.
+/// The system the pages are drawn on, as its version file names it (CoreText's output changes with it):
+/// macOS's, else the `PRETTY_NAME` of `/etc/os-release`; empty where there is no such file.
 pub fn system() -> String {
-    let Ok(t) = std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist") else {
-        return String::new();
-    };
-    let value = |key: &str| {
-        let rest = &t[t.find(&format!("<key>{key}</key>"))?..];
-        let start = rest.find("<string>")? + "<string>".len();
-        let end = rest[start..].find("</string>")?;
-        Some(rest[start..start + end].to_owned())
-    };
-    match (value("ProductVersion"), value("ProductBuildVersion")) {
-        (Some(v), Some(b)) => format!("macOS {v} ({b})"),
-        _ => String::new(),
+    if let Ok(t) = std::fs::read_to_string("/System/Library/CoreServices/SystemVersion.plist") {
+        let value = |key: &str| {
+            let rest = &t[t.find(&format!("<key>{key}</key>"))?..];
+            let start = rest.find("<string>")? + "<string>".len();
+            let end = rest[start..].find("</string>")?;
+            Some(rest[start..start + end].to_owned())
+        };
+        return match (value("ProductVersion"), value("ProductBuildVersion")) {
+            (Some(v), Some(b)) => format!("macOS {v} ({b})"),
+            _ => String::new(),
+        };
     }
+    let t = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+    t.lines()
+        .find_map(|l| l.strip_prefix("PRETTY_NAME="))
+        .map_or(String::new(), |v| v.trim_matches('"').to_owned())
 }
-
-/// The font directories the own faces are read from.
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-const SYSTEM_DIRS: [&str; 2] = ["/System/Library/Fonts", "/Library/Fonts"];
-
-/// The families searched first for a character a face lacks, the one CoreText most often takes for
-/// the default serif face first; after them every face in path order, the last-resort face last.
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-const FALLBACK: [&str; 1] = ["Times New Roman"];
-
-/// The families CoreText gives the generic families; the own faces are given the same.
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-const GENERICS: [(&str, &str); 5] = [
-    ("serif", "Times"),
-    ("sans-serif", "Helvetica"),
-    ("monospace", "Menlo"),
-    ("cursive", "Apple Chancery"),
-    ("fantasy", "Papyrus"),
-];
 
 /// How pages are laid out and painted: the viewport in CSS px, device pixels per CSS px, the root
 /// stylesheet paths from `/` are read below, and how much of the page is painted.
@@ -81,47 +60,10 @@ pub struct Dumper {
 }
 
 impl Dumper {
-    /// A dumper with the font files `extra` added to what the implementation has.
-    pub fn new(setup: Setup, extra: &[PathBuf]) -> Result<Dumper, String> {
-        #[allow(unused_mut)]
-        let mut fonts = Fonts::new();
-        #[cfg(any(not(target_os = "macos"), feature = "own"))]
-        {
-            let mut files = Vec::new();
-            for d in SYSTEM_DIRS {
-                font_files(Path::new(d), 4, &mut files).map_err(|e| format!("{d}: {e}"))?;
-            }
-            if files.is_empty() {
-                return Err(format!("no font files in {}", SYSTEM_DIRS.join(", ")));
-            }
-            files.sort();
-            // a face with a glyph for every character, searched last, as CoreText does
-            files.sort_by_key(|f| f.file_stem().is_some_and(|s| s == "LastResort"));
-            for f in &files {
-                fonts
-                    .add_file(f)
-                    .map_err(|e| format!("{}: {e}", f.display()))?;
-            }
-            for f in extra {
-                if fonts
-                    .add_file(f)
-                    .map_err(|e| format!("{}: {e}", f.display()))?
-                    == 0
-                {
-                    return Err(format!("{} holds no font", f.display()));
-                }
-            }
-            for (g, fam) in GENERICS {
-                fonts.set_generic(g, fam);
-            }
-            fonts.set_fallback(&FALLBACK);
-        }
-        #[cfg(all(target_os = "macos", not(feature = "own")))]
-        for f in extra {
-            if !font::register_font(f) {
-                return Err(format!("cannot register the font {}", f.display()));
-            }
-        }
+    /// A dumper with the font files `extra` added to what the implementation has; over the own faces,
+    /// those of `dir` alone in place of the system's when it is given.
+    pub fn new(setup: Setup, extra: &[PathBuf], dir: Option<&Path>) -> Result<Dumper, String> {
+        let fonts = faces::load(extra, dir)?;
         Ok(Dumper { setup, fonts })
     }
 
@@ -229,26 +171,6 @@ fn dump(
         bitmap: bm.data,
         text,
     }
-}
-
-// the font files below `dir`, `depth` levels down at most; a directory that cannot be read is an error
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-    for e in std::fs::read_dir(dir)? {
-        let p = e?.path();
-        if p.is_dir() {
-            if depth > 0 {
-                font_files(&p, depth - 1, out)?;
-            }
-        } else if p.extension().is_some_and(|x| {
-            ["ttf", "otf", "ttc", "otc"]
-                .iter()
-                .any(|k| x.eq_ignore_ascii_case(k))
-        }) {
-            out.push(p);
-        }
-    }
-    Ok(())
 }
 
 // the alpha of `list` drawn on nothing: its coverage

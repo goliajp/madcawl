@@ -6,6 +6,7 @@
 //! [`judge`] compares two dumps of a page in three layers, box geometry (A), the pixels of everything but
 //! glyphs (B) and the text coverage (C), and [`stats`] adds the verdicts up.
 
+pub mod digest;
 pub mod dump;
 pub mod judge;
 pub mod model;
