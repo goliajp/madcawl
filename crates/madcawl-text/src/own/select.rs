@@ -15,6 +15,8 @@ pub(crate) struct MatchKey {
 }
 
 const NORMAL_WIDTH: u16 = 5;
+// the weight from which a browser would synthesize bold for a lighter face
+const BOLD: f32 = 600.0;
 
 // how far a face is from a request: smaller is closer, compared in order
 fn distance(face: &Face, weight: f32, italic: bool) -> (u16, u8, u8, f32) {
@@ -71,7 +73,8 @@ impl Fonts {
     }
 
     /// The first family of `families` that has faces, at the closest weight (CSS 1 to 1000) and style; the
-    /// system font when none has. Generic and alias names go through the mapping set by
+    /// system font when none has. A face lighter than 600 for a weight of 600 or more, or an upright one for
+    /// italic, is used as it is and counted in [`Fonts::nearest_styles`]. Generic and alias names go through the mapping set by
     /// [`Fonts::set_generic`]; `system-ui` and `ui-monospace` fall back to `sans-serif` and `monospace`.
     pub fn select(&mut self, families: &[&str], weight: f32, italic: bool) -> FaceId {
         let mut h = FxBuild::default().build_hasher();
@@ -86,7 +89,9 @@ impl Fonts {
             && key.families.len() == families.len()
             && key.families.iter().zip(families).all(|(a, b)| **a == **b)
         {
-            return *id;
+            let id = *id;
+            self.count_nearest(id, weight, italic);
+            return id;
         }
         let id = families
             .iter()
@@ -98,7 +103,16 @@ impl Fonts {
             italic,
         };
         self.matches.insert(hash, (key, id), 1);
+        self.count_nearest(id, weight, italic);
         id
+    }
+
+    // a bold or italic request answered by a face that is neither is drawn as that face, and counted
+    fn count_nearest(&mut self, id: FaceId, weight: f32, italic: bool) {
+        let Some(f) = self.face(id) else { return };
+        let no_bold = weight >= BOLD && (f.info.weight() as f32) < BOLD;
+        let no_italic = italic && !f.info.italic() && !f.info.oblique();
+        self.nearest_styles += u64::from(no_bold || no_italic);
     }
 
     // a family name from a page: mapped through the generic table, or taken as a family

@@ -34,6 +34,8 @@ pub struct Fonts {
     pub(super) layout_exhausted: u64,
     /// Lookups applied whose flag asks for mark attachment classes or a mark filtering set, not read here.
     pub(super) marks_unread: u64,
+    /// Requests for bold or italic matched to a face of the family that is neither, without synthesizing.
+    pub(super) nearest_styles: u64,
 }
 
 impl Default for Fonts {
@@ -54,6 +56,7 @@ impl Fonts {
             complex_chars: 0,
             layout_exhausted: 0,
             marks_unread: 0,
+            nearest_styles: 0,
         }
     }
 
@@ -130,6 +133,12 @@ impl Fonts {
     /// read, so such a lookup passes over only the marks its ignore flags name.
     pub fn marks_unread(&self) -> u64 {
         self.marks_unread
+    }
+
+    /// Requests for bold (600 or more) or italic answered with a face of the family that is not, because the
+    /// family has none: the nearest face is used as it is, with no bold or slant synthesized.
+    pub fn nearest_styles(&self) -> u64 {
+        self.nearest_styles
     }
 
     fn forget_matches(&mut self) {

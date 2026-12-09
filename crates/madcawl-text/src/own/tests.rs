@@ -262,3 +262,25 @@ fn malformed_fonts_do_not_panic() {
     // the sweep is a measure only if most variants still read as fonts
     assert!(read > good.len(), "{read} of {} read", 3 * good.len());
 }
+
+#[test]
+fn counts_bold_and_italic_requests_answered_by_the_nearest_face() {
+    let mut fonts = family();
+    // the family has no bold italic: the italic is taken as it is
+    let f = fonts.select(&["Sample"], 700.0, true);
+    assert_eq!(fonts.postscript_name(f), "Sample-Italic");
+    assert_eq!(fonts.nearest_styles(), 1);
+    fonts.select(&["Sample"], 700.0, false);
+    fonts.select(&["Sample"], 400.0, true);
+    fonts.select(&["Sample"], 500.0, false);
+    assert_eq!(fonts.nearest_styles(), 1);
+    // a request answered from the cache counts again
+    fonts.select(&["Sample"], 700.0, true);
+    assert_eq!(fonts.nearest_styles(), 2);
+    // a family with no bold
+    let mut fonts = Fonts::new();
+    fonts.add_data(sample(&REGULAR, 0));
+    fonts.select(&["Sample"], 600.0, false);
+    assert_eq!(fonts.nearest_styles(), 1);
+}
+
