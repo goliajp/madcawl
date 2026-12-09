@@ -263,12 +263,20 @@ impl Fonts {
             )
         };
         advances.clear();
+        // CoreText takes a size of 0 for its default size
+        if size <= 0.0 {
+            advances.resize(glyphs.len(), 0.0);
+            return 0.0;
+        }
         advances.extend(sizes.iter().map(|s| s.width));
         width
     }
 
     /// The ascent and descent of `face` at `size` pixels.
     pub fn sized_extent(&mut self, face: FaceId, size: f32) -> (f64, f64) {
+        if size <= 0.0 {
+            return (0.0, 0.0);
+        }
         let font = self.instance(face, size);
         // SAFETY: `font` is a live CTFont
         unsafe {
