@@ -7,7 +7,9 @@
 //! 2 (`--scale 1` for 1); `madcawl-shell --serve <socket>` serves
 //! windowless pages to agents over a Unix socket; `madcawl-shell
 //! reftest` runs reference tests read from stdin; `madcawl-shell fetch
-//! <url> -o <file>` saves a page fetched over the network.
+//! <url> -o <file>` saves a page fetched over the network; `madcawl-shell
+//! render <file|-> -o <prefix>` paints the whole page at a width,
+//! trimmed, to PNG and WebP with a JSON list of its link and image boxes.
 
 use std::io::{Read as _, Write as _};
 use std::path::Path;
@@ -17,7 +19,11 @@ use std::time::{Duration, Instant};
 use madcawl_dom::{Dom, NodeKind};
 use madcawl_html::Encoding;
 use madcawl_shell::load::{self, Sheets};
-use madcawl_shell::{Read, Shown, audit, read, reftest, rusage, serve, shot};
+use madcawl_shell::{Read, Shown, audit, read, reftest, render, rusage, serve, shot};
+
+// counts the bytes held, for `render --max-mem`
+#[global_allocator]
+static ALLOC: madcawl_shell::limits::Counted = madcawl_shell::limits::Counted;
 
 const USAGE: &str = "usage: madcawl-shell read <file|-> [--charset <label>] [--stats <file>]
        madcawl-shell audit <file|-> [--charset <label>]
@@ -241,7 +247,7 @@ fn cmd_shot(a: &Args) -> std::io::Result<()> {
 }
 
 fn usage() -> ExitCode {
-    eprintln!("{USAGE}{}", serve::USAGE);
+    eprintln!("{USAGE}{}{}", render::USAGE, serve::USAGE);
     ExitCode::from(2)
 }
 
@@ -274,6 +280,7 @@ fn main() -> ExitCode {
                 r => finished(r.map_err(Option::unwrap_or_default)),
             };
         }
+        ["render", rest @ ..] => return render::main(rest),
         ["fetch", url, "-o", out] => return finished(madcawl_shell::fetch::command(url, out)),
         _ => {}
     }
