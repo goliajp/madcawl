@@ -3,6 +3,9 @@
 //! content or saved by the host in the session's downloads directory,
 //! and requests that cannot be taken.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod serve_fixture;
 
 use madcawl_mcp::json::Value;

@@ -2,6 +2,9 @@
 //! agent sees it, and with raw frames for what a client must not be
 //! able to do.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod serve_fixture;
 
 use std::time::Duration;

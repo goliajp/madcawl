@@ -5,6 +5,8 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+mod faces;
+
 use madcawl_shell::limits::{EXIT_CPU, EXIT_MEMORY};
 use madcawl_shell::render::{self, Options, Rendered};
 
@@ -22,7 +24,7 @@ fn options(width: f32, scale: f32) -> Options {
         charset: None,
         max_mem: None,
         max_cpu: None,
-        faces: Default::default(),
+        faces: faces::faces(),
     }
 }
 
@@ -81,7 +83,8 @@ fn a_page_taller_than_a_bitmap_is_cut() {
 #[test]
 fn a_page_ending_inside_a_device_row_is_trimmed_at_the_bottom() {
     // 30 + 20.3 + 30 = 80.3 px tall, 160.6 device rows at scale 2
-    let html = "<body style='margin:30px'><div style='width:50px;height:20.3px;background:#000'></div>";
+    let html =
+        "<body style='margin:30px'><div style='width:50px;height:20.3px;background:#000'></div>";
     let r = rendered(html, 2.0);
     assert_eq!(r.report.offset, (22.0, 22.0));
     assert!(
@@ -102,6 +105,7 @@ fn run(stdin: Vec<u8>, args: &[&str]) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_madcawl-shell"))
         .arg("render")
         .args(args)
+        .args(faces::args())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

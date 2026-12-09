@@ -4,6 +4,9 @@
 //! the display end's shared memory, and what it drew is what `shot`
 //! paints of the same page. Once drawn, an idle pane costs no CPU.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod display_end;
 
 use std::os::unix::net::UnixStream;

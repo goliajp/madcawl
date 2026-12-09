@@ -3,6 +3,9 @@
 //! idle sessions, request floods, the host-wide page count, file names
 //! that would break a line; and the two frame codecs agreeing.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod serve_fixture;
 
 use std::io::Read as _;

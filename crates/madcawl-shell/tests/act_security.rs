@@ -4,6 +4,9 @@
 //! hop or after a redirect), use one page's reference on another, have a
 //! page from the network open a local file, or learn which paths exist.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod act_site;
 
 use act_site::{Fixture, LOCALHOST_POSTS, act, host, page_of, path_arg, ref_on, site};

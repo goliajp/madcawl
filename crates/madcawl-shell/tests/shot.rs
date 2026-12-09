@@ -1,12 +1,15 @@
 //! `shot`: the first screen or the whole page painted offscreen, and the command writing a PNG.
 
+mod faces;
+
 use madcawl_shell::load::{self, Sheets};
 use madcawl_shell::shot::{self, Options};
 
 fn shoot(html: &str, o: Options) -> shot::Shot {
     let (dom, e) = load::parse(html.as_bytes(), None);
     let styles = load::style(&dom, None, e, &mut Sheets::default());
-    shot::shot(&dom, &styles, o)
+    let fonts = faces::faces().load().expect("the test faces");
+    shot::shot_with(&dom, &styles, o, fonts)
 }
 
 const PAGE: &str = "<body style='margin:0'><div style='height:2000px;background:rgb(0,255,0)'>\
@@ -66,6 +69,7 @@ fn command_writes_a_png() {
             "--scale",
             "1",
         ])
+        .args(faces::args())
         .output()
         .expect("the command runs");
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));

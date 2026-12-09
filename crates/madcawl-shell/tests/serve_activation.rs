@@ -2,6 +2,9 @@
 //! connection that woke the parent, leaves once idle, and what arrives
 //! after it left waits in the queue for the next host.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod serve_fixture;
 
 use std::os::fd::AsRawFd as _;
