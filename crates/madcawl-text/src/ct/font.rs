@@ -152,7 +152,9 @@ impl Fonts {
         &self.faces[face.0 as usize].family
     }
 
-    /// The face as a CTFont at `size` pixels.
+    /// The face as a CTFont at `size` pixels. CoreText takes a size of 0 or less for its default size, 12:
+    /// what is measured or drawn at such a size is to be nothing, which every caller sees to (the advances,
+    /// extents and drawing above, and shaping).
     pub(crate) fn instance(&mut self, face: FaceId, size: f32) -> Arc<Cf> {
         let key = (face, size.to_bits());
         if let Some(f) = self.instances.get(&key) {
@@ -295,14 +297,18 @@ impl Fonts {
     }
 
     /// Calls `f` with the face at `size` pixels as a `CTFontRef`, which stays alive for the call, to draw
-    /// glyphs a shaped word holds.
+    /// glyphs a shaped word holds; `None`, not calling it, for a size of 0 or less, which CoreText would
+    /// draw at its default size where text of font-size 0 draws nothing.
     pub fn with_ct_font<R>(
         &mut self,
         face: FaceId,
         size: f32,
         f: impl FnOnce(*const std::ffi::c_void) -> R,
-    ) -> R {
+    ) -> Option<R> {
+        if size <= 0.0 {
+            return None;
+        }
         let font = self.instance(face, size);
-        f(font.get())
+        Some(f(font.get()))
     }
 }
