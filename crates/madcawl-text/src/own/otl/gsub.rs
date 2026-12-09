@@ -18,22 +18,30 @@ pub(crate) fn ligatures(gsub: Bytes, gdef: Gdef, lookups: &[u16], buf: &mut Vec<
         if lookup.kind != LIGATURE {
             continue;
         }
+        let mut removed = false;
         let mut i = 0;
         while i < buf.len() {
-            if !gdef.skips(lookup.flag, buf[i].glyph) {
+            if !buf[i].removed && !gdef.skips(lookup.flag, buf[i].glyph) {
                 for sub in lookup.subtables() {
                     if ligate(sub, gdef, lookup.flag, buf, i).is_some() {
+                        removed = true;
                         break;
                     }
                 }
             }
             i += 1;
         }
+        // components leave the buffer once per lookup: removing each one as it is taken would move the rest
+        // of the run every time
+        if removed {
+            buf.retain(|s| !s.removed);
+        }
     }
 }
 
-// replaces the glyphs from `i` by the first ligature of `sub` that they spell; `None` when none does
-fn ligate(sub: Bytes, gdef: Gdef, flag: u16, buf: &mut Vec<Slot>, i: usize) -> Option<()> {
+// replaces the glyph at `i` by the first ligature of `sub` that the glyphs from `i` spell, marking the other
+// components removed; `None` when none does
+fn ligate(sub: Bytes, gdef: Gdef, flag: u16, buf: &mut [Slot], i: usize) -> Option<()> {
     if sub.u16(0)? != 1 {
         return None;
     }
@@ -57,8 +65,8 @@ fn ligate(sub: Bytes, gdef: Gdef, flag: u16, buf: &mut Vec<Slot>, i: usize) -> O
         }
         if spells(lig, gdef, flag, buf, i, &mut at[..count]) {
             buf[i].glyph = glyph;
-            for &j in at[1..count].iter().rev() {
-                buf.remove(j);
+            for &j in &at[1..count] {
+                buf[j].removed = true;
             }
             return Some(());
         }

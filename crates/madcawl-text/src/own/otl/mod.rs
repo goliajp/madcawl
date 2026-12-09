@@ -211,9 +211,12 @@ pub(crate) struct Slot {
     pub advance: i32,
     pub dx: i32,
     pub dy: i32,
+    /// Taken into a ligature, and dropped once the lookup is done.
+    pub removed: bool,
 }
 
-/// The index of the next glyph after `i` that a lookup with `flag` does not pass over.
+/// The index of the next glyph after `i` that a lookup with `flag` does not pass over; glyphs a ligature
+/// has taken in are passed over too.
 pub(crate) fn next_unskipped(buf: &[Slot], gdef: Gdef, flag: u16, i: usize) -> Option<usize> {
-    (i + 1..buf.len()).find(|&j| !gdef.skips(flag, buf[j].glyph))
+    (i + 1..buf.len()).find(|&j| !buf[j].removed && !gdef.skips(flag, buf[j].glyph))
 }

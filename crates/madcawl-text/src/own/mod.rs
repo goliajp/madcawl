@@ -21,3 +21,5 @@ pub(crate) use shape::{Scratch, shape};
 mod tests;
 #[cfg(test)]
 pub(crate) mod tests_files;
+#[cfg(test)]
+mod tests_limits;
