@@ -1,48 +1,11 @@
 //! The display list's paint order and clips, and the raster read back pixel by pixel.
 
-use madcawl_css::style::{Device, Styles, style_document};
-use madcawl_dom::Dom;
-use madcawl_html::{DocumentParser, Options, Source, Step};
-use madcawl_layout::Layout;
+mod common;
+
 use madcawl_paint::list::{MAX_ENTRIES, Rgba};
 use madcawl_paint::{DisplayList, Item, Raster, RectF, paint};
 
-fn parse(html: &str) -> Dom {
-    let mut p = DocumentParser::new(Dom::new, Options::default(), Source::default());
-    p.feed(html.as_bytes());
-    p.end();
-    assert_eq!(p.run(), Step::Done);
-    p.into_sink()
-}
-
-fn style(dom: &Dom) -> Styles {
-    style_document(dom, Device::default(), &mut |_| None)
-}
-
-const VIEW: RectF = RectF {
-    x: 0.0,
-    y: 0.0,
-    w: 200.0,
-    h: 100.0,
-};
-
-fn list_of(html: &str) -> DisplayList {
-    let dom = parse(html);
-    let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
-    paint(&mut l, &dom, &styles, None)
-}
-
-// the red channel of every solid rectangle, in paint order, identifying the boxes of a test page
-fn rect_reds(list: &DisplayList) -> Vec<u8> {
-    list.entries
-        .iter()
-        .filter_map(|e| match e.item {
-            Item::Rect { color, .. } => Some(color.0[0]),
-            _ => None,
-        })
-        .collect()
-}
+use common::{VIEW, layout, list_of, parse, rect_reds, style};
 
 #[test]
 fn paint_order_follows_stacking_layers() {
@@ -110,7 +73,7 @@ fn area_culls_what_lies_outside() {
          <div style='margin-top:500px;height:50px;background:blue'></div>",
     );
     let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
+    let mut l = layout(&dom, &styles);
     let list = paint(&mut l, &dom, &styles, Some(VIEW));
     assert_eq!(rect_reds(&list), [255]);
     assert_eq!(list.culled, 1);
@@ -119,7 +82,7 @@ fn area_culls_what_lies_outside() {
 fn raster(html: &str, scale: f32) -> madcawl_paint::Bitmap {
     let dom = parse(html);
     let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
+    let mut l = layout(&dom, &styles);
     let list = paint(&mut l, &dom, &styles, Some(VIEW));
     Raster { view: VIEW, scale }.draw(&list, &mut l.shaper().fonts)
 }

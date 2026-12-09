@@ -15,6 +15,33 @@ pub const VIEW: RectF = RectF {
     h: 100.0,
 };
 
+/// The layout of `dom` in [`VIEW`]. Over madcawl-text's own faces it is given Helvetica, standing for every
+/// generic family, as the system gives CoreText its fonts.
+pub fn layout<'d>(dom: &'d Dom, styles: &'d Styles) -> Layout<'d> {
+    #[allow(unused_mut)]
+    let mut l = Layout::new(dom, styles, VIEW.w, VIEW.h);
+    #[cfg(any(not(target_os = "macos"), feature = "own"))]
+    add_fonts(&mut l.shaper().fonts);
+    l
+}
+
+/// Helvetica, from the system's font directory, standing for every generic family.
+#[cfg(any(not(target_os = "macos"), feature = "own"))]
+pub fn add_fonts(fonts: &mut madcawl_text::Fonts) {
+    let path = std::path::Path::new("/System/Library/Fonts/Helvetica.ttc");
+    assert!(fonts.add_file(path).expect("Helvetica") > 0);
+    for g in [
+        "serif",
+        "sans-serif",
+        "monospace",
+        "system-ui",
+        "cursive",
+        "fantasy",
+    ] {
+        fonts.set_generic(g, "Helvetica");
+    }
+}
+
 pub fn parse(html: &str) -> Dom {
     let mut p = DocumentParser::new(Dom::new, Options::default(), Source::default());
     p.feed(html.as_bytes());
@@ -30,14 +57,14 @@ pub fn style(dom: &Dom) -> Styles {
 pub fn list_of(html: &str) -> DisplayList {
     let dom = parse(html);
     let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
+    let mut l = layout(&dom, &styles);
     paint(&mut l, &dom, &styles, None)
 }
 
 pub fn raster(html: &str) -> Bitmap {
     let dom = parse(html);
     let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
+    let mut l = layout(&dom, &styles);
     let list = paint(&mut l, &dom, &styles, Some(VIEW));
     Raster {
         view: VIEW,
@@ -50,7 +77,7 @@ pub fn raster(html: &str) -> Bitmap {
 pub fn list_and_runs(html: &str) -> (DisplayList, Vec<f32>) {
     let dom = parse(html);
     let styles = style(&dom);
-    let mut l = Layout::new(&dom, &styles, VIEW.w, VIEW.h);
+    let mut l = layout(&dom, &styles);
     let mut xs = Vec::new();
     let root = l.fragments().cloned().expect("a fragment tree");
     root.frag.walk(|at, f| {
