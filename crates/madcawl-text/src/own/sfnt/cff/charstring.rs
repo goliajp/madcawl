@@ -147,7 +147,7 @@ impl Run<'_, '_> {
             return None;
         }
         let subrs = if global { self.cff.gsubrs } else { self.local? };
-        let k = self.pop()? as i32 + subrs.bias();
+        let k = (self.pop()? as i32).checked_add(subrs.bias())?;
         let body = subrs.get(self.b, u32::try_from(k).ok()?)?;
         self.exec(body, depth + 1)
     }
@@ -326,6 +326,8 @@ impl Run<'_, '_> {
             r.curve_by(c[6], c[7], c[8], c[9], c[10], c[11])
         };
         match op {
+            // dotsection: a hint from type 1, ignored
+            0 => {}
             35 if n >= 12 => flex(self, s[..12].try_into().ok()?)?,
             34 if n >= 7 => flex(
                 self,
@@ -434,7 +436,7 @@ impl Run<'_, '_> {
             29 => {
                 let i = self.pop()?;
                 let i = if i < 0.0 { 0 } else { i as usize };
-                let v = self.stack[self.n.checked_sub(i + 1)?];
+                let v = self.stack[self.n.checked_sub(i)?.checked_sub(1)?];
                 self.push(v)
             }
             30 => {
