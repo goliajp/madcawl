@@ -83,9 +83,16 @@ fn pair(
     }
 }
 
-/// The `w` by `h` RGBA image of planes with strides `ys` and `uvs`.
-pub(super) fn to_rgba(p: &Rows, ys: usize, uvs: usize, w: usize, h: usize) -> Vec<u8> {
-    let mut out = vec![0u8; w * h * 4];
+/// The `w` by `h` RGBA image of planes with strides `ys` and `uvs`, into rows of `out` `stride` bytes
+/// apart.
+pub(super) fn to_rgba(
+    p: &Rows,
+    ys: usize,
+    uvs: usize,
+    (w, h): (usize, usize),
+    out: &mut [u8],
+    stride: usize,
+) {
     let row = w * 4;
     let yrow = |r: usize| &p.y[r * ys..r * ys + w];
     let uvrow = |r: usize| (&p.u[r * uvs..], &p.v[r * uvs..]);
@@ -99,14 +106,14 @@ pub(super) fn to_rgba(p: &Rows, ys: usize, uvs: usize, w: usize, h: usize) -> Ve
     );
     let mut y = 1;
     while y + 1 < h {
-        let (a, b) = out[y * row..(y + 2) * row].split_at_mut(row);
+        let (a, b) = out[y * stride..].split_at_mut(stride);
         let c = y / 2;
         pair(
             yrow(y),
             Some(yrow(y + 1)),
             uvrow(c),
             uvrow(c + 1),
-            (a, Some(b)),
+            (&mut a[..row], Some(&mut b[..row])),
             w,
         );
         y += 2;
@@ -118,9 +125,8 @@ pub(super) fn to_rgba(p: &Rows, ys: usize, uvs: usize, w: usize, h: usize) -> Ve
             None,
             uvrow(c),
             uvrow(c),
-            (&mut out[y * row..], None),
+            (&mut out[y * stride..][..row], None),
             w,
         );
     }
-    out
 }

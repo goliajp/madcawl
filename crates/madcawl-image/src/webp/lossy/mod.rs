@@ -32,8 +32,33 @@ pub(crate) fn size(data: &[u8]) -> Result<(u32, u32), Error> {
     Ok((w, ht))
 }
 
-/// Width, height and straight RGBA pixels, alpha opaque.
-pub(crate) fn decode(data: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
+/// A decoded frame's YUV planes, to be written out as RGBA.
+pub(crate) struct Decoded {
+    frame: Frame,
+    w: usize,
+    h: usize,
+}
+
+impl Decoded {
+    /// Straight RGBA, alpha opaque, into rows of `out` that start `stride` bytes apart.
+    pub(crate) fn write_rgba(&self, out: &mut [u8], stride: usize) {
+        let rows = yuv::Rows {
+            y: &self.frame.y,
+            u: &self.frame.u,
+            v: &self.frame.v,
+        };
+        yuv::to_rgba(
+            &rows,
+            self.frame.ys,
+            self.frame.uvs,
+            (self.w, self.h),
+            out,
+            stride,
+        );
+    }
+}
+
+pub(crate) fn decode(data: &[u8]) -> Result<Decoded, Error> {
     let mut hdr = header::parse(data)?;
     let (w, h) = (hdr.width, hdr.height);
     let (mbw, mbh) = (w.div_ceil(16), h.div_ceil(16));
@@ -79,13 +104,7 @@ pub(crate) fn decode(data: &[u8]) -> Result<(u32, u32, Vec<u8>), Error> {
             );
         }
     }
-    let rows = yuv::Rows {
-        y: &frame.y,
-        u: &frame.u,
-        v: &frame.v,
-    };
-    let rgba = yuv::to_rgba(&rows, frame.ys, frame.uvs, w, h);
-    Ok((w as u32, h as u32, rgba))
+    Ok(Decoded { frame, w, h })
 }
 
 #[cfg(test)]
