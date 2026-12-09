@@ -121,7 +121,9 @@ limit() {
   [ -z "$left" ] || fail "$label left files:" "$left"
 }
 limit max-mem 3 "$mem" --max-mem 16
-limit max-cpu 4 "$mem" --max-cpu 1
+# the page can pass 1 GiB within its first CPU second on a fast host, so the CPU case gets a cap far above
+# what it can reach before the limit; at 1 GiB the cgroup's OOM kill (137) came first on some runs
+limit max-cpu 4 4g --max-cpu 1
 limit memory.max 137 96m
 
 if [ "$failed" = 0 ]; then echo PASS; else echo FAIL; fi
