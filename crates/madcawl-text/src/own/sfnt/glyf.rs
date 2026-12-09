@@ -1,4 +1,5 @@
-//! Quadratic outlines from `glyf` and `loca`, simple and composite glyphs, in font units with y up.
+//! Quadratic outlines from `glyf` and `loca`, simple and composite glyphs, in font units with y up; and what
+//! receives an outline, of this table or of `CFF`.
 
 use super::Bytes;
 
@@ -8,6 +9,7 @@ pub trait OutlineSink {
     fn move_to(&mut self, x: f32, y: f32);
     fn line_to(&mut self, x: f32, y: f32);
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32);
+    fn cubic_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32);
     fn close(&mut self);
 }
 

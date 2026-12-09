@@ -6,7 +6,8 @@
 //! on macOS; `own` reads font files itself, is the only one elsewhere, and is chosen on macOS with the `own`
 //! feature. A [`FaceId`] names a CoreText font under `ct` and a font file under `own`, so whatever draws the
 //! glyphs a shaped word holds must be built over the same implementation ([`CORE_TEXT`] says which).
-//! Glyph rasterization is not here.
+//! Under `own` glyphs are rasterized here as well, to coverage masks ([`Fonts::coverage`]); under `ct` the
+//! raster draws them through CoreText.
 
 mod cache;
 mod face;
@@ -34,7 +35,7 @@ pub use face::{FaceId, Metrics};
 pub use imp::Fonts;
 pub use madcawl_unicode::Direction;
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
-pub use own::OutlineSink;
+pub use own::{Coverage, MAX_MASK_SIDE, OutlineSink, fill_lines};
 pub use para::{After, Kind, Line, Paragraph, Segment, Span};
 pub use shape::{Glyph, NO_LIGATURES};
 pub use shaper::{CACHE_ENTRIES, CACHE_WEIGHT, Shaper, Style};
@@ -46,3 +47,5 @@ pub const CORE_TEXT: bool = cfg!(all(target_os = "macos", not(feature = "own")))
 mod tests;
 #[cfg(all(test, target_os = "macos", not(feature = "own")))]
 mod vs_ct;
+#[cfg(all(test, target_os = "macos", not(feature = "own")))]
+mod vs_ct_coverage;

@@ -1,6 +1,7 @@
 //! Reading sfnt font files (TrueType and OpenType, single fonts and collections). Font files are untrusted:
 //! every read is bounds-checked and a malformed table reads as absent, never as a panic.
 
+pub(crate) mod cff;
 pub(crate) mod cmap;
 pub(crate) mod glyf;
 pub(crate) mod info;
@@ -70,6 +71,7 @@ pub(crate) struct Tables {
     pub glyf: Option<Range>,
     pub loca: Option<Range>,
     pub cff: Option<Range>,
+    pub cff2: Option<Range>,
     pub gsub: Option<Range>,
     pub gpos: Option<Range>,
     pub gdef: Option<Range>,
@@ -133,6 +135,7 @@ pub(crate) fn tables(data: &[u8], index: u32) -> Option<Tables> {
             b"glyf" => t.glyf = r,
             b"loca" => t.loca = r,
             b"CFF " => t.cff = r,
+            b"CFF2" => t.cff2 = r,
             b"GSUB" => t.gsub = r,
             b"GPOS" => t.gpos = r,
             b"GDEF" => t.gdef = r,

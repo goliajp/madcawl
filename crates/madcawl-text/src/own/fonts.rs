@@ -208,11 +208,10 @@ impl Fonts {
     }
 
     /// Sends the outline of glyph `glyph` of `face` to `sink`, in font units (divide by the face's
-    /// `units_per_em` for ems); false when the face has no such glyph or its data is malformed, or its outlines
-    /// are not TrueType ones.
+    /// `units_per_em` for ems), quadratic from `glyf` or cubic from `CFF` and `CFF2`; false when the face has
+    /// no such glyph or its data is malformed.
     pub fn outline(&self, face: FaceId, glyph: u16, sink: &mut dyn OutlineSink) -> bool {
-        self.face(face)
-            .is_some_and(|f| f.tables.glyf.is_some() && f.glyf().outline(glyph, sink))
+        self.face(face).is_some_and(|f| f.outline(glyph, sink))
     }
 
     /// Entries in the fallback cache, and how many it has evicted.

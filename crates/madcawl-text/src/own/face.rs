@@ -1,7 +1,8 @@
 //! One face of a font file: its tables located, its constants and names read, and its metrics.
 
+use super::sfnt::cff::Cff;
 use super::sfnt::cmap::{self, Subtable};
-use super::sfnt::glyf::Glyf;
+use super::sfnt::glyf::{Glyf, OutlineSink};
 use super::sfnt::info::{FS_USE_TYPO_METRICS, Info};
 use super::sfnt::name::{self, Names};
 use super::sfnt::{Bytes, Tables, table, tables};
@@ -15,6 +16,8 @@ pub(crate) struct Face {
     pub info: Info,
     cmap: Option<Subtable>,
     pub names: Names,
+    /// The located `CFF2` or `CFF ` table, for a font without `glyf`.
+    pub cff: Option<Cff>,
     pub metrics: Metrics,
     // ascent, descent and line gap in 1/65536 em
     extent: [i32; 3],
@@ -35,12 +38,18 @@ impl Face {
         let info = Info::read(&data, &tables)?;
         let cmap = cmap::choose(table(&data, tables.cmap));
         let names = name::read(table(&data, tables.name));
+        let cff = match (tables.glyf, tables.cff2, tables.cff) {
+            (None, Some(r), _) => Cff::read(table(&data, Some(r)), true),
+            (None, None, Some(r)) => Cff::read(table(&data, Some(r)), false),
+            _ => None,
+        };
         let mut face = Face {
             data,
             tables,
             info,
             cmap,
             names,
+            cff,
             metrics: Metrics::default(),
             extent: [0; 3],
         };
@@ -91,6 +100,18 @@ impl Face {
         }
     }
 
+    /// Sends the outline of glyph `gid` to `sink`, from `glyf` or else from `CFF2` or `CFF `; false when the
+    /// face has neither, no such glyph, or malformed data.
+    pub fn outline(&self, gid: u16, sink: &mut dyn OutlineSink) -> bool {
+        if self.tables.glyf.is_some() {
+            return self.glyf().outline(gid, sink);
+        }
+        let r = self.tables.cff2.or(self.tables.cff);
+        self.cff
+            .as_ref()
+            .is_some_and(|c| c.outline(self.table(r), gid as u32, sink))
+    }
+
     /// `v` font units at `size` pixels, multiplied by the pixels per unit as CoreText does.
     pub fn scaled(&self, v: i32, size: f32) -> f64 {
         v as f64 * (size as f64 / self.info.units_per_em as f64)
@@ -120,11 +141,20 @@ impl Face {
         }
     }
 
-    // the top of the outline of the glyph for `cp`, from its recorded bounding box
+    // the top of the outline of the glyph for `cp`: its recorded bounding box in `glyf`, the highest point of
+    // its outline (control points included) in `CFF`
     fn glyph_top(&self, cp: u32) -> Option<i32> {
         match self.glyph(cp) {
             0 => None,
-            g => self.glyf().bbox(g).map(|b| b[3] as i32),
+            g if self.tables.glyf.is_some() => self.glyf().bbox(g).map(|b| b[3] as i32),
+            g => {
+                let mut top = Top(None);
+                if self.outline(g, &mut top) {
+                    top.0
+                } else {
+                    None
+                }
+            }
         }
     }
 
@@ -162,4 +192,33 @@ impl Face {
             units_per_em: self.info.units_per_em as u32,
         }
     }
+}
+
+// the highest point of an outline, rounded down to a font unit
+struct Top(Option<i32>);
+
+impl Top {
+    fn at(&mut self, y: f32) {
+        let y = y.floor() as i32;
+        self.0 = Some(self.0.map_or(y, |t| t.max(y)));
+    }
+}
+
+impl OutlineSink for Top {
+    fn move_to(&mut self, _: f32, y: f32) {
+        self.at(y);
+    }
+    fn line_to(&mut self, _: f32, y: f32) {
+        self.at(y);
+    }
+    fn quad_to(&mut self, _: f32, cy: f32, _: f32, y: f32) {
+        self.at(cy);
+        self.at(y);
+    }
+    fn cubic_to(&mut self, _: f32, ay: f32, _: f32, by: f32, _: f32, y: f32) {
+        self.at(ay);
+        self.at(by);
+        self.at(y);
+    }
+    fn close(&mut self) {}
 }

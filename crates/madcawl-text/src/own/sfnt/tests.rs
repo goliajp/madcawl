@@ -134,6 +134,9 @@ impl OutlineSink for Path {
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
         self.0.push(format!("Q{cx} {cy} {x} {y}"));
     }
+    fn cubic_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
+        self.0.push(format!("C{ax} {ay} {bx} {by} {x} {y}"));
+    }
     fn close(&mut self) {
         self.0.push("Z".into());
     }
@@ -282,7 +285,7 @@ fn a_self_referencing_composite_stops() {
 }
 
 #[derive(Default)]
-struct Count(u64);
+pub(crate) struct Count(pub u64);
 
 impl OutlineSink for Count {
     fn move_to(&mut self, _: f32, _: f32) {
@@ -292,6 +295,9 @@ impl OutlineSink for Count {
         self.0 += 1;
     }
     fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
+        self.0 += 1;
+    }
+    fn cubic_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
         self.0 += 1;
     }
     fn close(&mut self) {
