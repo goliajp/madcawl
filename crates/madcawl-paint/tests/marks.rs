@@ -1,5 +1,4 @@
-//! Reference marks drawn over a raster, by either raster, and PNG bytes made in memory: through ImageIO
-//! only. The own raster writes no PNG yet, and says so (the last test).
+//! Reference marks drawn over a raster, and PNG bytes made in memory, by either raster.
 
 mod common;
 
@@ -155,7 +154,6 @@ mod both {
     }
 }
 
-#[cfg(all(target_os = "macos", not(feature = "own")))]
 #[test]
 fn png_bytes_carry_the_bitmap_size() {
     let bm =
@@ -166,15 +164,4 @@ fn png_bytes_carry_the_bitmap_size() {
     let w = u32::from_be_bytes(png[16..20].try_into().unwrap());
     let h = u32::from_be_bytes(png[20..24].try_into().unwrap());
     assert_eq!((w as usize, h as usize), (bm.width, bm.height));
-}
-
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-#[test]
-fn the_own_raster_refuses_png() {
-    use madcawl_paint::raster::{encode_png, write_png};
-    let bm = common::raster("<body style='margin:0;background:white'>");
-    let e = encode_png(&bm).expect_err("no PNG");
-    assert_eq!(e.kind(), std::io::ErrorKind::Unsupported);
-    let path = std::env::temp_dir().join("madcawl-own-unwritten.png");
-    assert!(write_png(&bm, &path).is_err() && !path.exists());
 }
