@@ -49,6 +49,8 @@ fn own_metrics_glyphs_and_advances_match_core_text() {
     // per field and cause: faces that differ, and the largest difference
     let mut causes = [[(0usize, 0.0f32); 5]; 7];
     let (mut g1, mut g2, mut a1, mut a2) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // kept for the failure message, which is all a filtered test log shows
+    let mut unexplained = Vec::new();
     for k in 0..mine.face_count() {
         let id = FaceId(k as u32);
         let ps = mine.postscript_name(id).to_owned();
@@ -75,7 +77,7 @@ fn own_metrics_glyphs_and_advances_match_core_text() {
             slot.0 += 1;
             slot.1 = slot.1.max((a - b).abs());
             if cause == 0 {
-                println!("{ps}: {} own {a} ct {b}", FIELDS[field]);
+                unexplained.push(format!("{ps}: {} own {a} ct {b}", FIELDS[field]));
             }
         }
         if m.ascent == c.ascent && m.descent == c.descent {
@@ -120,8 +122,9 @@ fn own_metrics_glyphs_and_advances_match_core_text() {
     );
     assert!(faces > 600, "{faces} faces compared");
     assert!(
-        causes.iter().all(|per| per[0].0 == 0),
-        "unexplained metric differences"
+        unexplained.is_empty(),
+        "unexplained metric differences: {}",
+        unexplained.join("; ")
     );
     assert_eq!((extent_faces, glyph_faces), (0, 0));
     assert_eq!(advance_max, 0.0);
