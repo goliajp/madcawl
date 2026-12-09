@@ -32,8 +32,10 @@ pub struct TextSeg {
     pub item: Option<usize>,
     pub kind: SegKind,
     pub range: Range<usize>,
-    /// The advance line layout gives it
+    /// The advance line layout gives it; for a tab, the distance between tab stops
     pub adv: Au,
+    /// A preserved tab: a text run alone, as wide as to the next tab stop on its line
+    pub tab: bool,
     pub glyphs: Option<Arc<Shaped>>,
 }
 
@@ -117,6 +119,7 @@ fn read(cx: &mut Cx, ifc: Ifc) -> InlineText {
             kind: s.kind,
             range: s.range.clone(),
             adv: s.adv,
+            tab: s.tab > Au::ZERO,
             glyphs: shaped.get(k).and_then(|p| p.shaped.clone()),
         });
     }

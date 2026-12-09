@@ -64,7 +64,12 @@ pub struct Seg {
     /// Above and below the baseline, the most the faces its text falls back to take, when its line height
     /// is `normal`
     pub fallback: Option<(Au, Au)>,
+    /// For a preserved tab, the distance between tab stops; its advance is to the next stop on its line
+    pub tab: Au,
 }
+
+/// Tab stops are this many spaces apart (`tab-size`'s initial value; the property is not read).
+pub(super) const TAB_SIZE: i32 = 8;
 
 #[derive(Default)]
 pub struct Ifc {
@@ -247,7 +252,20 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
             lead: Au::ZERO,
             trail: Au::ZERO,
             fallback: None,
+            tab: Au::ZERO,
         });
+    }
+    // only a preserved tab is left in the text: collapsing white space turns the others into spaces
+    for k in 0..ifc.segs.len() {
+        let s = &ifc.segs[k];
+        if ifc.items[s.item].kind != ItemKind::Text || ifc.text[s.range.clone()] != [0x09] {
+            continue;
+        }
+        let style = ifc.spans[s.item].style;
+        let space = cx.shaper.shape_word(&[0x20], &style, false).advance;
+        let interval = Au(Au::from_px(space).0.saturating_mul(TAB_SIZE));
+        ifc.segs[k].tab = interval;
+        ifc.segs[k].adv = interval;
     }
     for k in 0..ifc.segs.len() {
         let it = &ifc.items[ifc.segs[k].item];

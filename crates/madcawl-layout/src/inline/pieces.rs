@@ -109,7 +109,12 @@ impl Builder<'_> {
         let mut k = 0;
         while k < segs.len() {
             let (item, start) = (segs[k].item, k);
-            while k < segs.len() && segs[k].item == item {
+            // a tab is a run alone: painting finds a run's segments by their advances, and a tab's
+            // depends on where on the line it is
+            while k < segs.len()
+                && segs[k].item == item
+                && (k == start || segs[k].tab == Au::ZERO && segs[k - 1].tab == Au::ZERO)
+            {
                 k += 1;
             }
             let it = &self.ifc.items[item];
@@ -251,8 +256,9 @@ pub(super) fn positions(segs: &[super::collect::Seg], x0: Au) -> Vec<(Au, Au, Au
         .map(|s| {
             let before = x;
             let start = before + s.lead;
-            x = start + s.adv + s.trail;
-            (before, start, start + s.adv)
+            let adv = super::advance_at(s, before - x0);
+            x = start + adv + s.trail;
+            (before, start, start + adv)
         })
         .collect()
 }

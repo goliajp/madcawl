@@ -149,12 +149,17 @@ impl Texts {
             }
         }
         let (start, mut used) = (k, Au::ZERO);
-        while mine(k) && used + t.segs[k].adv <= width {
-            if t.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
-                break;
-            }
-            used += t.segs[k].adv;
+        // as painting does: a tab is a run alone
+        if mine(k) && t.segs[k].tab {
             k += 1;
+        } else {
+            while mine(k) && !t.segs[k].tab && used + t.segs[k].adv <= width {
+                if t.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
+                    break;
+                }
+                used += t.segs[k].adv;
+                k += 1;
+            }
         }
         self.cursor.insert(node, (item, k));
         (para, (start as u32, (k - start) as u32))
