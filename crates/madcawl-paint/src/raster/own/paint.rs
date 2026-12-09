@@ -109,20 +109,64 @@ impl Painter<'_, '_> {
         }
     }
 
-    /// Fills the polygon of `pts` (CSS px) with `c`, by non-zero winding.
+    /// Fills the polygon of `pts` (CSS px) with `c`, by non-zero winding.  It is cut to the clip and
+    /// then into tiles on whole pixel lines, so a shape larger than one coverage mask is drawn too; no
+    /// pixel straddles a cut, so each gets its coverage from one tile.
     pub fn polygon(&mut self, pts: &[(f32, f32)], c: Rgba, scratch: &mut Coverage) {
-        let n = pts.len();
-        let lines: Vec<[f32; 4]> = (0..n)
-            .map(|k| {
-                let (a, b) = (pts[k], pts[(k + 1) % n]);
-                let (a, b) = (self.device(a.0, a.1), self.device(b.0, b.1));
-                [a.0, a.1, b.0, b.1]
-            })
-            .collect();
-        if fill_lines(&lines, scratch) {
-            self.mask(scratch, scratch.left as i64, -(scratch.top as i64), c);
+        let dev: Vec<(f32, f32)> = pts.iter().map(|&(x, y)| self.device(x, y)).collect();
+        let b = self.clip;
+        let (x0, y0) = (b.x0.floor().max(0.0), b.y0.floor().max(0.0));
+        let (x1, y1) = (
+            b.x1.ceil().min(self.canvas.width as f32),
+            b.y1.ceil().min(self.canvas.height as f32),
+        );
+        let mut tx = x0;
+        while tx < x1 {
+            let tx1 = (tx + TILE).min(x1);
+            let col = cut(&cut(&dev, 0, tx, true), 0, tx1, false);
+            let mut ty = y0;
+            while !col.is_empty() && ty < y1 {
+                let ty1 = (ty + TILE).min(y1);
+                let tile = cut(&cut(&col, 1, ty, true), 1, ty1, false);
+                if tile.len() >= 3 {
+                    let n = tile.len();
+                    let lines: Vec<[f32; 4]> = (0..n)
+                        .map(|k| {
+                            let (a, b) = (tile[k], tile[(k + 1) % n]);
+                            [a.0, a.1, b.0, b.1]
+                        })
+                        .collect();
+                    if fill_lines(&lines, scratch) {
+                        self.mask(scratch, scratch.left as i64, -(scratch.top as i64), c);
+                    }
+                }
+                ty = ty1;
+            }
+            tx = tx1;
         }
     }
+}
+
+// side of a polygon tile, in device pixels; under the coverage mask's largest side
+const TILE: f32 = 1024.0;
+
+// the part of polygon `pts` on one side of the line `axis == at`: `keep_above` keeps coordinates >= at
+fn cut(pts: &[(f32, f32)], axis: usize, at: f32, keep_above: bool) -> Vec<(f32, f32)> {
+    let v = |p: (f32, f32)| if axis == 0 { p.0 } else { p.1 };
+    let inside = |p: (f32, f32)| if keep_above { v(p) >= at } else { v(p) <= at };
+    let mut out = Vec::with_capacity(pts.len() + 4);
+    for k in 0..pts.len() {
+        let (a, b) = (pts[k], pts[(k + 1) % pts.len()]);
+        if inside(a) {
+            out.push(a);
+        }
+        if inside(a) != inside(b) {
+            let t = (at - v(a)) / (v(b) - v(a));
+            let p = (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+            out.push(if axis == 0 { (at, p.1) } else { (p.0, at) });
+        }
+    }
+    out
 }
 
 pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &mut Canvas) {

@@ -174,3 +174,46 @@ fn glyphs_draw_upright_on_their_baseline_the_same_every_time() {
     );
     assert!(a.pixel(7, 6)[0] > 200, "{:?}", a.pixel(7, 6));
 }
+
+#[test]
+fn borders_wider_than_one_coverage_mask_are_drawn_whole() {
+    let view = rect(0.0, 0.0, 1500.0, 1200.0);
+    let r = rect(0.0, 0.0, 1500.0, 1200.0);
+    let mut list = DisplayList::default();
+    list.push(
+        Item::Border {
+            rect: r,
+            widths: [4.0; 4],
+            colors: [Rgba::BLACK; 4],
+            lines: [Line::Solid; 4],
+        },
+        r,
+        0,
+    );
+    // 3000 by 2400 device pixels: every side is longer than a coverage mask
+    let bm = Raster { view, scale: 2.0 }.draw(&list, &mut Fonts::new());
+    for (x, y) in [(2500, 3), (1024, 3), (3, 2300), (2996, 1500), (1500, 2396)] {
+        assert_eq!(bm.pixel(x, y), [0, 0, 0, 255], "({x}, {y})");
+    }
+    assert_eq!(bm.pixel(1500, 1200), [255; 4]);
+}
+
+#[test]
+fn a_dashed_side_draws_only_the_dashes_in_its_clip() {
+    let mut list = DisplayList::default();
+    let r = rect(0.0, 0.0, 40.0, 20.0);
+    // a 1e-4 px wide dashed border on a side 4e8 px long would be 7e11 dashes
+    let long = rect(0.0, 0.0, 4.0e8, 20.0);
+    list.push(
+        Item::Border {
+            rect: long,
+            widths: [1.0e-4, 0.0, 0.0, 0.0],
+            colors: [Rgba::BLACK; 4],
+            lines: [Line::Dashed; 4],
+        },
+        r,
+        0,
+    );
+    let bm = draw(&list, &mut Fonts::new(), 1.0);
+    assert_eq!(bm.pixel(5, 10), [255; 4]);
+}

@@ -80,8 +80,15 @@ fn dashes(p: &mut Painter, q: [P; 4], w: f32, c: Rgba, dotted: bool, sc: &mut Co
     let (ux, uy) = (dx / len, dy / len);
     let (nx, ny) = (-uy * w * 0.5, ux * w * 0.5);
     let step = if dotted { 2.0 * w } else { 6.0 * w };
-    let count = (len / step).ceil() as usize;
-    for k in 0..count {
+    // only the pieces whose span along the side can reach the clip, at most MAX_PIECES of them
+    let (s_lo, s_hi) = visible_span(p, a, (ux, uy), len, w);
+    let first = ((s_lo - 3.0 * w) / step).floor().max(0.0);
+    let last = (s_hi / step).ceil().min((len / step).ceil());
+    if first >= last {
+        return;
+    }
+    let (first, last) = (first as usize, last as usize);
+    for k in first..last.min(first + MAX_PIECES) {
         let s = k as f32 * step;
         if dotted {
             dot(p, (a.0 + ux * s, a.1 + uy * s), w * 0.5, c, sc);
@@ -97,6 +104,32 @@ fn dashes(p: &mut Painter, q: [P; 4], w: f32, c: Rgba, dotted: bool, sc: &mut Co
             p.polygon(&quad, c, sc);
         }
     }
+}
+
+// most dashes or dots drawn on one side
+const MAX_PIECES: usize = 1 << 16;
+
+// the stretch [lo, hi] of distances along the side from `a` in direction `u` whose pieces (half-width
+// `w`) may touch the clip, by the slab method on the clip widened by the width
+fn visible_span(p: &Painter, a: P, u: P, len: f32, w: f32) -> (f32, f32) {
+    let c = p.clip;
+    let pad = 2.0 * w;
+    let (ax, ay) = p.device(a.0, a.1);
+    let (ux, uy) = (p.px(u.0), p.px(u.1));
+    let (mut lo, mut hi) = (0.0f32, len);
+    for (o, d, min, max) in [(ax, ux, c.x0, c.x1), (ay, uy, c.y0, c.y1)] {
+        let (min, max) = (min - p.px(pad), max + p.px(pad));
+        if d == 0.0 {
+            if o < min || o > max {
+                return (0.0, 0.0);
+            }
+            continue;
+        }
+        let (t0, t1) = ((min - o) / d, (max - o) / d);
+        lo = lo.max(t0.min(t1));
+        hi = hi.min(t0.max(t1));
+    }
+    (lo, hi)
 }
 
 /// Draws the border of box `r`.
