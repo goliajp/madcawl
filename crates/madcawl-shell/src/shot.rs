@@ -2,8 +2,9 @@
 //! page as tall as its fragments reach. `command` is `madcawl-shell shot`: from the page's bytes to the
 //! bitmap, each stage timed, the CPU time and memory it took written beside it.
 
-use std::io;
+use std::io::{self, Read as _, Write as _};
 use std::path::Path;
+use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use madcawl_html::Encoding;
@@ -13,7 +14,9 @@ use madcawl_dom::Dom;
 use madcawl_layout::Layout;
 use madcawl_paint::raster::{self, MAX_PIXELS, MAX_SIDE};
 use madcawl_paint::{Bitmap, Raster, RectF, Rgba};
+use madcawl_text::Fonts;
 
+use crate::faces::{self, Faces};
 use crate::load::{self, Sheets};
 use crate::rusage;
 
@@ -88,8 +91,21 @@ pub fn max_height(width: f32, scale: f32) -> f32 {
 
 /// Lays out, paints and rasters `dom` under `styles`.
 pub fn shot(dom: &Dom, styles: &Styles, o: Options) -> Shot {
+    shot_with(dom, styles, o, None)
+}
+
+/// Gives `layout` the faces `fonts` in place of its own, when there are any.
+pub fn give(layout: &mut Layout, fonts: Option<Fonts>) {
+    if let Some(f) = fonts {
+        layout.shaper().fonts = f;
+    }
+}
+
+/// [`shot`] drawn with the faces `fonts`, when given.
+pub fn shot_with(dom: &Dom, styles: &Styles, o: Options, fonts: Option<Fonts>) -> Shot {
     let t = Instant::now();
     let mut layout = Layout::new(dom, styles, VIEWPORT.0, VIEWPORT.1);
+    give(&mut layout, fonts);
     let tall = page_height(&mut layout);
     let t_layout = t.elapsed();
     let h = if o.full {
@@ -124,7 +140,7 @@ fn ms(d: Duration) -> String {
 }
 
 /// Parses, styles, lays out, paints and rasters `bytes`, a page whose stylesheets are read from beside
-/// `base`, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
+/// `base`, with the faces `faces` gives, and writes the PNG to `out`. The lines it returns, `name value` each: the bitmap's size, the
 /// list's counts, each stage's milliseconds, the first frame (from the bytes to the bitmap) in wall time
 /// and in this process's CPU time, and the footprint once the bitmap is drawn.
 pub fn command(
@@ -133,7 +149,9 @@ pub fn command(
     charset: Option<Encoding>,
     out: &Path,
     o: Options,
+    faces: &Faces,
 ) -> io::Result<String> {
+    let fonts = faces.load()?;
     let cpu = rusage::cpu_time();
     let start = Instant::now();
     let (dom, encoding) = load::parse(bytes, charset);
@@ -145,7 +163,7 @@ pub fn command(
     };
     let styles = load::style_for(&dom, base, encoding, &mut Sheets::default(), device);
     let t_style = t.elapsed();
-    let s = shot(&dom, &styles, o);
+    let s = shot_with(&dom, &styles, o, fonts);
     let first = start.elapsed();
     let first_cpu = rusage::cpu_time().saturating_sub(cpu);
     let footprint = rusage::footprint();
@@ -173,4 +191,74 @@ pub fn command(
         rusage::peak_rss()
     ));
     Ok(e)
+}
+
+/// What `shot`'s command line asked for.
+struct Args<'a> {
+    path: &'a str,
+    out: &'a str,
+    charset: Option<Encoding>,
+    o: Options,
+    faces: Faces,
+}
+
+fn parse_args<'a>(args: &[&'a str]) -> Option<Args<'a>> {
+    let [path, rest @ ..] = args else {
+        return None;
+    };
+    let mut a = Args {
+        path,
+        out: "",
+        charset: None,
+        o: Options {
+            scale: 2.0,
+            full: false,
+        },
+        faces: Faces::default(),
+    };
+    let mut rest = rest.iter();
+    while let Some(&opt) = rest.next() {
+        if opt == "--full" {
+            a.o.full = true;
+            continue;
+        }
+        let v = *rest.next()?;
+        match opt {
+            "--charset" => a.charset = Some(Encoding::for_label(v.as_bytes())?),
+            "-o" => a.out = v,
+            "--scale" if matches!(v, "1" | "2") => a.o.scale = v.parse().ok()?,
+            _ if a.faces.option(opt, v) => {}
+            _ => return None,
+        }
+    }
+    (!a.out.is_empty() && a.faces.complete()).then_some(a)
+}
+
+/// Runs `shot` with the arguments after its name: `None` for a usage error, which the caller reports.
+pub fn main(args: &[&str]) -> Option<ExitCode> {
+    let a = parse_args(args)?;
+    let run = || -> io::Result<String> {
+        let bytes = if a.path == "-" {
+            let mut v = Vec::new();
+            io::stdin().read_to_end(&mut v)?;
+            v
+        } else {
+            std::fs::read(a.path)?
+        };
+        let base = (a.path != "-").then(|| Path::new(a.path).parent().unwrap_or(Path::new(".")));
+        command(&bytes, base, a.charset, Path::new(a.out), a.o, &a.faces)
+    };
+    Some(match run() {
+        Ok(e) => {
+            let _ = io::stderr().write_all(e.as_bytes());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("madcawl-shell: {e}");
+            if faces::is_usage(&e) {
+                return None;
+            }
+            ExitCode::FAILURE
+        }
+    })
 }

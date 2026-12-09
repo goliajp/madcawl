@@ -10,6 +10,9 @@
 //! nothing and wakes no process. A display end agreed on version 3
 //! cannot ask for lists.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod display_end;
 
 use std::os::fd::AsFd as _;

@@ -69,8 +69,9 @@ fn marks_are_drawn_into_the_pixels_over_the_element() {
     let marks = p.marked(area).unwrap();
     assert_eq!(marks.len(), 1, "the link");
     let r = marks[0].rect;
-    let (plain, _) = p.draw(area, 1.0, &[]);
-    let (marked, _) = p.draw(area, 1.0, &marks);
+    let (plain, _, _) = p.draw(area, 1.0, &[]);
+    let (marked, drawn, _) = p.draw(area, 1.0, &marks);
+    assert_eq!(drawn, 1);
     // the outline's first color, red, along the element's top edge, as BGRA
     let (x, y) = ((r.x + r.w / 2.0) as usize, r.y as usize);
     assert_eq!(plain.pixel(x, y), [255, 255, 255, 255]);

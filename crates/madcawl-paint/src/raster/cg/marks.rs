@@ -30,33 +30,41 @@ fn shape(fonts: &mut Fonts, face: FaceId, size: f32, text: &str) -> Label {
 }
 
 impl Raster {
-    /// Draws `marks` over `bm`, which this raster drew; marks past [`MAX_MARKS`] are left out. The count drawn.
-    pub fn draw_marks(&self, bm: &mut Bitmap, marks: &[Mark]) -> usize {
+    /// Draws `marks` over `bm`, which this raster drew, their labels in the label face, which `fonts` gives;
+    /// marks past [`MAX_MARKS`] are left out. Without the face each mark is drawn with an empty label. The
+    /// count drawn.
+    pub fn draw_marks(&self, bm: &mut Bitmap, marks: &[Mark], fonts: &mut Fonts) -> usize {
         let marks = &marks[..marks.len().min(MAX_MARKS)];
-        let mut fonts = Fonts::new();
-        let Some(face) = fonts.named(LABEL_FACE) else {
-            return 0;
-        };
+        let face = fonts.named(LABEL_FACE);
         let mut taken: Vec<RectF> = Vec::with_capacity(marks.len());
         // SAFETY: the context draws into `bm`, which outlives it, and is released here
         unsafe {
             let ctx = context(&mut bm.canvas(), self.scale, self.view);
             let (size, pad) = (device(LABEL_PX, self.scale), device(PAD_PX, self.scale));
             let stroke = device(STROKE_PX, self.scale);
-            let (ascent, descent) = fonts.sized_extent(face, size);
+            let (ascent, descent) = face.map_or((0.0, 0.0), |f| fonts.sized_extent(f, size));
             let ascent = ascent as f32;
             let h = ascent + descent as f32 + 2.0 * pad;
             for (i, m) in marks.iter().enumerate() {
                 let color = COLORS[i % COLORS.len()];
                 outline(ctx, m.rect, color, stroke);
-                let label = shape(&mut fonts, face, size, &m.label);
+                let label = match face {
+                    Some(f) => shape(fonts, f, size, &m.label),
+                    None => Label {
+                        glyphs: Vec::new(),
+                        advances: Vec::new(),
+                        width: 0.0,
+                    },
+                };
                 let at = place(m.rect, label.width + 2.0 * pad, h, self.view, &taken);
                 taken.push(at);
                 fill(ctx, color);
                 ffi::CGContextFillRect(ctx, ffi::rect(at.x, at.y, at.w, at.h));
-                fonts.with_ct_font(face, size, |font| {
-                    text(ctx, font, &label, at.x + pad, at.y + pad + ascent)
-                });
+                if let Some(f) = face {
+                    fonts.with_ct_font(f, size, |font| {
+                        text(ctx, font, &label, at.x + pad, at.y + pad + ascent)
+                    });
+                }
             }
             ffi::CGContextRelease(ctx);
         }

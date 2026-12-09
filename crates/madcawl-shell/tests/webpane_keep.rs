@@ -3,6 +3,9 @@
 //! new display channel to the same process, told of when its process
 //! ends, and closed when asked.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod display_end;
 
 use std::os::unix::net::UnixStream;

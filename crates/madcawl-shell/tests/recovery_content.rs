@@ -6,6 +6,9 @@
 //! exits, as every child does when the host is killed; children keep no
 //! descriptor the host did not hand them.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod isolate;
 
 use isolate::{Fixture, SIGKILL, SIGSTOP, Session, alive, isolated, long_page, signal, until};

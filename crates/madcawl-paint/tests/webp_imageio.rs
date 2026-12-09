@@ -1,4 +1,5 @@
-//! The WebP encoder checked against a decoder it shares nothing with: ImageIO's.
+//! The WebP encoder, and the own raster's PNG encoder, checked against a decoder they share nothing with:
+//! ImageIO's.
 
 #![cfg(target_os = "macos")]
 
@@ -56,7 +57,7 @@ fn imageio_decode(file: &[u8]) -> Bitmap {
         let src = CGImageSourceCreateWithData(d, std::ptr::null());
         assert!(!src.is_null(), "ImageIO takes the data");
         let img = CGImageSourceCreateImageAtIndex(src, 0, std::ptr::null());
-        assert!(!img.is_null(), "ImageIO decodes the WebP");
+        assert!(!img.is_null(), "ImageIO decodes the file");
         let (w, h) = (CGImageGetWidth(img), CGImageGetHeight(img));
         let mut data = vec![0u8; w * h * 4];
         let cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -145,4 +146,44 @@ fn imageio_reads_translucent_pixels() {
     for (i, (a, b)) in bm.data.iter().zip(&back.data).enumerate() {
         assert!(a.abs_diff(*b) <= 2, "byte {i}: {a} wrote, {b} read");
     }
+}
+
+#[cfg(feature = "own")]
+#[test]
+fn imageio_reads_the_own_png_exactly_and_translucent_pixels_closely() {
+    use madcawl_paint::raster::encode_png;
+    let opaque = bitmap(301, 157, |x, y| {
+        let s = noise(x, y);
+        match (x / 16 + y / 9) % 3 {
+            0 => [255, 255, 255, 255],
+            1 => [s as u8, (s >> 8) as u8, (s >> 16) as u8, 255],
+            _ => [(x * 3) as u8, (x * 5) as u8, 200, 255],
+        }
+    });
+    let png = encode_png(&opaque).unwrap();
+    assert_eq!(png[25], 2, "truecolor without alpha");
+    let back = imageio_decode(&png);
+    assert_eq!((back.width, back.height), (301, 157));
+    assert!(back.data == opaque.data, "opaque pixels read back exactly");
+    let translucent = bitmap(64, 8, |x, y| {
+        let a = (x * 4 + y) as u8;
+        let s = noise(x, y);
+        [
+            s as u8 % (a / 2 + 1),
+            (s >> 8) as u8 % (a / 3 + 1),
+            a / 2,
+            a,
+        ]
+    });
+    let png = encode_png(&translucent).unwrap();
+    assert_eq!(png[25], 6, "truecolor with alpha");
+    let back = imageio_decode(&png);
+    for (i, (a, b)) in translucent.data.iter().zip(&back.data).enumerate() {
+        assert!(a.abs_diff(*b) <= 1, "byte {i}: {a} wrote, {b} read");
+    }
+    assert_eq!(
+        encode_png(&translucent).unwrap(),
+        png,
+        "the same bytes again"
+    );
 }

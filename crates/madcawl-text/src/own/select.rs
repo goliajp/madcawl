@@ -137,6 +137,11 @@ impl Fonts {
         }
     }
 
+    /// Whether any face added is of `family`.
+    pub fn has_family(&self, family: &str) -> bool {
+        self.faces.iter().any(|f| f.in_family(family))
+    }
+
     /// The face of `family` closest to `weight` and `italic`; the first added among equally close ones.
     pub(crate) fn match_family(&self, family: &str, weight: f32, italic: bool) -> Option<FaceId> {
         let mut best: Option<(FaceId, (u16, u8, u8, f32))> = None;

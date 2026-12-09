@@ -54,6 +54,7 @@ fn nanos(secs: i64, nsec: i64) -> i128 {
 }
 
 /// The file systems whose change times an identity may rest on.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn keeps_change_time(flags: u32, kind: &[u8]) -> bool {
     const MNT_LOCAL: u32 = 0x1000;
     let name = kind.split(|&b| b == 0).next().unwrap_or(&[]);

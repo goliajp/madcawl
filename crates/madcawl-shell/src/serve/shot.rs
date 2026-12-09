@@ -151,7 +151,7 @@ impl Page {
             false => Vec::new(),
             true => self.marked(area)?,
         };
-        let (bm, [layout, paint, raster]) = self.draw(area, req.scale, &marks);
+        let (bm, drawn, [layout, paint, raster]) = self.draw(area, req.scale, &marks);
         let t = Instant::now();
         let png = encode_png(&bm).map_err(|e| e.to_string())?;
         Ok(Taken {
@@ -160,7 +160,7 @@ impl Page {
             height: bm.height,
             area,
             cut,
-            marks,
+            marks: marks.into_iter().take(drawn).collect(),
             times: [
                 ("layout", layout),
                 ("paint", paint),
@@ -188,9 +188,9 @@ impl Page {
             .1)
     }
 
-    /// `area` drawn at `scale` with `marks` over it, and how long the
-    /// layout, the paint and the raster took.
-    fn draw(&self, area: RectF, scale: f32, marks: &[Marked]) -> (Bitmap, [Duration; 3]) {
+    /// `area` drawn at `scale` with `marks` over it, how many of them were
+    /// drawn, and how long the layout, the paint and the raster took.
+    fn draw(&self, area: RectF, scale: f32, marks: &[Marked]) -> (Bitmap, usize, [Duration; 3]) {
         let t = Instant::now();
         let mut layout = Layout::new(&self.doc.dom, &self.doc.styles, self.width, self.height);
         layout.fragments();
@@ -208,8 +208,8 @@ impl Page {
                 label: m.reference.clone(),
             })
             .collect();
-        r.draw_marks(&mut bm, &drawn);
-        (bm, [t_layout, t_paint, t.elapsed()])
+        let n = r.draw_marks(&mut bm, &drawn, &mut layout.shaper().fonts);
+        (bm, n, [t_layout, t_paint, t.elapsed()])
     }
 }
 

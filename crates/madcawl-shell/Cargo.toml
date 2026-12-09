@@ -15,19 +15,28 @@ workspace = true
 name = "madcawl-shell"
 path = "src/main.rs"
 
+[features]
+# the own faces and raster instead of CoreText and CoreGraphics on macOS, with only the commands that read
+# and draw; the only build elsewhere
+own = ["madcawl-paint/own"]
+
 [dependencies]
-madcawl-agent = { path = "../madcawl-agent" }
 madcawl-css = { path = "../madcawl-css" }
 madcawl-dom = { path = "../madcawl-dom" }
-madcawl-form = { path = "../madcawl-form" }
 madcawl-html = { path = "../madcawl-html" }
 madcawl-layout = { path = "../madcawl-layout" }
-madcawl-net = { path = "../madcawl-net" }
-madcawl-netd = { path = "../madcawl-netd" }
 madcawl-paint = { path = "../madcawl-paint" }
 madcawl-str = { path = "../madcawl-str" }
+madcawl-text = { path = "../madcawl-text" }
 madcawl-wire = { path = "../madcawl-wire" }
 
-[dev-dependencies]
+# serving and fetching, which go through the system's frameworks
+[target.'cfg(target_os = "macos")'.dependencies]
+madcawl-agent = { path = "../madcawl-agent" }
+madcawl-form = { path = "../madcawl-form" }
+madcawl-net = { path = "../madcawl-net" }
+madcawl-netd = { path = "../madcawl-netd" }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
 madcawl-compositor = { path = "../madcawl-compositor" }
 madcawl-mcp = { path = "../madcawl-mcp" }

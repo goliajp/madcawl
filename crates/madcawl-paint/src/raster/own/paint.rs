@@ -169,24 +169,71 @@ fn cut(pts: &[(f32, f32)], axis: usize, at: f32, keep_above: bool) -> Vec<(f32, 
     out
 }
 
+impl<'a, 'c> Painter<'a, 'c> {
+    /// A painter of `r`'s view into `canvas`, clipped to the canvas.
+    pub fn new(r: &Raster, canvas: &'a mut Canvas<'c>) -> Self {
+        assert!(
+            canvas.stride >= canvas.width * 4 && canvas.data.len() >= canvas.stride * canvas.height
+        );
+        let clip = Bounds {
+            x0: 0.0,
+            y0: 0.0,
+            x1: canvas.width as f32,
+            y1: canvas.height as f32,
+        };
+        Painter {
+            canvas,
+            view: r.view,
+            scale: r.scale.max(0.01),
+            clip,
+        }
+    }
+}
+
+/// Glyph coverage masks kept for one draw, by face, glyph, device size and quarter-pixel pen offset.
+#[derive(Default)]
+pub(super) struct Masks(HashMap<(FaceId, u16, u32, u8), Coverage>);
+
+impl Masks {
+    /// Draws glyph `id` of `face` at `size` device px in `c`, its pen at `(x, y)` in CSS px on the page.
+    #[allow(clippy::too_many_arguments)]
+    pub fn glyph(
+        &mut self,
+        p: &mut Painter,
+        fonts: &mut Fonts,
+        face: FaceId,
+        size: f32,
+        id: u16,
+        (x, y): (f32, f32),
+        c: Rgba,
+    ) {
+        let (x, y) = p.device(x, y);
+        // the pen at a quarter pixel across, its baseline on a whole pixel
+        let quarters = (x * 4.0 + 0.5).floor();
+        let whole_x = (quarters / 4.0).floor();
+        let q = (quarters - whole_x * 4.0) as u8;
+        let base = (y + 0.5).floor() as i64;
+        if self.0.len() >= MASKS {
+            self.0.clear();
+        }
+        let m = self
+            .0
+            .entry((face, id, size.to_bits(), q))
+            .or_insert_with(|| {
+                let mut m = Coverage::default();
+                // a glyph that cannot be drawn draws nothing, as with CoreText
+                fonts.coverage(face, id, size, q as f32 / 4.0, &mut m);
+                m
+            });
+        p.mask(m, whole_x as i64 + m.left as i64, base - m.top as i64, c);
+    }
+}
+
 pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &mut Canvas) {
-    assert!(
-        canvas.stride >= canvas.width * 4 && canvas.data.len() >= canvas.stride * canvas.height
-    );
-    let whole = Bounds {
-        x0: 0.0,
-        y0: 0.0,
-        x1: canvas.width as f32,
-        y1: canvas.height as f32,
-    };
-    let mut p = Painter {
-        canvas,
-        view: r.view,
-        scale: r.scale.max(0.01),
-        clip: whole,
-    };
+    let mut p = Painter::new(r, canvas);
+    let whole = p.clip;
     p.rect(r.view, list.canvas);
-    let mut masks: HashMap<(FaceId, u16, u32, u8), Coverage> = HashMap::new();
+    let mut masks = Masks::default();
     let mut scratch = Coverage::default();
     for e in &list.entries {
         if !e.bounds.intersects(&r.view) {
@@ -228,29 +275,7 @@ pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &m
             } => {
                 let size = p.px(*size);
                 for g in &list.glyphs[glyphs.start as usize..glyphs.end as usize] {
-                    let (x, y) = p.device(g.x, g.y);
-                    // the pen at a quarter pixel across, its baseline on a whole pixel
-                    let quarters = (x * 4.0 + 0.5).floor();
-                    let whole_x = (quarters / 4.0).floor();
-                    let q = (quarters - whole_x * 4.0) as u8;
-                    let base = (y + 0.5).floor() as i64;
-                    if masks.len() >= MASKS {
-                        masks.clear();
-                    }
-                    let m = masks
-                        .entry((*face, g.id, size.to_bits(), q))
-                        .or_insert_with(|| {
-                            let mut c = Coverage::default();
-                            // a glyph that cannot be drawn draws nothing, as with CoreText
-                            fonts.coverage(*face, g.id, size, q as f32 / 4.0, &mut c);
-                            c
-                        });
-                    p.mask(
-                        m,
-                        whole_x as i64 + m.left as i64,
-                        base - m.top as i64,
-                        *color,
-                    );
+                    masks.glyph(&mut p, fonts, *face, size, g.id, (g.x, g.y), *color);
                 }
             }
         }

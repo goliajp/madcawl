@@ -2,6 +2,9 @@
 //! root is read from below `--root`, and a missing page is an error, one result line per case. Fuzzy
 //! allowances and several references are judged as wptrunner judges them, in an 800px wide viewport.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 

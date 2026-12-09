@@ -5,6 +5,9 @@
 //! the pointer's shape follows what it is over; a drag selects text that
 //! a copy returns.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod display_end;
 
 use std::time::Duration;

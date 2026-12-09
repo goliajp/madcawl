@@ -3,11 +3,6 @@
 //! content can neither draw nor hide one. Where the marks and their labels go is decided here; each
 //! implementation draws them.
 
-#![cfg_attr(
-    any(not(target_os = "macos"), feature = "own"),
-    expect(dead_code, reason = "the own raster does not draw marks yet")
-)]
-
 use crate::list::{RectF, Rgba};
 
 /// An element to mark: its rectangle in CSS px on the page and the label to draw on it.

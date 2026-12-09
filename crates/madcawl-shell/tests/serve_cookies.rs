@@ -3,6 +3,9 @@
 //! across the session's pages, and is dropped when the session ends, so
 //! that the jars the host keeps never outnumber its sessions.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod act_site;
 
 use act_site::{Fixture, Mcp, act, page_of, path_arg, ref_on, site};

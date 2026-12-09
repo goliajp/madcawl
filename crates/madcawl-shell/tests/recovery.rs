@@ -5,6 +5,9 @@
 //! process, and a process that keeps ending is not started a fourth time
 //! within a minute.
 
+// serving, the agent tree and the reference tests are built only over CoreText and CoreGraphics
+#![cfg(all(target_os = "macos", not(feature = "own")))]
+
 mod isolate;
 
 use isolate::act_site::{Mcp, page_of, path_arg, site};

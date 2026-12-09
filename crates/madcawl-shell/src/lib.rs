@@ -7,15 +7,26 @@
 //! (`fetch`); and comparing reference test pages painted offscreen
 //! (`reftest`); and rendering a page whole to PNG, WebP and the boxes of
 //! its links and images, under limits a subprocess sets itself (`render`).
+//!
+//! Serving, fetching and the reference tests use the system's frameworks
+//! (the network stack, JavaScriptCore, CoreText's font registration) and
+//! are built only over CoreText and CoreGraphics on macOS; over the own
+//! faces and raster (the `own` feature, and always elsewhere) the host
+//! reads and draws, with the faces of the font files it is given
+//! (`faces`).
 
 pub mod audit;
+pub mod faces;
+#[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod fetch;
 pub mod limits;
 pub mod load;
 pub mod read;
+#[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod reftest;
 pub mod render;
 pub mod rusage;
+#[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod serve;
 pub mod sheet_files;
 pub mod shot;

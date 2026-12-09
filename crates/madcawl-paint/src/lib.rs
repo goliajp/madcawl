@@ -26,6 +26,9 @@ pub use list::{DisplayList, Entry, GlyphPos, Item, Line, RectF, Rgba};
 pub use raster::{Bitmap, Canvas, Mark, Raster};
 pub use webp::encode_webp;
 
+// ImageIO writes PNG for the CoreGraphics raster
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+use torajs_flate as _;
 #[cfg(all(target_os = "macos", not(feature = "own")))]
 const _: () = assert!(
     madcawl_text::CORE_TEXT,

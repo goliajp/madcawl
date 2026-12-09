@@ -23,6 +23,8 @@ madcawl-layout = { path = "../madcawl-layout" }
 madcawl-str = { path = "../madcawl-str" }
 madcawl-text = { path = "../madcawl-text" }
 madcawl-wire = { path = "../madcawl-wire" }
+# deflate for the own raster's PNG, the one the network stack inflates with
+torajs-flate = { path = "../../../torajs/crates/torajs-flate" }
 
 [dev-dependencies]
 madcawl-html = { path = "../madcawl-html" }

@@ -10,6 +10,9 @@
 //! <url> -o <file>` saves a page fetched over the network; `madcawl-shell
 //! render <file|-> -o <prefix>` paints the whole page at a width,
 //! trimmed, to PNG and WebP with a JSON list of its link and image boxes.
+//! Built over the own faces and raster (the `own` feature, and always
+//! off macOS) it has the commands that need no system framework: read,
+//! audit, shot and render, the last two with `--fonts <dir>`.
 
 use std::io::{Read as _, Write as _};
 use std::path::Path;
@@ -19,7 +22,9 @@ use std::time::{Duration, Instant};
 use madcawl_dom::{Dom, NodeKind};
 use madcawl_html::Encoding;
 use madcawl_shell::load::{self, Sheets};
-use madcawl_shell::{Read, Shown, audit, read, reftest, render, rusage, serve, shot};
+use madcawl_shell::{Read, Shown, audit, read, render, rusage, shot};
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+use madcawl_shell::{reftest, serve};
 
 // counts the bytes held, for `render --max-mem`
 #[global_allocator]
@@ -28,7 +33,10 @@ static ALLOC: madcawl_shell::limits::Counted = madcawl_shell::limits::Counted;
 const USAGE: &str = "usage: madcawl-shell read <file|-> [--charset <label>] [--stats <file>]
        madcawl-shell audit <file|-> [--charset <label>]
        madcawl-shell shot <file|-> -o <out.png> [--charset <label>] [--scale 1|2] [--full]
-       madcawl-shell reftest [--root <dir>] [--font <file>]... [--hashes <file>] < cases
+       ";
+#[cfg(all(target_os = "macos", not(feature = "own")))]
+const USAGE_SYSTEM: &str =
+    "madcawl-shell reftest [--root <dir>] [--font <file>]... [--hashes <file>] < cases
        madcawl-shell fetch <url> -o <file>
        ";
 
@@ -38,9 +46,6 @@ struct Args<'a> {
     path: &'a str,
     charset: Option<Encoding>,
     stats: Option<&'a str>,
-    out: Option<&'a str>,
-    scale: f32,
-    full: bool,
 }
 
 fn parse_args<'a>(args: &[&'a str]) -> Option<Args<'a>> {
@@ -52,27 +57,17 @@ fn parse_args<'a>(args: &[&'a str]) -> Option<Args<'a>> {
         path,
         charset: None,
         stats: None,
-        out: None,
-        scale: 2.0,
-        full: false,
     };
     let mut rest = rest.iter();
     while let Some(&opt) = rest.next() {
-        if opt == "--full" && *cmd == "shot" {
-            a.full = true;
-            continue;
-        }
         let v = *rest.next()?;
         match opt {
             "--charset" => a.charset = Some(Encoding::for_label(v.as_bytes())?),
             "--stats" if *cmd == "read" => a.stats = Some(v),
-            "-o" if *cmd == "shot" => a.out = Some(v),
-            "--scale" if *cmd == "shot" && matches!(v, "1" | "2") => a.scale = v.parse().ok()?,
             _ => return None,
         }
     }
-    let ok = matches!(*cmd, "read" | "audit") || *cmd == "shot" && a.out.is_some();
-    ok.then_some(a)
+    matches!(*cmd, "read" | "audit").then_some(a)
 }
 
 struct Run {
@@ -234,24 +229,16 @@ fn cmd_audit(a: &Args) -> std::io::Result<bool> {
     })
 }
 
-fn cmd_shot(a: &Args) -> std::io::Result<()> {
-    let bytes = input(a.path)?;
-    let base = (a.path != "-").then(|| Path::new(a.path).parent().unwrap_or(Path::new(".")));
-    let o = shot::Options {
-        scale: a.scale,
-        full: a.full,
-    };
-    let out = Path::new(a.out.unwrap_or("out.png"));
-    let e = shot::command(&bytes, base, a.charset, out, o)?;
-    std::io::stderr().write_all(e.as_bytes())
-}
-
 fn usage() -> ExitCode {
-    eprintln!("{USAGE}{}{}", render::USAGE, serve::USAGE);
+    #[cfg(all(target_os = "macos", not(feature = "own")))]
+    eprintln!("{USAGE}{USAGE_SYSTEM}{}{}", render::USAGE, serve::USAGE);
+    #[cfg(any(not(target_os = "macos"), feature = "own"))]
+    eprintln!("{USAGE}{}{}", render::USAGE, madcawl_shell::faces::USAGE);
     ExitCode::from(2)
 }
 
 /// The exit code of a command that ran: a failure with its error printed.
+#[cfg(all(target_os = "macos", not(feature = "own")))]
 fn finished<E: std::fmt::Display>(r: Result<(), E>) -> ExitCode {
     match r {
         Ok(()) => ExitCode::SUCCESS,
@@ -266,21 +253,27 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
+        ["render", rest @ ..] => return render::main(rest),
+        ["shot", rest @ ..] => return shot::main(rest).unwrap_or_else(usage),
+        #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["--serve", rest @ ..] => {
             return match serve::parse_args(rest) {
                 Some(c) => finished(serve::Server::bind(c).and_then(serve::Server::run)),
                 None => usage(),
             };
         }
+        #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["--netd", rest @ ..] => return serve::netproc::child_main(rest),
+        #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["--content", rest @ ..] => return serve::content::child_main(rest),
+        #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["reftest", rest @ ..] => {
             return match reftest::command(rest) {
                 Err(None) => usage(),
                 r => finished(r.map_err(Option::unwrap_or_default)),
             };
         }
-        ["render", rest @ ..] => return render::main(rest),
+        #[cfg(all(target_os = "macos", not(feature = "own")))]
         ["fetch", url, "-o", out] => return finished(madcawl_shell::fetch::command(url, out)),
         _ => {}
     }
@@ -289,7 +282,6 @@ fn main() -> ExitCode {
     };
     let done = match a.cmd {
         "read" => cmd_read(&a).map(|_| true),
-        "shot" => cmd_shot(&a).map(|_| true),
         _ => cmd_audit(&a),
     };
     match done {
