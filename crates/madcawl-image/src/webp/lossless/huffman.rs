@@ -123,6 +123,13 @@ impl Code {
         Code::new(lens)
     }
 
+    /// The bytes the code holds, its tables included.
+    pub(crate) fn bytes(&self) -> usize {
+        size_of::<Code>()
+            + self.root.len() * size_of::<u32>()
+            + self.sorted.len() * size_of::<u16>()
+    }
+
     pub(crate) fn decode(&self, br: &mut Bits) -> Result<u16, Error> {
         if let Some(s) = self.single {
             return Ok(s);

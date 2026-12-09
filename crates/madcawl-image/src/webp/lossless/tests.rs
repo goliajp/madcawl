@@ -1,6 +1,6 @@
 use super::bits::Bits;
 use super::huffman::Code;
-use super::DIST_CODES;
+use super::{DIST_CODES, read_groups};
 use crate::Error;
 
 // values written least significant bit first, as VP8L reads them
@@ -43,4 +43,25 @@ fn simple_code_symbols_past_the_alphabet_are_dropped() {
         Code::read(&mut br, DIST_CODES, &mut lens).err(),
         Some(Error::Malformed)
     );
+}
+
+#[test]
+fn kept_groups_must_fit_the_table_budget() {
+    // three groups of five one-symbol codes: simple, one symbol, one-bit symbol 0
+    let one = [(1, 1), (0, 1), (0, 1), (0, 1)];
+    let fields: Vec<(u32, u32)> = one.iter().copied().cycle().take(4 * 5 * 3).collect();
+    let data = pack(&fields);
+    let group = 5 * size_of::<Code>();
+    let mut br = Bits::new(&data);
+    let groups = read_groups(&mut br, &[0, 1, 2], 3, 0, 3 * group).expect("fits");
+    assert_eq!(groups.len(), 3);
+    let mut br = Bits::new(&data);
+    assert_eq!(
+        read_groups(&mut br, &[0, 1, 2], 3, 0, 3 * group - 1).err(),
+        Some(Error::TooLarge)
+    );
+    // a group the entropy image never uses costs nothing
+    let mut br = Bits::new(&data);
+    let groups = read_groups(&mut br, &[0, u32::MAX, 1], 2, 0, 2 * group).expect("fits");
+    assert_eq!(groups.len(), 2);
 }

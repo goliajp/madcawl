@@ -15,6 +15,11 @@ const LITERALS: usize = 256;
 const LENGTH_CODES: usize = 24;
 const DIST_CODES: usize = 40;
 const MAX_CACHE_BITS: u32 = 11;
+/// The bytes the prefix-code tables of one image may take: a floor that every encoder's output fits
+/// in (a group's tables are at most about 12 KB, and cwebp makes at most 2600 groups), plus some per
+/// pixel, so a crafted file cannot claim gigabytes of tables for a small image.
+const TABLE_FLOOR: usize = 32 << 20;
+const TABLE_PER_PIXEL: usize = 1;
 
 /// Distance codes 1 to 120 name nearby pixels: `dy << 4 | (8 - dx)`.
 const CODE_TO_PLANE: [u8; 120] = [
@@ -123,15 +128,33 @@ pub(crate) fn coded(br: &mut Bits, w: usize, h: usize, top: bool) -> Result<Vec<
     } else {
         0
     };
-    let mut groups = Vec::with_capacity(used as usize);
+    let budget = TABLE_FLOOR + TABLE_PER_PIXEL * w * h;
+    let groups = read_groups(br, &map, used as usize, cache_size, budget)?;
+    pixels(br, w, h, &groups, &meta, cache_bits)
+}
+
+// every group is read, but only the used ones are kept, and their tables must fit in `budget` bytes
+fn read_groups(
+    br: &mut Bits,
+    map: &[u32],
+    used: usize,
+    cache_size: usize,
+    budget: usize,
+) -> Result<Vec<Group>, Error> {
+    let mut groups = Vec::with_capacity(used);
     let mut lens = Vec::new();
-    for &m in &map {
+    let mut spent = 0usize;
+    for &m in map {
         let g = Group::read(br, cache_size, &mut lens)?;
         if m != u32::MAX {
+            spent += g.bytes();
+            if spent > budget {
+                return Err(Error::TooLarge);
+            }
             groups.push(g);
         }
     }
-    pixels(br, w, h, &groups, &meta, cache_bits)
+    Ok(groups)
 }
 
 struct Meta {
@@ -149,6 +172,13 @@ struct Group {
 }
 
 impl Group {
+    fn bytes(&self) -> usize {
+        [&self.green, &self.red, &self.blue, &self.alpha, &self.dist]
+            .iter()
+            .map(|c| c.bytes())
+            .sum()
+    }
+
     fn read(br: &mut Bits, cache_size: usize, lens: &mut Vec<u8>) -> Result<Group, Error> {
         Ok(Group {
             green: Code::read(br, LITERALS + LENGTH_CODES + cache_size, lens)?,
