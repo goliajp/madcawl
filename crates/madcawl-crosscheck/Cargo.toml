@@ -1,0 +1,28 @@
+[package]
+name = "madcawl-crosscheck"
+description = "The same pages painted by two implementations of text and raster (madcawl's own and CoreText / CoreGraphics), their boxes, pixels and text coverage compared page by page"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "madcawl-crosscheck"
+path = "src/main.rs"
+
+[features]
+# dump with madcawl's own faces and raster instead of CoreText and CoreGraphics
+own = ["madcawl-paint/own"]
+
+[dependencies]
+madcawl-css = { path = "../madcawl-css" }
+madcawl-dom = { path = "../madcawl-dom" }
+madcawl-html = { path = "../madcawl-html" }
+madcawl-layout = { path = "../madcawl-layout" }
+madcawl-paint = { path = "../madcawl-paint" }
+madcawl-text = { path = "../madcawl-text" }

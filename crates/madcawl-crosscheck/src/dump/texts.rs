@@ -1,0 +1,217 @@
+//! The fragments of a page in tree order, and what each text run holds of its paragraph's text: found as
+//! painting finds a run's glyphs, by taking its node's segments while their advances fill its width.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use madcawl_layout::tree::{Kind as BoxKind, NONE as NO_BOX};
+use madcawl_layout::{Au, FragKind, Fragment, InlineText, Layout, Point};
+use madcawl_text::Kind as SegKind;
+
+use crate::model::{Kind, NONE, Para, Rec};
+
+/// The shaped text of the page's paragraphs, and how far each text node's runs have got, to find the
+/// segments each text run holds as painting does.
+pub(super) struct Texts {
+    // text node to its paragraph (the box its inline formatting context is of)
+    para_of: HashMap<u32, u32>,
+    contexts: HashMap<u32, InlineText>,
+    // text node to (item, next segment)
+    cursor: HashMap<u32, (usize, usize)>,
+}
+
+fn context_root(tree: &madcawl_layout::BoxTree, mut b: u32) -> u32 {
+    loop {
+        let p = tree.get(b).parent;
+        if p == NO_BOX || tree.get(p).kind != BoxKind::Inline {
+            return p;
+        }
+        b = p;
+    }
+}
+
+impl Texts {
+    pub(super) fn new(layout: &mut Layout) -> Texts {
+        let tree = layout.boxes();
+        let mut para_of = HashMap::new();
+        for b in 0..tree.len() as u32 {
+            if tree.get(b).kind != BoxKind::Text {
+                continue;
+            }
+            let root = context_root(tree, b);
+            if root != NO_BOX {
+                para_of.entry(tree.get(b).node.index()).or_insert(root);
+            }
+        }
+        let mut roots: Vec<u32> = para_of.values().copied().collect();
+        roots.sort_unstable();
+        roots.dedup();
+        let mut contexts = HashMap::new();
+        for r in roots {
+            if let Some(t) = layout.inline_text(r) {
+                contexts.insert(r, t);
+            }
+        }
+        Texts {
+            para_of,
+            contexts,
+            cursor: HashMap::new(),
+        }
+    }
+
+    // each paragraph's faces and a hash of its (face, glyph) sequence, by paragraph
+    pub(super) fn paras(&self, layout: &mut Layout) -> Vec<Para> {
+        let fonts = &layout.shaper().fonts;
+        let mut ids: Vec<u32> = self.contexts.keys().copied().collect();
+        ids.sort_unstable();
+        let mut out = Vec::new();
+        for id in ids {
+            let t = &self.contexts[&id];
+            let (mut faces, mut hash) = (Vec::<String>::new(), Fnv::new());
+            for g in t
+                .segs
+                .iter()
+                .filter_map(|s| s.glyphs.as_ref())
+                .flat_map(|s| s.glyphs.iter())
+            {
+                let name = fonts.postscript_name(g.face);
+                if !faces.iter().any(|f| f == name) {
+                    faces.push(name.to_owned());
+                }
+                hash.add(name.as_bytes());
+                hash.add(&g.id.to_le_bytes());
+            }
+            if faces.is_empty() {
+                continue;
+            }
+            out.push(Para {
+                id,
+                faces: faces.join(","),
+                glyphs: hash.0,
+            });
+        }
+        out
+    }
+
+    // each paragraph as a line: its number, its text, and its glyphs as `face:id`, the face written when
+    // it changes
+    pub(super) fn listing(&self, layout: &mut Layout) -> Vec<String> {
+        let fonts = &layout.shaper().fonts;
+        let mut ids: Vec<u32> = self.contexts.keys().copied().collect();
+        ids.sort_unstable();
+        let mut out = Vec::new();
+        for id in ids {
+            let t = &self.contexts[&id];
+            let text: String = char::decode_utf16(t.text.iter().copied())
+                .map(|c| c.unwrap_or('\u{fffd}'))
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect();
+            let mut line = format!("{id}\t{text}\t");
+            let mut last = None;
+            for g in t
+                .segs
+                .iter()
+                .filter_map(|s| s.glyphs.as_ref())
+                .flat_map(|s| s.glyphs.iter())
+            {
+                if last != Some(g.face) {
+                    line.push_str(fonts.postscript_name(g.face));
+                    line.push(':');
+                    last = Some(g.face);
+                }
+                line.push_str(&g.id.to_string());
+                line.push(' ');
+            }
+            out.push(line);
+        }
+        out
+    }
+
+    // the paragraph of text node `node`, and the segments its next run of `width` takes
+    fn run(&mut self, node: u32, width: Au) -> (u32, (u32, u32)) {
+        let Some(&para) = self.para_of.get(&node) else {
+            return (NONE, (0, 0));
+        };
+        let Some(t) = self.contexts.get(&para) else {
+            return (para, (0, 0));
+        };
+        let Some((item, mut k)) = self.cursor.get(&node).copied().or_else(|| {
+            let i = t.items.iter().position(|it| it.node.index() == node)?;
+            Some((i, t.items[i].first_seg))
+        }) else {
+            return (para, (0, 0));
+        };
+        let mine = |k: usize| t.segs.get(k).is_some_and(|s| s.item == Some(item));
+        // as painting does: a later run starts where a line did, past spaces hung at the last line's end
+        if k != t.items[item].first_seg {
+            while mine(k) && t.segs[k].kind == SegKind::Space {
+                k += 1;
+            }
+        }
+        let (start, mut used) = (k, Au::ZERO);
+        while mine(k) && used + t.segs[k].adv <= width {
+            if t.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
+                break;
+            }
+            used += t.segs[k].adv;
+            k += 1;
+        }
+        self.cursor.insert(node, (item, k));
+        (para, (start as u32, (k - start) as u32))
+    }
+}
+
+struct Fnv(u64);
+
+impl Fnv {
+    fn new() -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325)
+    }
+    fn add(&mut self, b: &[u8]) {
+        for &x in b {
+            self.0 ^= u64::from(x);
+            self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+// `frag` (at `at` on the page) and the fragments below it into `out`, parents first; the paragraph of the
+// first text run met, which a line box takes as its own
+pub(super) fn walk(
+    frag: &Arc<Fragment>,
+    at: Point,
+    depth: u16,
+    texts: &mut Texts,
+    out: &mut Vec<Rec>,
+) -> u32 {
+    let kind = match frag.kind {
+        FragKind::Box => Kind::Box,
+        FragKind::Line => Kind::Line,
+        FragKind::Text => Kind::Text,
+    };
+    let node = frag.node.map_or(NONE, |n| n.index());
+    let (mut para, segs) = if kind == Kind::Text && node != NONE {
+        texts.run(node, frag.size.w)
+    } else {
+        (NONE, (0, 0))
+    };
+    let at_rec = out.len();
+    out.push(Rec {
+        kind,
+        depth,
+        node,
+        para,
+        segs,
+        rect: [at.x.px(), at.y.px(), frag.size.w.px(), frag.size.h.px()],
+    });
+    for c in frag.children.iter() {
+        let p = walk(&c.frag, at + c.offset, depth.saturating_add(1), texts, out);
+        if para == NONE {
+            para = p;
+        }
+    }
+    if kind == Kind::Line {
+        out[at_rec].para = para;
+    }
+    para
+}
