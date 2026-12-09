@@ -23,6 +23,10 @@
 //! process only, as the suites expect their test fonts installed. A
 //! `.xht` or `.xhtml` file gets what an XML parser would change in it
 //! first, as far as `xhtml` goes; there is no XML parser.
+//!
+//! `--hashes <file>` writes a line to that file for every page painted:
+//! its path, its size in device pixels and an FNV-1a hash of its
+//! pixels, so two builds can be shown to paint the same pictures.
 
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
@@ -117,6 +121,44 @@ pub fn render(path: &Path, root: Option<&Path>) -> std::io::Result<Bitmap> {
     Ok(Raster { view, scale: 1.0 }.draw(&list, &mut layout.shaper().fonts))
 }
 
+/// The FNV-1a 64-bit hash of `b`'s size and pixels.
+pub fn bitmap_hash(b: &Bitmap) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let size = [b.width as u64, b.height as u64];
+    for byte in size
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .chain(b.data.iter().copied())
+    {
+        h ^= u64::from(byte);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// Paints pages for the cases, writing each picture's hash where asked.
+struct Painter<'r, 'h> {
+    root: Option<&'r Path>,
+    hashes: Option<&'h mut dyn Write>,
+}
+
+impl Painter<'_, '_> {
+    fn paint(&mut self, path: &Path) -> std::io::Result<Bitmap> {
+        let b = render(path, self.root)?;
+        if let Some(out) = self.hashes.as_mut() {
+            writeln!(
+                out,
+                "{}\t{}x{}\t{:016x}",
+                path.display(),
+                b.width,
+                b.height,
+                bitmap_hash(&b)
+            )?;
+        }
+        Ok(b)
+    }
+}
+
 /// `p` with `.` and `..` resolved as written, links not looked at.
 fn lexical(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();
@@ -137,24 +179,44 @@ fn within(p: &Path, root: &Path) -> bool {
     lexical(p).starts_with(lexical(root))
 }
 
-/// The command: `[--root <dir>] [--font <file>]...`, cases on stdin,
-/// results on stdout. Err(None) for arguments it does not take.
+/// The command: `[--root <dir>] [--font <file>]... [--hashes <file>]`,
+/// cases on stdin, results on stdout. Err(None) for arguments it does
+/// not take.
 pub fn command(args: &[&str]) -> Result<(), Option<String>> {
     let mut root = None;
+    let mut hashes = None;
     let mut it = args.iter();
     while let Some(&opt) = it.next() {
         match (opt, it.next()) {
             ("--root", Some(&d)) => root = Some(Path::new(d)),
+            ("--hashes", Some(&f)) => {
+                let file = std::fs::File::create(f).map_err(|e| Some(format!("{f}: {e}")))?;
+                hashes = Some(std::io::BufWriter::new(file));
+            }
             ("--font", Some(&f)) if register_font(Path::new(f)) => {}
             ("--font", Some(f)) => return Err(Some(format!("cannot register the font {f}"))),
             _ => return Err(None),
         }
     }
-    run(std::io::stdin().lock(), std::io::stdout().lock(), root).map_err(|e| Some(e.to_string()))
+    let r = run(
+        std::io::stdin().lock(),
+        std::io::stdout().lock(),
+        root,
+        hashes.as_mut().map(|h| h as &mut dyn Write),
+    );
+    r.and_then(|()| hashes.map_or(Ok(()), |mut h| h.flush()))
+        .map_err(|e| Some(e.to_string()))
 }
 
-/// Runs the cases read from `input`, a result line each to `out`.
-pub fn run(input: impl BufRead, mut out: impl Write, root: Option<&Path>) -> std::io::Result<()> {
+/// Runs the cases read from `input`, a result line each to `out`, and a
+/// line for each page painted to `hashes`.
+pub fn run(
+    input: impl BufRead,
+    mut out: impl Write,
+    root: Option<&Path>,
+    hashes: Option<&mut dyn Write>,
+) -> std::io::Result<()> {
+    let mut painter = Painter { root, hashes };
     let mut kept: HashMap<PathBuf, Bitmap> = HashMap::new();
     for line in input.lines() {
         let line = line?;
@@ -169,7 +231,7 @@ pub fn run(input: impl BufRead, mut out: impl Write, root: Option<&Path>) -> std
             continue;
         };
         let t = Instant::now();
-        let r = judge(&c, root, &mut kept);
+        let r = judge(&c, &mut painter, &mut kept);
         let ms = t.elapsed().as_secs_f64() * 1e3;
         match r {
             Ok((ok, n, max, flat)) => {
@@ -196,13 +258,13 @@ pub fn uniform(b: &Bitmap) -> bool {
 fn picture<'k>(
     kept: &'k mut HashMap<PathBuf, Bitmap>,
     path: &Path,
-    root: Option<&Path>,
+    painter: &mut Painter<'_, '_>,
 ) -> std::io::Result<&'k Bitmap> {
     if !kept.contains_key(path) {
         if kept.len() >= KEPT {
             kept.clear();
         }
-        kept.insert(path.to_path_buf(), render(path, root)?);
+        kept.insert(path.to_path_buf(), painter.paint(path)?);
     }
     Ok(&kept[path])
 }
@@ -213,14 +275,14 @@ fn diff(
     kept: &mut HashMap<PathBuf, Bitmap>,
     a: &Path,
     b: &Path,
-    root: Option<&Path>,
+    painter: &mut Painter<'_, '_>,
 ) -> std::io::Result<(u64, u8)> {
     for p in [a, b] {
         if !kept.contains_key(p) {
             if kept.len() >= KEPT {
                 kept.retain(|k, _| k == a || k == b);
             }
-            kept.insert(p.to_path_buf(), render(p, root)?);
+            kept.insert(p.to_path_buf(), painter.paint(p)?);
         }
     }
     Ok(compare(&kept[a], &kept[b]))
@@ -231,10 +293,10 @@ fn diff(
 /// comparison reached is not painted, and no pair is compared twice.
 fn judge(
     c: &Case,
-    root: Option<&Path>,
+    painter: &mut Painter<'_, '_>,
     kept: &mut HashMap<PathBuf, Bitmap>,
 ) -> std::io::Result<(bool, u64, u8, bool)> {
-    let test = render(&c.test, root)?;
+    let test = painter.paint(&c.test)?;
     let flat = uniform(&test);
     let must: Vec<bool> = c.refs.iter().map(|(m, _)| *m).collect();
     let mut seen: HashMap<(Pic, Pic), (u64, u8)> = HashMap::new();
@@ -247,8 +309,8 @@ fn judge(
             return Ok(d);
         }
         let d = match key {
-            (Pic::Test, Pic::Ref(i)) => compare(&test, picture(kept, &c.refs[i].1, root)?),
-            (Pic::Ref(i), Pic::Ref(j)) => diff(kept, &c.refs[i].1, &c.refs[j].1, root)?,
+            (Pic::Test, Pic::Ref(i)) => compare(&test, picture(kept, &c.refs[i].1, painter)?),
+            (Pic::Ref(i), Pic::Ref(j)) => diff(kept, &c.refs[i].1, &c.refs[j].1, painter)?,
             (_, Pic::Test) => unreachable!("the test page is never compared with itself"),
         };
         seen.insert(key, d);
