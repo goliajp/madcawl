@@ -275,3 +275,49 @@ fn a_self_referencing_composite_stops() {
     };
     assert!(!g.outline(1, &mut Path::default()));
 }
+
+#[derive(Default)]
+struct Count(u64);
+
+impl OutlineSink for Count {
+    fn move_to(&mut self, _: f32, _: f32) {
+        self.0 += 1;
+    }
+    fn line_to(&mut self, _: f32, _: f32) {
+        self.0 += 1;
+    }
+    fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {
+        self.0 += 1;
+    }
+    fn close(&mut self) {
+        self.0 += 1;
+    }
+}
+
+#[test]
+fn a_composite_of_a_many_point_glyph_draws_at_most_65536_points() {
+    // one contour of 65536 on-curve points at the origin: 256 flags each repeated 255 times, with no deltas,
+    // in about 520 bytes
+    let mut dense = Vec::new();
+    u16s(&mut dense, &[1, 0, 0, 0, 0, 65535, 0]);
+    for _ in 0..256 {
+        dense.extend([1 | 8 | 16 | 32, 255]);
+    }
+    let parts = vec![(1, 0, 0, 0); 1000];
+    let (glyf, loca) = glyf_loca(&[Vec::new(), dense, composite_glyph(&parts)]);
+    let g = super::glyf::Glyf {
+        glyf: super::Bytes(&glyf),
+        loca: super::Bytes(&loca),
+        long_loca: true,
+        num_glyphs: 3,
+    };
+    let mut c = Count::default();
+    assert!(g.outline(1, &mut c));
+    // a move, a line to each point after the first, the line back to the start and the close
+    assert_eq!(c.0, 65538);
+    // the composite draws its first component, and its second would pass the limit
+    let mut c = Count::default();
+    assert!(!g.outline(2, &mut c));
+    assert_eq!(c.0, 65538);
+}
+

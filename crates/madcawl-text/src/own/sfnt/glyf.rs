@@ -69,9 +69,18 @@ struct Point {
     on: bool,
 }
 
-// composite nesting and components visited for one outline: a malformed font cannot recurse without end
+// composite nesting, components visited and points drawn for one outline: a malformed font cannot recurse
+// without end, nor draw one small glyph of zero-delta repeated points a thousand times over
 const MAX_DEPTH: u8 = 8;
 const MAX_COMPONENTS: u32 = 1024;
+// as many as one simple glyph can have
+const MAX_POINTS: u32 = 65536;
+
+// what is left of one outline's limits, shared by the whole composite tree
+struct Budget {
+    components: u32,
+    points: u32,
+}
 const ON_CURVE: u8 = 1;
 const X_SHORT: u8 = 2;
 const Y_SHORT: u8 = 4;
@@ -110,10 +119,13 @@ impl<'a> Glyf<'a> {
         Some([d.i16(2)?, d.i16(4)?, d.i16(6)?, d.i16(8)?])
     }
 
-    /// Sends the outline of glyph `gid` to `sink`; false when the glyph data is malformed (the contours sent
-    /// before the fault stay sent).
+    /// Sends the outline of glyph `gid` to `sink`; false when the glyph data is malformed or the outline, its
+    /// components together, has more than 65536 points (the contours sent before the fault stay sent).
     pub fn outline(&self, gid: u16, sink: &mut dyn OutlineSink) -> bool {
-        let mut budget = MAX_COMPONENTS;
+        let mut budget = Budget {
+            components: MAX_COMPONENTS,
+            points: MAX_POINTS,
+        };
         let mut points = Vec::new();
         self.glyph(gid, &IDENTITY, 0, &mut budget, &mut points, sink)
             .is_some()
@@ -124,7 +136,7 @@ impl<'a> Glyf<'a> {
         gid: u16,
         xf: &Xf,
         depth: u8,
-        budget: &mut u32,
+        budget: &mut Budget,
         points: &mut Vec<Point>,
         sink: &mut dyn OutlineSink,
     ) -> Option<()> {
@@ -134,7 +146,7 @@ impl<'a> Glyf<'a> {
         }
         let contours = d.i16(0)?;
         if contours >= 0 {
-            simple(d, contours as usize, xf, points, sink)
+            simple(d, contours as usize, xf, budget, points, sink)
         } else {
             if depth >= MAX_DEPTH {
                 return None;
@@ -148,7 +160,7 @@ impl<'a> Glyf<'a> {
         d: Bytes,
         xf: &Xf,
         depth: u8,
-        budget: &mut u32,
+        budget: &mut Budget,
         points: &mut Vec<Point>,
         sink: &mut dyn OutlineSink,
     ) -> Option<()> {
@@ -162,7 +174,7 @@ impl<'a> Glyf<'a> {
         let f2 = |v: i16| v as f32 / 16384.0;
         let mut at = 10;
         loop {
-            *budget = budget.checked_sub(1)?;
+            budget.components = budget.components.checked_sub(1)?;
             let (flags, gid) = (d.u16(at)?, d.u16(at + 2)?);
             at += 4;
             let (dx, dy) = if flags & WORDS != 0 {
@@ -214,6 +226,7 @@ fn simple(
     d: Bytes,
     contours: usize,
     xf: &Xf,
+    budget: &mut Budget,
     points: &mut Vec<Point>,
     sink: &mut dyn OutlineSink,
 ) -> Option<()> {
@@ -222,6 +235,7 @@ fn simple(
     }
     let ends = d.slice(10, 2 * contours)?;
     let n = ends.u16(2 * (contours - 1))? as usize + 1;
+    budget.points = budget.points.checked_sub(n as u32)?;
     let instructions = d.u16(10 + 2 * contours)? as usize;
     let flags_at = 12 + 2 * contours + instructions;
     points.clear();
