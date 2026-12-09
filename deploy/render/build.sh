@@ -41,6 +41,13 @@ ctx=$(mktemp -d)
 trap 'rm -rf "${ctx:?}"' EXIT
 mkdir -p "$ctx/rootfs"
 cp "$bin" "$ctx/rootfs/madcawl-shell"
+# ldd also says "not a dynamic executable" of a Mach-O, a script or another architecture's ELF; only an ELF
+# for this host's machine may be taken as static
+elf() { od -An -tx1 -j "$2" -N "$3" "$1" | tr -d ' \n'; }
+if [ "$(elf "$bin" 0 4)" != 7f454c46 ] || [ "$(elf "$bin" 18 2)" != "$(elf /bin/sh 18 2)" ]; then
+  echo "build.sh: $bin is not an ELF executable for this host" >&2
+  exit 1
+fi
 if ! libs=$(ldd "$bin" 2>&1); then
   case $libs in
     *"not a dynamic executable"*) libs= ;;

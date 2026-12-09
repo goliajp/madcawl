@@ -34,9 +34,9 @@ cid=
 trap 'if [ -n "$cid" ]; then docker rm -f "$cid" > /dev/null; fi' EXIT
 trap 'exit 2' HUP INT TERM
 
-fonts=$(cd "$fonts" && pwd) || exit 2
+fonts=$(CDPATH='' cd -- "$fonts" && pwd) || exit 2
 mkdir "$out" || exit 2
-out=$(cd "$out" && pwd) || exit 2
+out=$(CDPATH='' cd -- "$out" && pwd) || exit 2
 mkdir "$out/host" "$out/box" "$out/limits" || exit 2
 chmod 0777 "$out/box" "$out/limits" || exit 2
 
@@ -101,7 +101,7 @@ if [ "$all" = 0 ] || [ "$same" != "$all" ]; then
   fail "$same of $all renders are the same inside and outside"
 fi
 
-# a page that takes far more than a second of CPU time and a few hundred MiB to lay out at width 320
+# a page that takes far more than a second of CPU time and more than a GiB to lay out at width 320
 long="$out/long.html"
 awk 'BEGIN { printf "<body>"; for (i = 0; i < 360000; i++) print "<p>some words <b>to lay</b> out <a href=#x>in lines</a> of text</p>" }' > "$long"
 
