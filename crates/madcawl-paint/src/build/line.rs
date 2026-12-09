@@ -117,6 +117,10 @@ impl Painter<'_, '_, '_> {
         let Some(size) = self.runs.run(self.layout, n, (x, y, frag.size.w), collapse) else {
             return;
         };
+        // text of font-size 0 draws nothing (CoreText would draw it at its default size)
+        if size <= 0.0 {
+            return;
+        }
         // glyphs reach past the content area by up to about their size
         let bounds = RectF {
             x: x - size,

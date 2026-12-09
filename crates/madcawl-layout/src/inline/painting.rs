@@ -32,8 +32,10 @@ pub struct TextSeg {
     pub item: Option<usize>,
     pub kind: SegKind,
     pub range: Range<usize>,
-    /// The advance line layout gives it
+    /// The advance line layout gives it; for a tab, the distance between tab stops
     pub adv: Au,
+    /// A preserved tab: a text run alone, as wide as to the next tab stop on its line
+    pub tab: bool,
     pub glyphs: Option<Arc<Shaped>>,
 }
 
@@ -45,17 +47,64 @@ pub struct InlineText {
     pub segs: Vec<TextSeg>,
 }
 
+impl InlineText {
+    /// The end (exclusive) of the segments of a text run of item `item` that starts at segment `start` and
+    /// is `width` wide, as line layout made the run: a preserved tab is a run alone, its advance depending
+    /// on where on its line it is; otherwise the item's segments up to a tab while their advances fit.
+    pub fn run_end(&self, item: usize, start: usize, width: Au) -> usize {
+        let mine = |k: usize| self.segs.get(k).is_some_and(|s| s.item == Some(item));
+        if mine(start) && self.segs[start].tab {
+            return start + 1;
+        }
+        let (mut k, mut used) = (start, Au::ZERO);
+        while mine(k) && !self.segs[k].tab && used + self.segs[k].adv <= width {
+            // a zero-width segment after a full run starts the next one
+            if self.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
+                break;
+            }
+            used += self.segs[k].adv;
+            k += 1;
+        }
+        k
+    }
+}
+
 impl Layout<'_> {
     /// The shaped text of the inline formatting context of block container box `root`; `None` when the box
     /// tree is not built or `root` lays out no lines.
     pub fn inline_text(&mut self, root: u32) -> Option<InlineText> {
-        let st = self.state.as_mut()?;
+        let st = self.state.as_ref()?;
         if root as usize >= st.tree.len()
             || !st.tree.get(root).kind.is_block_container()
             || !st.tree.has_inline_children(root)
         {
             return None;
         }
+        self.with_cx(|cx| {
+            let mut ifc = Ifc::default();
+            collect::collect(cx, root, &mut ifc);
+            let widths = vec![Au::ZERO; ifc.items.len()];
+            collect::shape(cx, root, &mut ifc, &widths);
+            read(cx, ifc)
+        })
+    }
+
+    /// The alternative text box `b` shows when it is an image (none loads), shaped as its box is sized by;
+    /// `None` when the box tree is not built or `b` shows none.
+    pub fn alt_text(&mut self, b: u32) -> Option<Arc<Shaped>> {
+        let st = self.state.as_ref()?;
+        if b as usize >= st.tree.len()
+            || !matches!(st.tree.get(b).kind, tree::Kind::Replaced { .. })
+        {
+            return None;
+        }
+        self.with_cx(|cx| crate::replaced::alt_text(cx, b))
+            .flatten()
+    }
+
+    // `f` over a context reading the built box tree and the layout caches, changing no layout result
+    fn with_cx<R>(&mut self, f: impl FnOnce(&mut Cx) -> R) -> Option<R> {
+        let st = self.state.as_mut()?;
         let mut cx = Cx {
             dom: self.dom,
             styles: self.styles,
@@ -75,11 +124,7 @@ impl Layout<'_> {
             measuring: false,
             inexact: 0,
         };
-        let mut ifc = Ifc::default();
-        collect::collect(&mut cx, root, &mut ifc);
-        let widths = vec![Au::ZERO; ifc.items.len()];
-        collect::shape(&mut cx, root, &mut ifc, &widths);
-        Some(read(&mut cx, ifc))
+        Some(f(&mut cx))
     }
 
     /// The fonts and shaping cache layout used; painting draws the glyphs it shaped with these faces.
@@ -117,6 +162,7 @@ fn read(cx: &mut Cx, ifc: Ifc) -> InlineText {
             kind: s.kind,
             range: s.range.clone(),
             adv: s.adv,
+            tab: s.tab > Au::ZERO,
             glyphs: shaped.get(k).and_then(|p| p.shaped.clone()),
         });
     }

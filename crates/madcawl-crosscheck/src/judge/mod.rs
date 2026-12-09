@@ -13,10 +13,17 @@
 //!
 //! A paragraph whose two sides do not use the same faces and glyph ids is excluded. A layout change at an
 //! excluded paragraph, or at one that breaks into lines differently, moves everything after it, so from
-//! the first such paragraph on nothing is compared: in A no fragment from it on in tree order (the
-//! fragments it lies in only by their position), in B and C no row below its top. A page fails a layer
-//! when anything compared fails; otherwise it is excluded from that layer when an excluded paragraph cut it
-//! short, and passes.
+//! the first such paragraph on nothing is compared: in A no fragment from it on in tree order (of the
+//! fragments it lies in, no right edge of one whose width its content decides and no bottom edge of one
+//! whose height it does), and before it no top or bottom edge of a fragment lying below
+//! its top on both sides and no bottom edge reaching below its top on both; in B and C no row below its
+//! top. An image of `auto` width showing its alternative text, which sizes its box, is such a paragraph,
+//! cut at the image's line. What the paragraph's width sizes moves too: when a fragment holding it whose
+//! width its content decides moves sideways (a float or a table cell shrinking to fit), B and C stop at
+//! that fragment's top instead. These are counted ([`Verdict::held_right`], [`Verdict::held_bottom`],
+//! [`Verdict::beside_cut`], [`Verdict::raised_rows`], [`Cut::alt`]). A page fails a layer when anything
+//! compared fails; otherwise it is excluded from that layer when an excluded paragraph cut it short, and
+//! passes.
 
 mod a;
 mod b;
@@ -88,6 +95,15 @@ pub struct Verdict {
     pub c: Layer,
     /// Where comparing stopped, if it did
     pub cut: Option<Cut>,
+    /// A left out the right edge of a fragment holding the cut, whose width its content decides, that
+    /// moves by more than the line allows
+    pub held_right: bool,
+    /// The same for the bottom edge of one whose height its content decides
+    pub held_bottom: bool,
+    /// A left out an edge below the cut's top, of a fragment before it, that moves by more than the line
+    pub beside_cut: bool,
+    /// B and C stopped above the cut, at the top of a box holding it that moves with it
+    pub raised_rows: bool,
     /// For each C box with own coverage, |own sum - reference sum| / own sum, and the own sum
     pub ratios: Vec<(f64, u64)>,
 }
@@ -113,11 +129,17 @@ fn layer(failure: Option<String>, excluded: bool) -> Layer {
 pub fn judge(own: &Page, reference: &Page, lines: &Lines) -> Verdict {
     let cut = cut(own, reference);
     let excluded = cut.as_ref().is_some_and(|c| c.excluded.is_some());
-    let a = layer(a::boxes(own, reference, cut.as_ref(), lines), excluded);
+    let boxes = a::boxes(own, reference, cut.as_ref(), lines);
+    let a = layer(boxes.failure, excluded);
     let same_size = own.width_px == reference.width_px && own.height_px == reference.height_px;
-    let rows = match &cut {
-        Some(c) => ((c.y * own.scale).floor().max(0.0) as usize).min(own.height_px),
-        None => own.height_px,
+    let (top, raised_rows) = match &cut {
+        Some(c) => a::first_row(own, reference, c, lines),
+        None => (f32::INFINITY, false),
+    };
+    let rows = if top.is_finite() {
+        ((top * own.scale).floor().max(0.0) as usize).min(own.height_px)
+    } else {
+        own.height_px
     };
     let (b, c, ratios) = if same_size {
         let (c_fail, ratios) = c::coverage(own, reference, rows, lines);
@@ -142,6 +164,10 @@ pub fn judge(own: &Page, reference: &Page, lines: &Lines) -> Verdict {
         b,
         c,
         cut,
+        held_right: boxes.held_right,
+        held_bottom: boxes.held_bottom,
+        beside_cut: boxes.beside,
+        raised_rows,
         ratios,
     }
 }

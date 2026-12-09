@@ -3,6 +3,12 @@
 /// No node, paragraph or segment.
 pub const NONE: u32 = u32::MAX;
 
+/// [`Rec::fit`]: its width follows what it holds (a float, an inline block, a table or a cell, an
+/// absolutely positioned box or a flex or grid item of `auto` width, or a box filling one of these)
+pub const WIDTH_BY_CONTENT: u8 = 1;
+/// [`Rec::fit`]: its height follows what it holds (`auto`, and not set by both insets)
+pub const HEIGHT_BY_CONTENT: u8 = 2;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Box,
@@ -18,12 +24,15 @@ pub struct Rec {
     pub depth: u16,
     /// The node's slot index; [`NONE`] for line boxes and anonymous boxes
     pub node: u32,
-    /// The paragraph (inline formatting context) a line or text run belongs to, else [`NONE`]
+    /// The paragraph (inline formatting context) a line or text run belongs to, or, for an image box
+    /// showing alternative text, the box's own (its text sizes it), else [`NONE`]
     pub para: u32,
     /// A text run's segments of its node's text: the first and how many
     pub segs: (u32, u32),
     /// Its border box on the page, CSS px: x, y, width, height
     pub rect: [f32; 4],
+    /// Which of its sizes what it holds decides: [`WIDTH_BY_CONTENT`], [`HEIGHT_BY_CONTENT`]
+    pub fit: u8,
 }
 
 /// The glyphs of one paragraph: the PostScript names of the faces, in the order first used, and a hash of

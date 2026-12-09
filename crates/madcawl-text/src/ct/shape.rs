@@ -66,7 +66,16 @@ pub(crate) fn shape(
         features: spec.features,
         base: spec.base,
     };
-    shape_run(fonts, &run, text, scratch, out)
+    let from = out.len();
+    let advance = shape_run(fonts, &run, text, scratch, out);
+    if spec.size > 0.0 {
+        return advance;
+    }
+    // CoreText takes a size of 0 for its default size; text of font-size 0 takes no room, as WebKit gives it
+    for g in &mut out[from..] {
+        (g.advance, g.dx, g.dy) = (0.0, 0.0, 0.0);
+    }
+    0.0
 }
 
 /// What one CoreText call shapes: a face, its instance at the size wanted, the direction, the feature bits,
