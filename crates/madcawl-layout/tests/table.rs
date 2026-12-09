@@ -432,9 +432,10 @@ fn white_space_between_table_parts_is_discarded_whatever_white_space_says() {
     assert_eq!(bare[5][1], bare[6][1]);
     assert!(bare[6][0] > bare[5][0]);
     // white space beside an inline that is not a table part is content: it lies in the anonymous cell
-    // with that inline and pushes the next cell over by one advance
+    // with that inline and pushes the next cell over by one advance (before the inline, as white space at
+    // a line's end hangs here whatever `white-space` says)
     let cell_x = |ws: &str| {
-        let html = format!("<div style=display:table-row><span>x</span>{ws}<div id=e style=display:table-cell>e</div></div>");
+        let html = format!("<div style=display:table-row>{ws}<span>x</span><div id=e style=display:table-cell>e</div></div>");
         rects(&html, &["e"])[0][0]
     };
     let (tight, spaced) = (cell_x(""), cell_x(" "));
