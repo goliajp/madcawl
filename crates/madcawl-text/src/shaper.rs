@@ -38,7 +38,7 @@ impl Default for Shaper {
     }
 }
 
-fn script_of(text: &[u16]) -> Script {
+pub(crate) fn script_of(text: &[u16]) -> Script {
     let src = Utf16(text);
     let mut i = 0;
     while i < src.len() {

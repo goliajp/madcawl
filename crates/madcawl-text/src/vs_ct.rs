@@ -151,3 +151,90 @@ fn cause(fonts: &own::Fonts, id: FaceId, field: usize, diff: f32) -> usize {
         _ => 0,
     }
 }
+
+const WORDS: [&str; 8] = [
+    "office",
+    "AVATAR",
+    "Toyota",
+    "fiancé",
+    "waffle",
+    "Wave.",
+    "Typography",
+    "ffi",
+];
+
+// one word shaped by one implementation: (glyph, advance) pairs
+fn shaped(glyphs: &[crate::Glyph]) -> Vec<(u16, f32)> {
+    glyphs.iter().map(|g| (g.id, g.advance)).collect()
+}
+
+#[test]
+fn own_shaping_next_to_core_text() {
+    let mut mine = own::Fonts::new();
+    mine.add_dir(std::path::Path::new(own::tests_files::DIRS[0]))
+        .expect("font directory");
+    let mut theirs = ct::Fonts::new();
+    let (mut s1, mut s2) = (own::Scratch::default(), ct::Scratch::default());
+    // faces whose words all shape alike, and those that do not, without and with Apple's shaping tables
+    let (mut same, mut differ, mut aat, mut faces) = (0, 0, 0, 0);
+    let mut cover = Vec::new();
+    for k in 0..mine.face_count() {
+        let id = FaceId(k as u32);
+        let ps = mine.postscript_name(id).to_owned();
+        let Some(f) = mine.face(id) else { continue };
+        let apple = f.tables.morx.is_some() || f.tables.kerx.is_some();
+        if ps.is_empty() || ps.starts_with('.') {
+            continue;
+        }
+        let Some(cid) = theirs.named(&ps) else {
+            continue;
+        };
+        if theirs.postscript_name(cid) != ps {
+            continue;
+        }
+        let mut words = 0;
+        let mut alike = true;
+        for w in WORDS {
+            let text: Vec<u16> = w.encode_utf16().collect();
+            // a word the face lacks a character of CoreText shapes with a fallback face of its own
+            if !mine.covers(id, &text, &mut cover) {
+                continue;
+            }
+            words += 1;
+            let spec = |face| crate::shape::RunSpec {
+                face,
+                size: SIZE,
+                rtl: false,
+                features: 0,
+                base: 0,
+            };
+            let (mut o1, mut o2) = (Vec::new(), Vec::new());
+            own::shape(&mut mine, &spec(id), &text, &mut s1, &mut o1);
+            ct::shape(&mut theirs, &spec(cid), &text, &mut s2, &mut o2);
+            let (a, b) = (shaped(&o1), shaped(&o2));
+            let differs = a.len() != b.len()
+                || a.iter()
+                    .zip(&b)
+                    .any(|(x, y)| x.0 != y.0 || (x.1 - y.1).abs() > 1e-4);
+            if differs && alike && !apple && differ < 12 {
+                println!("{ps} {w:?}: own {a:?}\n{ps} {w:?}: ct  {b:?}");
+            }
+            alike &= !differs;
+        }
+        if words == 0 {
+            continue;
+        }
+        faces += 1;
+        match (alike, apple) {
+            (true, _) => same += 1,
+            (false, false) => differ += 1,
+            (false, true) => aat += 1,
+        }
+    }
+    println!(
+        "shaped up to {} words in {faces} faces: all alike in {same}; differ in {differ} without and {aat} with \
+         Apple's shaping tables (morx, kerx)",
+        WORDS.len()
+    );
+    assert!(faces > 300 && same > 0, "{faces} faces, {same} alike");
+}

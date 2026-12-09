@@ -20,10 +20,6 @@ pub const NO_LIGATURES: u32 = 1;
 
 /// One run to shape: a face at a size in pixels, the direction, the feature bits, and the offset of the text
 /// within the word, added to every cluster.
-#[cfg_attr(
-    any(not(target_os = "macos"), feature = "own"),
-    expect(dead_code, reason = "the own shaper is not written yet")
-)]
 pub(crate) struct RunSpec {
     pub face: FaceId,
     pub size: f32,

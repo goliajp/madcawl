@@ -74,6 +74,9 @@ pub(crate) struct Tables {
     pub gpos: Option<Range>,
     pub gdef: Option<Range>,
     pub kern: Option<Range>,
+    /// Apple's own shaping tables, which are not read here: located only to tell fonts that shape through them.
+    pub morx: Option<Range>,
+    pub kerx: Option<Range>,
 }
 
 const TTCF: u32 = u32::from_be_bytes(*b"ttcf");
@@ -134,6 +137,8 @@ pub(crate) fn tables(data: &[u8], index: u32) -> Option<Tables> {
             b"GPOS" => t.gpos = r,
             b"GDEF" => t.gdef = r,
             b"kern" => t.kern = r,
+            b"morx" => t.morx = r,
+            b"kerx" => t.kerx = r,
             _ => {}
         }
     }

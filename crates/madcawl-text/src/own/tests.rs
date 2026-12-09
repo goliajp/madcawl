@@ -1,7 +1,9 @@
-use super::sfnt::tests::{F, GRIN, I, REGULAR, Sample, sample};
+use super::sfnt::tests::{
+    A, ADVANCES, F, FI, GRIN, I, PAREN_CLOSE, PAREN_OPEN, REGULAR, Sample, V, sample,
+};
 use super::{Fonts, Scratch, shape};
 use crate::face::FaceId;
-use crate::shape::{Glyph, RunSpec};
+use crate::shape::{Glyph, NO_LIGATURES, RunSpec};
 
 fn u16s(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()
@@ -128,6 +130,65 @@ fn falls_back_in_the_callers_order() {
     assert_eq!(fonts.fallback(base, latin, &u16s("g"), &mut g), third);
     // nothing has U+0100: the base face stands
     assert_eq!(fonts.fallback(base, latin, &u16s("\u{100}"), &mut g), base);
+}
+
+#[test]
+fn shapes_with_ligatures_kerning_and_clusters() {
+    let mut fonts = family();
+    let face = FaceId(1);
+    let (glyphs, advance) = run(&mut fonts, face, "fiAV", false, 0);
+    let ids: Vec<u16> = glyphs.iter().map(|g| g.id).collect();
+    assert_eq!(ids, [FI, A, V]);
+    let clusters: Vec<u32> = glyphs.iter().map(|g| g.cluster).collect();
+    assert_eq!(clusters, [3, 5, 6]);
+    // 20 px at 1000 units per em: A kerned by -80 before V
+    let px = |u: i32| (u as f64 * (20.0 / 1000.0)) as f32;
+    assert_eq!(glyphs[0].advance, px(ADVANCES[FI as usize] as i32));
+    assert_eq!(glyphs[1].advance, px(600 - 80));
+    // the total is summed in f64 before it is narrowed
+    let px64 = |u: i32| u as f64 * (20.0 / 1000.0);
+    assert_eq!(advance, (px64(550) + px64(520) + px64(600)) as f32);
+    // the class pair V A from the second subtable
+    let (glyphs, _) = run(&mut fonts, face, "VA", false, 0);
+    assert_eq!(glyphs[0].advance, px(600 - 60));
+    let (glyphs, _) = run(&mut fonts, face, "fi", false, NO_LIGATURES);
+    assert_eq!(glyphs.iter().map(|g| g.id).collect::<Vec<_>>(), [F, I]);
+}
+
+#[test]
+fn kerns_from_the_legacy_table_without_gpos() {
+    let mut fonts = Fonts::new();
+    fonts.add_data(sample(
+        &Sample {
+            gpos: false,
+            ..REGULAR
+        },
+        0,
+    ));
+    let (glyphs, _) = run(&mut fonts, FaceId(0), "AV", false, 0);
+    assert_eq!(
+        glyphs[0].advance,
+        ((600 - 50) as f64 * (20.0 / 1000.0)) as f32
+    );
+}
+
+#[test]
+fn right_to_left_runs_are_reversed_and_mirrored() {
+    let mut fonts = family();
+    let (glyphs, _) = run(&mut fonts, FaceId(1), "(A\u{1F600}", true, 0);
+    let ids: Vec<u16> = glyphs.iter().map(|g| g.id).collect();
+    assert_eq!(ids, [GRIN, A, PAREN_CLOSE]);
+    let clusters: Vec<u32> = glyphs.iter().map(|g| g.cluster).collect();
+    assert_eq!(clusters, [5, 4, 3]);
+    let (glyphs, _) = run(&mut fonts, FaceId(1), "(", false, 0);
+    assert_eq!(glyphs[0].id, PAREN_OPEN);
+}
+
+#[test]
+fn counts_characters_of_scripts_needing_complex_shaping() {
+    let mut fonts = family();
+    run(&mut fonts, FaceId(1), "Aب\u{0915}", false, 0);
+    assert_eq!(fonts.complex_chars(), 2);
 }
 
 #[test]
