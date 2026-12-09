@@ -138,6 +138,9 @@ fn fix_children(t: &mut BoxTree, p: u32, roles: &[Role], stray: impl Fn(Role) ->
 // an anonymous inline box of only white space: a text box, or text boxes an anonymous block wraps among
 // blocks
 fn blank(t: &BoxTree, dom: &Dom, b: u32) -> bool {
+    // form feed counts: this crate takes space, tab, line feed, form feed and carriage return (HTML's ASCII
+    // white space) as white space everywhere, the box builder and inline layout included, although CSS Text
+    // names only spaces, tabs and segment breaks
     let white = |c: u32| {
         t.get(c).kind == Kind::Text
             && dom.text(t.get(c).node).is_none_or(|s| {
@@ -182,7 +185,6 @@ fn drop_blanks(t: &mut BoxTree, dom: &Dom, p: u32, tabular: bool, roles: Vec<Rol
 /// tables take four elements a level.
 pub const MAX_TABLE_DEPTH: usize = 64;
 
-/// Adds the anonymous table boxes the tree needs; nothing when it has no table-internal box.
 /// The display of box `b`'s own computed values: a generated box's are its pseudo-element's.
 pub fn display(t: &BoxTree, styles: &Styles, b: u32) -> Option<Display> {
     let bx = t.get(b);
@@ -193,6 +195,7 @@ pub fn display(t: &BoxTree, styles: &Styles, b: u32) -> Option<Display> {
     .map(|s| s.display)
 }
 
+/// Adds the anonymous table boxes the tree needs; nothing when it has no table-internal box.
 pub fn fix(t: &mut BoxTree, dom: &Dom, styles: &Styles) {
     let display = |t: &BoxTree, b: u32| display(t, styles, b);
     let any = (0..t.len() as u32).any(|b| role(t, b, |x| display(t, x)) != Role::Other);
