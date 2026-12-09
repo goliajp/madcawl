@@ -102,6 +102,15 @@ fn an_excluded_paragraph_stops_the_comparison_and_excludes_the_page() {
     r.paras[0].glyphs = 43;
     let v = judge(&page(), &r, &lines());
     assert!(v.cut.unwrap().excluded.unwrap().contains("glyph ids"));
+    // glyphs on one side only excludes; on neither side does not
+    let mut r = page();
+    r.paras.clear();
+    let v = judge(&page(), &r, &lines());
+    assert!(v.cut.unwrap().excluded.unwrap().contains("only one side"));
+    let mut o = page();
+    o.paras.clear();
+    let v = judge(&o, &r, &lines());
+    assert_eq!((v.cut, v.a.status), (None, Status::Pass));
 }
 
 #[test]

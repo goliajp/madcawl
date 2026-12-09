@@ -51,7 +51,9 @@ fn exclusion(own: &Page, reference: &Page, id: u32) -> Option<String> {
             Some(format!("glyph ids differ in [{}]", o.faces))
         }
         (Some(_), Some(_)) => None,
-        _ => Some("a paragraph only one side has".to_owned()),
+        // no glyphs on either side: nothing drawn to differ
+        (None, None) => None,
+        _ => Some("a paragraph only one side has glyphs in".to_owned()),
     }
 }
 
