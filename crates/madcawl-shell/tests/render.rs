@@ -186,6 +186,9 @@ fn bad_arguments_are_usage_errors() {
         &["-", "-o", p, "--width", "1601"],
         &["-", "-o", p, "--scale", "3"],
         &["-", "-o", p, "--max-mem", "0"],
+        &["-", "-o", p, "--max-mem", "1048577"],
+        &["-", "-o", p, "--max-cpu", "0"],
+        &["-", "-o", p, "--max-cpu", "86401"],
         &["-"],
     ] {
         let out = run(PAGE.into(), args);
@@ -224,14 +227,20 @@ fn the_memory_limit_exits_with_its_code_and_writes_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn the_cpu_limit_exits_with_its_code_and_writes_nothing() {
-    let dir = scratch("cpu");
-    let p = dir.join("page");
+// a page that takes seconds of CPU time to lay out at width 320
+fn long_page() -> String {
     let mut html = String::from("<body>");
     while html.len() < 24 << 20 {
         html.push_str("<p>some words <b>to lay</b> out <a href=#x>in lines</a> of text</p>\n");
     }
+    html
+}
+
+#[test]
+fn the_cpu_limit_exits_with_its_code_and_writes_nothing() {
+    let dir = scratch("cpu");
+    let p = dir.join("page");
+    let html = long_page();
     let out = run(
         html.into_bytes(),
         &[
