@@ -6,7 +6,8 @@
 //!         page paths on stdin, a line each; each page's dump on stdout as soon as it is made
 //!     madcawl-crosscheck digest [OPTIONS]
 //!         page paths on stdin; each page's dump as a line of hashes (bitmap size, boxes, glyphs, bitmap,
-//!         text coverage, ink and non-text boxes), to compare the same build's pages across machines
+//!         text coverage, ink and non-text boxes), to compare the same build's pages across machines; the
+//!         pages are dumped in this process, so a page that crashes it ends the batch
 //!     madcawl-crosscheck compare --own <build> --reference <build> [--keep <dir>] [OPTIONS]
 //!         page paths on stdin; both builds started as `dump` with the same options, each page asked of
 //!         both and judged: a line a page on stdout (path, A, B, C, where comparing stopped (fragment
@@ -19,8 +20,9 @@
 //!         and p99.9 of C's coverage ratios
 //!
 //! OPTIONS: `--root <dir>` (stylesheet paths from `/` are read below it), `--font <file>` (added to both
-//! sides' faces; repeatable), `--fonts <dir>` (the own build only: its faces are the font files below
-//! the directory instead of the system's; required where the system has no font directories),
+//! sides' faces; repeatable), `--fonts <dir>` (`dump`, `digest` and `glyphs` of the own build only: its
+//! faces are the font files below the directory instead of the system's; required where the system has
+//! no font directories; `compare` does not take it, as CoreText reads the system's faces),
 //! `--scale <n>` (device pixels per CSS px, 1), `--viewport <w>x<h>` (CSS
 //! px, 800x600, as WPT reference tests are drawn), `--full` (lay out in the viewport but paint and compare
 //! the whole page height, up to the largest bitmap drawn). `compare` also takes `--ratio <share>` and
@@ -91,6 +93,7 @@ fn opts(args: &[String]) -> Result<Opts, String> {
         match k.as_str() {
             "--root" => o.setup.root = Some(PathBuf::from(v)),
             "--font" => o.fonts.push(PathBuf::from(v)),
+            "--fonts" if o.fonts_dir.is_some() => return Err("--fonts is given once".to_owned()),
             "--fonts" => o.fonts_dir = Some(PathBuf::from(v)),
             "--scale" => o.setup.scale = v.parse().map_err(|_| format!("--scale {v}"))?,
             "--viewport" => {
@@ -168,6 +171,11 @@ fn clean(s: &str) -> String {
 }
 
 fn compare(o: Opts) -> Result<(), String> {
+    if o.fonts_dir.is_some() {
+        return Err(
+            "--fonts is not taken by compare: CoreText reads the system's faces".to_owned(),
+        );
+    }
     let own_bin = o.own.as_deref().ok_or("--own is needed")?;
     let ref_bin = o.reference.as_deref().ok_or("--reference is needed")?;
     let mut own = Build::start(own_bin, &o.pass, o.timeout)?;

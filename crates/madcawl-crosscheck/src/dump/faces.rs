@@ -41,17 +41,7 @@ pub(super) fn load(extra: &[PathBuf], dir: Option<&Path>) -> Result<Fonts, Strin
         None if cfg!(target_os = "macos") => SYSTEM_DIRS.iter().map(Path::new).collect(),
         None => return Err("--fonts <dir> is needed: this system's fonts are not read".to_owned()),
     };
-    let mut files = Vec::new();
-    for d in &dirs {
-        font_files(d, 4, &mut files).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
-    if files.is_empty() {
-        let names: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
-        return Err(format!("no font files in {}", names.join(", ")));
-    }
-    files.sort();
-    // a face with a glyph for every character, searched last, as CoreText does
-    files.sort_by_key(|f| f.file_stem().is_some_and(|s| s == "LastResort"));
+    let files = font_list(&dirs, dir.is_some())?;
     let mut fonts = Fonts::new();
     for f in &files {
         fonts
@@ -88,6 +78,35 @@ pub(super) fn load(extra: &[PathBuf], dir: Option<&Path>) -> Result<Fonts, Strin
     Ok(Fonts::new())
 }
 
+/// The font files below `dirs` in the order their faces are added: by path, the last-resort face last.
+/// With `ascii`, for a named directory whose copies two machines must read alike, a path that is not
+/// plain ASCII is refused: macOS and Linux may hold the same name in different Unicode forms, which sort
+/// differently, and the order decides which face a fallback takes.
+#[cfg(any(not(target_os = "macos"), feature = "own"))]
+fn font_list(dirs: &[&Path], ascii: bool) -> Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    for d in dirs {
+        font_files(d, 4, &mut files).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    if files.is_empty() {
+        let names: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+        return Err(format!("no font files in {}", names.join(", ")));
+    }
+    if let Some(f) = files
+        .iter()
+        .find(|f| ascii && !f.to_str().is_some_and(|s| s.is_ascii()))
+    {
+        return Err(format!(
+            "{}: a font path that is not plain ASCII",
+            f.display()
+        ));
+    }
+    files.sort();
+    // a face with a glyph for every character, searched last, as CoreText does
+    files.sort_by_key(|f| f.file_stem().is_some_and(|s| s == "LastResort"));
+    Ok(files)
+}
+
 // the font files below `dir`, `depth` levels down at most; a directory that cannot be read is an error
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
 fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -106,4 +125,51 @@ fn font_files(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) -> std::io::Result<
         }
     }
     Ok(())
+}
+
+#[cfg(all(test, any(not(target_os = "macos"), feature = "own")))]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str, files: &[&str]) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("madcawl-crosscheck-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&d).expect("a scratch directory");
+        for f in files {
+            std::fs::write(d.join(f), b"").expect("a file");
+        }
+        d
+    }
+
+    #[test]
+    fn font_files_come_in_path_order_with_the_last_resort_face_last() {
+        let d = dir(
+            "order",
+            &["c.ttc", "LastResort.otf", "a.otf", "notes.txt", "b.ttf"],
+        );
+        let names: Vec<String> = font_list(&[d.as_path()], true)
+            .expect("a list")
+            .iter()
+            .map(|f| {
+                f.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .collect();
+        std::fs::remove_dir_all(&d).expect("removed");
+        assert_eq!(names, ["a.otf", "b.ttf", "c.ttc", "LastResort.otf"]);
+    }
+
+    #[test]
+    fn a_font_name_that_is_not_ascii_is_refused() {
+        let d = dir("ascii", &["a.ttf", "caf\u{e9}.ttf"]);
+        let r = font_list(&[d.as_path()], true);
+        let system = font_list(&[d.as_path()], false);
+        std::fs::remove_dir_all(&d).expect("removed");
+        assert!(r.is_err_and(|e| e.contains("not plain ASCII")));
+        assert!(
+            system.is_ok_and(|f| f.len() == 2),
+            "the system's directories are read as they are"
+        );
+    }
 }

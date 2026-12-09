@@ -40,7 +40,7 @@ pub struct Digest {
     pub glyphs: u64,
     /// The bitmap's size and bytes
     pub bitmap: u64,
-    /// The coverage image
+    /// The coverage image's size and bytes
     pub text: u64,
     /// The glyph ink boxes and the non-text boxes
     pub shapes: u64,
@@ -66,7 +66,10 @@ impl Digest {
         let mut glyphs = Fnv::new();
         glyphs.u32(p.paras.len() as u32);
         for q in &p.paras {
-            glyphs.u32(q.id).u32(q.faces.len() as u32).add(q.faces.as_bytes());
+            glyphs
+                .u32(q.id)
+                .u32(q.faces.len() as u32)
+                .add(q.faces.as_bytes());
             glyphs.add(&q.glyphs.to_le_bytes());
         }
         let mut bitmap = Fnv::new();
@@ -75,7 +78,9 @@ impl Digest {
             .u32(p.height_px as u32)
             .add(&p.bitmap);
         let mut text = Fnv::new();
-        text.add(&p.text);
+        text.u32(p.width_px as u32)
+            .u32(p.height_px as u32)
+            .add(&p.text);
         let mut shapes = Fnv::new();
         shapes.rects(&p.ink).rects(&p.nontext);
         Digest {
@@ -139,6 +144,48 @@ mod tests {
         let c = Digest::of(&p);
         assert_ne!(a.bitmap, c.bitmap);
         assert_eq!(a.boxes, c.boxes);
+        // the parts in the order boxes, glyphs, bitmap, text, shapes: only part `k` moves
+        let only = |p: &Page, k: usize| {
+            let parts = |d: Digest| [d.boxes, d.glyphs, d.bitmap, d.text, d.shapes];
+            let (before, after) = (parts(a), parts(Digest::of(p)));
+            let changed: Vec<usize> = (0..5).filter(|&j| before[j] != after[j]).collect();
+            assert_eq!(changed, [k]);
+        };
+        let mut p = page();
+        p.paras.push(crate::model::Para {
+            id: 3,
+            faces: "Times-Roman".into(),
+            glyphs: 7,
+        });
+        only(&p, 1);
+        let mut p = page();
+        p.text[0] = 9;
+        only(&p, 3);
+        let mut p = page();
+        p.ink.push(IRect {
+            x0: 0,
+            y0: 0,
+            x1: 1,
+            y1: 1,
+        });
+        only(&p, 4);
+        let mut p = page();
+        p.nontext.push(IRect {
+            x0: 0,
+            y0: 0,
+            x1: 1,
+            y1: 1,
+        });
+        only(&p, 4);
+    }
+
+    #[test]
+    fn the_text_hash_holds_the_image_size() {
+        let mut p = page();
+        (p.width_px, p.height_px, p.bitmap, p.text) = (2, 2, vec![0; 16], vec![0; 4]);
+        let mut q = p.clone();
+        (q.width_px, q.height_px) = (4, 1);
+        assert_ne!(Digest::of(&p).text, Digest::of(&q).text);
     }
 
     #[test]
