@@ -1,9 +1,9 @@
 //! Per-macroblock modes from the first partition and coefficient tokens from a token partition
 //! (RFC 6386 sections 11 and 13).
 
+use super::bmode::BMODE_PROBS;
 use super::bool::BoolDecoder;
 use super::header::{Header, Quant};
-use super::tables::BMODE_PROBS;
 
 /// Intra modes, numbered as the mode probability tables index them.
 pub(super) const DC: u8 = 0;

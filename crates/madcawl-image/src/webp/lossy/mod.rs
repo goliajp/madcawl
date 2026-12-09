@@ -1,5 +1,6 @@
 //! VP8, the lossy bitstream (RFC 6386), key frames only, decoded to the pixels libwebp gives.
 
+mod bmode;
 mod bool;
 mod filter;
 mod header;
