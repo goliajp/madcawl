@@ -431,10 +431,21 @@ fn white_space_between_table_parts_is_discarded_whatever_white_space_says() {
     // the two cells in one anonymous table, side by side
     assert_eq!(bare[5][1], bare[6][1]);
     assert!(bare[6][0] > bare[5][0]);
-    // beside text that is not white space, white space is content
-    let kept = rects(
-        "<div style=display:table-row> x <div id=e style=display:table-cell>e</div></div>",
-        &["e"],
-    );
-    assert!(kept[0][0] > 0.0, "{kept:?}");
+    // white space beside an inline that is not a table part is content: it lies in the anonymous cell
+    // with that inline and pushes the next cell over by one advance
+    let cell_x = |ws: &str| {
+        let html = format!("<div style=display:table-row><span>x</span>{ws}<div id=e style=display:table-cell>e</div></div>");
+        rects(&html, &["e"])[0][0]
+    };
+    let (tight, spaced) = (cell_x(""), cell_x(" "));
+    assert!(tight > 0.0, "{tight}");
+    assert!(spaced > tight, "{spaced} vs {tight}");
+    // the same white space between two cells is discarded
+    let between = |ws: &str| {
+        let html = format!(
+            "<div style=display:table-row><div style=display:table-cell>x</div>{ws}<div id=e style=display:table-cell>e</div></div>"
+        );
+        rects(&html, &["e"])[0][0]
+    };
+    assert_eq!(between(" "), between(""));
 }
