@@ -12,7 +12,7 @@ use madcawl_css::style::Styles;
 use madcawl_dom::Dom;
 use madcawl_layout::Layout;
 use madcawl_paint::raster::{self, MAX_PIXELS, MAX_SIDE};
-use madcawl_paint::{Bitmap, Raster, RectF};
+use madcawl_paint::{Bitmap, Raster, RectF, Rgba};
 
 use crate::load::{self, Sheets};
 use crate::rusage;
@@ -39,8 +39,8 @@ pub struct Shot {
     pub times: [(&'static str, Duration); 3],
 }
 
-// the bottom of the lowest fragment on the page
-fn page_height(layout: &mut Layout) -> f32 {
+/// The bottom of the lowest fragment on the page, in CSS px.
+pub fn page_height(layout: &mut Layout) -> f32 {
     let Some(root) = layout.fragments() else {
         return 0.0;
     };
@@ -50,6 +50,42 @@ fn page_height(layout: &mut Layout) -> f32 {
     bottom.px()
 }
 
+/// What [`draw`] drew: the bitmap, the colour its canvas was filled with, the list's counts, and how long
+/// painting and rastering took.
+pub struct Drawn {
+    pub bitmap: Bitmap,
+    pub canvas: Rgba,
+    pub entries: usize,
+    pub glyphs: usize,
+    pub dropped: u64,
+    pub culled: u64,
+    pub times: [(&'static str, Duration); 2],
+}
+
+/// Paints the `view` of a laid out page and rasters it at `scale`.
+pub fn draw(layout: &mut Layout, dom: &Dom, styles: &Styles, view: RectF, scale: f32) -> Drawn {
+    let t = Instant::now();
+    let list = madcawl_paint::paint(layout, dom, styles, Some(view));
+    let t_paint = t.elapsed();
+    let t = Instant::now();
+    let bitmap = Raster { view, scale }.draw(&list, &mut layout.shaper().fonts);
+    let t_raster = t.elapsed();
+    Drawn {
+        bitmap,
+        canvas: list.canvas,
+        entries: list.entries.len(),
+        glyphs: list.glyphs.len(),
+        dropped: list.dropped,
+        culled: list.culled,
+        times: [("paint", t_paint), ("raster", t_raster)],
+    }
+}
+
+/// The tallest view of a page `width` CSS px wide a bitmap at `scale` holds, in CSS px.
+pub fn max_height(width: f32, scale: f32) -> f32 {
+    (MAX_SIDE as f32).min(MAX_PIXELS as f32 / (width * scale)) / scale
+}
+
 /// Lays out, paints and rasters `dom` under `styles`.
 pub fn shot(dom: &Dom, styles: &Styles, o: Options) -> Shot {
     let t = Instant::now();
@@ -57,8 +93,7 @@ pub fn shot(dom: &Dom, styles: &Styles, o: Options) -> Shot {
     let tall = page_height(&mut layout);
     let t_layout = t.elapsed();
     let h = if o.full {
-        let cap = (MAX_SIDE as f32).min(MAX_PIXELS as f32 / (VIEWPORT.0 * o.scale));
-        tall.max(VIEWPORT.1).min(cap / o.scale)
+        tall.max(VIEWPORT.1).min(max_height(VIEWPORT.0, o.scale))
     } else {
         VIEWPORT.1
     };
@@ -68,28 +103,15 @@ pub fn shot(dom: &Dom, styles: &Styles, o: Options) -> Shot {
         w: VIEWPORT.0,
         h,
     };
-    let t = Instant::now();
-    let list = madcawl_paint::paint(&mut layout, dom, styles, Some(view));
-    let t_paint = t.elapsed();
-    let t = Instant::now();
-    let r = Raster {
-        view,
-        scale: o.scale,
-    };
-    let bitmap = r.draw(&list, &mut layout.shaper().fonts);
-    let t_raster = t.elapsed();
+    let d = draw(&mut layout, dom, styles, view, o.scale);
     Shot {
-        bitmap,
-        entries: list.entries.len(),
-        glyphs: list.glyphs.len(),
-        dropped: list.dropped,
-        culled: list.culled,
+        bitmap: d.bitmap,
+        entries: d.entries,
+        glyphs: d.glyphs,
+        dropped: d.dropped,
+        culled: d.culled,
         page_height: tall,
-        times: [
-            ("layout", t_layout),
-            ("paint", t_paint),
-            ("raster", t_raster),
-        ],
+        times: [("layout", t_layout), d.times[0], d.times[1]],
     }
 }
 
