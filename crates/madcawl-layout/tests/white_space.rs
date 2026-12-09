@@ -40,6 +40,16 @@ fn normal_and_pre_line_hang_white_space_at_a_lines_end() {
         assert!(near(f, 2.0 * CH), "{ws}: float {f}");
         assert!(near(x + w, 100.0) && near(w, 2.0 * CH), "{ws}: span at {x} {w}");
     }
+    // a forced break after it does not keep it from hanging
+    let r = rects(
+        "<div style='width:100px;text-align:right'><span id=s>ab </span><br>cd</div>",
+        &["s"],
+    );
+    assert!(
+        near(r[0][0] + r[0][2], 100.0) && near(r[0][2], 2.0 * CH),
+        "{:?}",
+        r[0]
+    );
 }
 
 #[test]

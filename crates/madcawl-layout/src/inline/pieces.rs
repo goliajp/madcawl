@@ -177,14 +177,7 @@ impl Builder<'_> {
         kids: &mut Vec<Child>,
     ) {
         let base = r.segs.start;
-        // white space hanging at the line's end is in no box piece
-        let segs = &self.ifc.segs[r.segs.clone()];
-        let end = base
-            + segs
-                .iter()
-                .rposition(|s| s.kind != SegKind::Space || s.trail_ws == Trail::Keep)
-                .unwrap_or(0)
-            + 1;
+        let end = base + kept(&self.ifc.segs[r.segs.clone()]);
         for &k in on_line {
             let ib = &self.ifc.boxes[k];
             let Some((f, l)) = ib.segs else { continue };
@@ -261,4 +254,22 @@ pub(super) fn positions(segs: &[super::collect::Seg], x0: Au) -> Vec<(Au, Au, Au
             (before, start, start + adv)
         })
         .collect()
+}
+
+// how many of a line's segments box pieces cover: white space hanging at its end is in none, nor the forced
+// break after such white space; `pre-wrap` white space before a forced break is, as it hangs only where it
+// overflows
+fn kept(segs: &[super::collect::Seg]) -> usize {
+    let forced = segs.last().is_some_and(|s| s.kind == SegKind::Hard);
+    let before = segs.len() - usize::from(forced);
+    let hangs = |s: &super::collect::Seg| {
+        s.kind == SegKind::Space
+            && (s.trail_ws == Trail::Hang || s.trail_ws == Trail::HangUnlessForced && !forced)
+    };
+    match segs[..before].iter().rposition(|s| !hangs(s)) {
+        Some(k) if k + 1 == before => segs.len(),
+        Some(k) => k + 1,
+        // only white space: the first segment, as the line's start
+        None => 1,
+    }
 }
