@@ -19,13 +19,13 @@ pub fn style(dom: &Dom) -> Styles {
 }
 
 /// The layout of `dom` in a viewport of `width` by `height`. Over madcawl-text's own faces it is given the
-/// system's font files and the families CoreText gives the generic families, as the system gives CoreText
-/// its fonts, so that the same page lays out over the same faces either way.
+/// system's faces and the families CoreText gives the generic families, as the system gives CoreText its
+/// fonts, so that the same page lays out over the same faces either way.
 pub fn layout<'d>(dom: &'d Dom, styles: &'d Styles, width: f32, height: f32) -> Layout<'d> {
     #[allow(unused_mut)]
     let mut l = Layout::new(dom, styles, width, height);
-    #[cfg(any(not(target_os = "macos"), feature = "own"))]
-    system_fonts(&mut l.shaper().fonts);
+    #[cfg(all(target_os = "macos", feature = "own"))]
+    madcawl_text::system::add_system(&mut l.shaper().fonts).expect("the system's faces");
     l
 }
 
@@ -35,68 +35,6 @@ const _: () = assert!(
     madcawl_text::CORE_TEXT,
     "madcawl-text's own faces are built in: enable madcawl-layout's `own` so that they are given fonts"
 );
-
-/// Every font file under the system's font directory, the last-resort face last, with the generic families
-/// mapped to the families CoreText maps them to.
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-fn system_fonts(fonts: &mut madcawl_text::Fonts) {
-    use std::path::{Path, PathBuf};
-    fn walk(dir: &Path, depth: u8, out: &mut Vec<PathBuf>) {
-        for e in std::fs::read_dir(dir).expect("a font directory") {
-            let p = e.expect("an entry").path();
-            if p.is_dir() {
-                if depth > 0 {
-                    walk(&p, depth - 1, out);
-                }
-            } else if p.extension().is_some_and(|x| {
-                ["ttf", "otf", "ttc", "otc"]
-                    .iter()
-                    .any(|k| x.eq_ignore_ascii_case(k))
-            }) {
-                out.push(p);
-            }
-        }
-    }
-    let mut files = Vec::new();
-    walk(Path::new("/System/Library/Fonts"), 4, &mut files);
-    files.sort();
-    files.push(pingfang());
-    files.sort_by_key(|f| f.file_stem().is_some_and(|s| s == "LastResort"));
-    for f in &files {
-        fonts.add_file(f).expect("a readable font file");
-    }
-    for (g, fam) in [
-        ("serif", "Times"),
-        ("sans-serif", "Helvetica"),
-        ("monospace", "Menlo"),
-        ("cursive", "Apple Chancery"),
-        ("fantasy", "Papyrus"),
-        ("system-ui", "System Font"),
-        ("ui-monospace", ".SF NS Mono"),
-    ] {
-        fonts.set_generic(g, fam);
-    }
-    // the faces CoreText most often falls back to: Times New Roman, and PingFang SC for Han
-    fonts.set_fallback(&["Times New Roman", "PingFang SC"]);
-}
-
-/// PingFang, CoreText's fallback face for Han, which macOS keeps as a font asset outside its font directory.
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
-fn pingfang() -> std::path::PathBuf {
-    let assets = std::path::Path::new("/System/Library/AssetsV2");
-    std::fs::read_dir(assets)
-        .expect("the asset directory")
-        .map(|e| e.expect("an entry").path())
-        .filter(|d| {
-            d.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| n.starts_with("com_apple_MobileAsset_Font"))
-        })
-        .flat_map(|d| std::fs::read_dir(d).expect("a font asset directory"))
-        .map(|e| e.expect("an entry").path().join("AssetData/PingFang.ttc"))
-        .find(|f| f.is_file())
-        .expect("PingFang.ttc among the font assets")
-}
 
 /// The element whose `id` is `id`.
 pub fn by_id(dom: &Dom, id: &str) -> NodeId {
