@@ -102,10 +102,15 @@ pub(crate) fn check(w: u32, h: u32, limits: Limits) -> Result<(), Error> {
     if w == 0 || h == 0 {
         return Err(Error::Malformed);
     }
-    if w > limits.max_side || h > limits.max_side || u64::from(w) * u64::from(h) > limits.max_pixels {
+    let pixels = u64::from(w) * u64::from(h);
+    if w > limits.max_side || h > limits.max_side || pixels > limits.max_pixels {
         return Err(Error::TooLarge);
     }
-    Ok(())
+    // the BGRA buffer must be addressable: no allocation may exceed isize::MAX bytes
+    match pixels.checked_mul(4).map(isize::try_from) {
+        Some(Ok(_)) => Ok(()),
+        _ => Err(Error::TooLarge),
+    }
 }
 
 /// Straight RGBA to premultiplied BGRA, rounding as `(c * a + 127) / 255`.

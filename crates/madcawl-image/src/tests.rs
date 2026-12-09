@@ -17,6 +17,11 @@ fn refuses_empty_and_oversized_before_decoding() {
     assert_eq!(check(16385, 1, l), Err(Error::TooLarge));
     assert_eq!(check(16384, 16384, l), Err(Error::TooLarge));
     assert_eq!(check(8192, 8192, l), Ok(()));
+    // limits wide open: the byte count itself must still fit
+    let open = Limits { max_side: u32::MAX, max_pixels: u64::MAX };
+    assert_eq!(check(u32::MAX, u32::MAX, open), Err(Error::TooLarge));
+    assert_eq!(check(1 << 31, 1 << 30, open), Err(Error::TooLarge));
+    assert_eq!(check(1 << 12, 1 << 12, open), Ok(()));
 }
 
 #[test]
