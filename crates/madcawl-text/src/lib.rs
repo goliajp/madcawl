@@ -19,7 +19,12 @@ mod shaper;
 mod ct;
 #[cfg(all(target_os = "macos", not(feature = "own")))]
 use ct as imp;
-#[cfg(any(not(target_os = "macos"), feature = "own"))]
+// built in tests on macOS as well, to compare its faces with CoreText's
+#[cfg(any(not(target_os = "macos"), feature = "own", test))]
+#[cfg_attr(
+    all(test, target_os = "macos", not(feature = "own")),
+    allow(dead_code, unused_imports)
+)]
 mod own;
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
 use own as imp;
@@ -28,6 +33,8 @@ pub use cache::{CacheStats, ShapeCache, Shaped};
 pub use face::{FaceId, Metrics};
 pub use imp::Fonts;
 pub use madcawl_unicode::Direction;
+#[cfg(any(not(target_os = "macos"), feature = "own"))]
+pub use own::OutlineSink;
 pub use para::{After, Kind, Line, Paragraph, Segment, Span};
 pub use shape::{Glyph, NO_LIGATURES};
 pub use shaper::{CACHE_ENTRIES, CACHE_WEIGHT, Shaper, Style};
@@ -37,3 +44,5 @@ pub const CORE_TEXT: bool = cfg!(all(target_os = "macos", not(feature = "own")))
 
 #[cfg(all(test, target_os = "macos", not(feature = "own")))]
 mod tests;
+#[cfg(all(test, target_os = "macos", not(feature = "own")))]
+mod vs_ct;
