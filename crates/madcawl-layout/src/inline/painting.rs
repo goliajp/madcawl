@@ -74,6 +74,8 @@ impl Layout<'_> {
             scale: self.scale,
             measuring: false,
             inexact: 0,
+            images: &self.images,
+            insets: &mut st.insets,
         };
         let mut ifc = Ifc::default();
         collect::collect(&mut cx, root, &mut ifc);

@@ -55,6 +55,9 @@ struct State {
     /// The root element's fragment and where it is on the canvas
     root: Option<Child>,
     rects: Option<HashMap<NodeId, Rect>>,
+    /// By image with natural pixels, its content box's distance in from its border box, top, right, bottom,
+    /// left, as last laid out
+    insets: HashMap<NodeId, [Au; 4]>,
 }
 
 /// The layout of one document, made when first asked for.
@@ -70,6 +73,7 @@ pub struct Layout<'d> {
     runs: u64,
     reuse: bool,
     scale: f32,
+    images: HashMap<NodeId, (u32, u32)>,
 }
 
 impl<'d> Layout<'d> {
@@ -90,7 +94,22 @@ impl<'d> Layout<'d> {
             runs: 0,
             reuse: true,
             scale: 1.0,
+            images: HashMap::new(),
         }
+    }
+
+    /// The same with the natural sizes, in pixels, of the `img` elements whose images loaded; every other
+    /// image is laid out as one that did not load.
+    pub fn with_images(mut self, sizes: HashMap<NodeId, (u32, u32)>) -> Self {
+        self.images = sizes;
+        self.state = None;
+        self
+    }
+
+    /// The distance in from the border box to the content box of an image given a natural size, top, right,
+    /// bottom, left, once it is laid out.
+    pub fn content_inset(&self, n: NodeId) -> Option<[Au; 4]> {
+        self.state.as_ref()?.insets.get(&n).copied()
     }
 
     /// The same at `scale` device pixels per CSS px, which lengths WebKit draws in whole device pixels
@@ -141,6 +160,7 @@ impl<'d> Layout<'d> {
                 intrinsic: vec![None; n],
                 root: None,
                 rects: None,
+                insets: HashMap::new(),
             }
         })
     }
@@ -176,6 +196,8 @@ impl<'d> Layout<'d> {
             scale: self.scale,
             measuring: false,
             inexact: 0,
+            images: &self.images,
+            insets: &mut st.insets,
         };
         let space = Space::new(self.viewport.w, Some(self.viewport.h));
         let r = block::layout(&mut cx, root, space);
