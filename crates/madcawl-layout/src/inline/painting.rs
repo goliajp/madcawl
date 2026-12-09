@@ -135,7 +135,7 @@ impl Layout<'_> {
     }
 }
 
-fn read(cx: &mut Cx, ifc: Ifc) -> InlineText {
+fn read(cx: &mut Cx, mut ifc: Ifc) -> InlineText {
     let mut items = Vec::new();
     let mut by_item = vec![None; ifc.items.len()];
     for (k, it) in ifc.items.iter().enumerate() {
@@ -152,9 +152,8 @@ fn read(cx: &mut Cx, ifc: Ifc) -> InlineText {
             first_seg: usize::MAX,
         });
     }
-    let shaped = cx.para.segments();
     let mut segs = Vec::with_capacity(ifc.segs.len());
-    for (k, s) in ifc.segs.iter().enumerate() {
+    for (k, s) in ifc.segs.iter_mut().enumerate() {
         let item = by_item[s.item];
         if let Some(i) = item {
             items[i].first_seg = items[i].first_seg.min(k);
@@ -165,7 +164,7 @@ fn read(cx: &mut Cx, ifc: Ifc) -> InlineText {
             range: s.range.clone(),
             adv: s.adv,
             tab: s.tab > Au::ZERO,
-            glyphs: shaped.get(k).and_then(|p| p.shaped.clone()),
+            glyphs: s.shaped.take(),
         });
     }
     InlineText {

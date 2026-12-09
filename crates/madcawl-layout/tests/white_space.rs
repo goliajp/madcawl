@@ -1,0 +1,91 @@
+//! White space at the end of a line, by `white-space` (CSS Text 3, 4.1.2 step 4): `normal` and `pre-line`
+//! hang it, `pre` keeps it, `pre-wrap` hangs it except before a forced break, where only what overflows
+//! hangs, and `break-spaces` keeps it and wraps after every space.
+
+mod common;
+
+use common::*;
+use madcawl_layout::Layout;
+
+// every character of Menlo 10px is 6.0205px wide
+const CH: f32 = 6.0205;
+
+fn rects(body: &str, ids: &[&str]) -> Vec<[f32; 4]> {
+    let html = format!("<!doctype html><body style='margin:0;font:10px/20px Menlo'>{body}");
+    let dom = parse(&html);
+    let st = style(&dom);
+    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    ids.iter().map(|id| rect(&mut l, &dom, id)).collect()
+}
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 0.05
+}
+
+// a float shrinks to its text, and a span ending in two spaces in a 100px box aligned right: the float's
+// width, and the span's x and width
+fn measure(ws: &str) -> (f32, f32, f32) {
+    let body = format!(
+        "<div id=f style='float:left;white-space:{ws}'>ab  </div><div style='clear:both'></div>\
+         <div style='width:100px;text-align:right;white-space:{ws}'><span id=s>ab  </span></div>"
+    );
+    let r = rects(&body, &["f", "s"]);
+    (r[0][2], r[1][0], r[1][2])
+}
+
+#[test]
+fn normal_and_pre_line_hang_white_space_at_a_lines_end() {
+    for ws in ["normal", "pre-line", "nowrap"] {
+        let (f, x, w) = measure(ws);
+        assert!(near(f, 2.0 * CH), "{ws}: float {f}");
+        assert!(near(x + w, 100.0) && near(w, 2.0 * CH), "{ws}: span at {x} {w}");
+    }
+}
+
+#[test]
+fn pre_keeps_white_space_at_a_lines_end() {
+    let (f, x, w) = measure("pre");
+    assert!(near(f, 4.0 * CH), "float {f}");
+    assert!(near(x + w, 100.0) && near(w, 4.0 * CH), "span at {x} {w}");
+    // and it overflows rather than hang: a box narrower than the text and its spaces right aligns nothing
+    let r = rects(
+        "<div style='width:20px;text-align:right;white-space:pre'><span id=s>ab  </span></div>",
+        &["s"],
+    );
+    assert!(near(r[0][0], 0.0) && near(r[0][2], 4.0 * CH), "{:?}", r[0]);
+}
+
+#[test]
+fn pre_wrap_hangs_white_space_unless_a_forced_break_follows() {
+    // at the paragraph's end it hangs
+    let (f, x, w) = measure("pre-wrap");
+    assert!(near(f, 2.0 * CH), "float {f}");
+    assert!(near(x + w, 100.0) && near(w, 2.0 * CH), "span at {x} {w}");
+    // before a forced break it takes room where it fits
+    let body = "<div id=f style='float:left;white-space:pre-wrap'>ab  \ncd</div><div style='clear:both'></div>\
+         <div style='width:100px;text-align:right;white-space:pre-wrap'><span id=s>ab  </span>\ncd</div>\
+         <div style='width:20px;text-align:right;white-space:pre-wrap'><span id=n>ab  </span>\ncd</div>";
+    let r = rects(body, &["f", "s", "n"]);
+    assert!(near(r[0][2], 4.0 * CH), "float {:?}", r[0]);
+    assert!(
+        near(r[1][0] + r[1][2], 100.0) && near(r[1][2], 4.0 * CH),
+        "{:?}",
+        r[1]
+    );
+    // and hangs where it overflows: the line is as wide as its box, aligned at its left
+    assert!(near(r[2][0], 0.0), "{:?}", r[2]);
+}
+
+#[test]
+fn break_spaces_keeps_white_space_and_wraps_after_every_space() {
+    let (f, x, w) = measure("break-spaces");
+    assert!(near(f, 4.0 * CH), "float {f}");
+    assert!(near(x + w, 100.0) && near(w, 4.0 * CH), "span at {x} {w}");
+    // in 19px (three characters): `ab `, then three of the four spaces, then the last and `c`; pre-wrap
+    // hangs the spaces after `ab` and gives `c` the second line
+    let body = "<div id=b style='width:19px;white-space:break-spaces'>ab    c</div>\
+         <div id=p style='width:19px;white-space:pre-wrap'>ab    c</div>";
+    let r = rects(body, &["b", "p"]);
+    assert_eq!(r[0][3], 60.0, "{:?}", r[0]);
+    assert_eq!(r[1][3], 40.0, "{:?}", r[1]);
+}

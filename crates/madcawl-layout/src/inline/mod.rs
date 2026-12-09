@@ -19,6 +19,7 @@ use crate::block;
 use crate::cx::{Cx, Laid, Space};
 use crate::fragment::Child;
 
+use collect::Trail;
 pub use collect::{Ifc, ItemKind};
 pub use painting::{InlineText, TextItem, TextSeg};
 
@@ -64,24 +65,31 @@ fn width_at(s: &collect::Seg, at: Au) -> Au {
     s.lead + advance_at(s, at) + s.trail
 }
 
-/// One line from segment `start` at `avail`: words while they fit, white space at its end hanging, a word
-/// wider than the line alone on it, up to a mandatory break.
+/// One line from segment `start` at `avail`: words while they fit, white space at its end hanging as its
+/// `white-space` says, a word wider than the line alone on it, up to a mandatory break.
 pub fn next_line(segs: &[collect::Seg], start: usize, avail: Au) -> LineRange {
-    let (mut w, mut hang) = (Au::ZERO, Au::ZERO);
+    // the white space at the line's end that may hang, and whether `pre-wrap` makes some of it hang only
+    // where it overflows
+    let (mut w, mut hang, mut cond) = (Au::ZERO, Au::ZERO, false);
     let mut k = start;
     while k < segs.len() {
         let word = k;
-        let (mut ww, mut wh, mut text) = (Au::ZERO, Au::ZERO, false);
+        let (mut ww, mut wh, mut wc, mut text) = (Au::ZERO, Au::ZERO, false, false);
         while k < segs.len() {
-            let a = width_at(&segs[k], w + ww);
-            if segs[k].kind == SegKind::Space {
-                wh += a;
-            } else {
-                (wh, text) = (Au::ZERO, true);
+            let s = &segs[k];
+            let a = width_at(s, w + ww);
+            match s.kind {
+                SegKind::Space if s.trail_ws != Trail::Keep => {
+                    wh += a;
+                    wc |= s.trail_ws == Trail::HangUnlessForced;
+                }
+                // a forced break takes no room and leaves the white space before it at the line's end
+                SegKind::Hard => {}
+                _ => (wh, wc, text) = (Au::ZERO, false, true),
             }
             ww += a;
             k += 1;
-            if segs[k - 1].after != After::Join {
+            if s.after != After::Join {
                 break;
             }
         }
@@ -92,14 +100,28 @@ pub fn next_line(segs: &[collect::Seg], start: usize, avail: Au) -> LineRange {
             };
         }
         w += ww;
-        hang = if text { wh } else { hang + wh };
+        (hang, cond) = if text {
+            (wh, wc)
+        } else {
+            (hang + wh, cond || wc)
+        };
         if segs[k - 1].after == After::Mandatory {
             break;
         }
     }
+    // before a forced break `pre-wrap` white space hangs only when it does not fit, and white space
+    // before it hangs only when it all does (CSS Text 3, 4.1.2 step 4 and 8.2)
+    let forced = k > start && segs[k - 1].kind == SegKind::Hard;
+    let width = if !(forced && cond) {
+        w - hang
+    } else if w <= avail {
+        w
+    } else {
+        (w - hang).max(avail)
+    };
     LineRange {
         segs: start..k,
-        width: w - hang,
+        width,
     }
 }
 
@@ -237,7 +259,9 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
     }
     collect::shape(cx, b, &mut ifc, &widths);
     let (mut min, mut max) = (Au::ZERO, Au::ZERO);
-    let (mut line, mut word, mut hang) = (Au::ZERO, Au::ZERO, Au::ZERO);
+    // as in `next_line`; `whang` is the white space hanging at the current word's end
+    let (mut line, mut word, mut hang, mut whang) = (Au::ZERO, Au::ZERO, Au::ZERO, Au::ZERO);
+    let mut cond = false;
     for s in &ifc.segs {
         let a = if ifc.items[s.item].kind == ItemKind::Atomic {
             s.lead + crate::intrinsic::margin_box_widths(cx, ifc.items[s.item].b, cw).0 + s.trail
@@ -245,23 +269,30 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
             seg_width(s)
         };
         let at_line = width_at(s, line);
-        if s.kind == SegKind::Space {
-            hang += at_line;
-        } else {
-            hang = Au::ZERO;
-            word += a;
+        match s.kind {
+            SegKind::Space if s.trail_ws != Trail::Keep => {
+                hang += at_line;
+                whang += a;
+                cond |= s.trail_ws == Trail::HangUnlessForced;
+            }
+            SegKind::Hard => {}
+            _ => (hang, whang, cond) = (Au::ZERO, Au::ZERO, false),
         }
+        word += a;
         line += at_line;
         if s.after != After::Join {
-            min = min.max(word);
-            word = Au::ZERO;
+            min = min.max(word - whang);
+            (word, whang) = (Au::ZERO, Au::ZERO);
         }
         if s.after == After::Mandatory {
-            max = max.max(line - hang);
-            (line, hang) = (Au::ZERO, Au::ZERO);
+            // white space hanging only where it overflows counts in the widest line, not in the narrowest
+            // word (CSS Text 3, 8.2)
+            let kept = s.kind == SegKind::Hard && cond;
+            max = max.max(if kept { line } else { line - hang });
+            (line, hang, cond) = (Au::ZERO, Au::ZERO, false);
         }
     }
-    let (mut min, mut max) = (min.max(word), max.max(line - hang));
+    let (mut min, mut max) = (min.max(word - whang), max.max(line - hang));
     // floats sit side by side at most
     for &(_, f) in &ifc.floats {
         let (a, z) = crate::intrinsic::margin_box_widths(cx, f, cw);

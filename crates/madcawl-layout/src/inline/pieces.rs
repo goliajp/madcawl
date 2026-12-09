@@ -4,7 +4,7 @@
 use madcawl_text::Kind as SegKind;
 
 use super::LineRange;
-use super::collect::ItemKind;
+use super::collect::{ItemKind, Trail};
 use super::line::Builder;
 use super::shift::valign_shift;
 use crate::au::{Au, Point, Size};
@@ -182,7 +182,7 @@ impl Builder<'_> {
         let end = base
             + segs
                 .iter()
-                .rposition(|s| s.kind != SegKind::Space)
+                .rposition(|s| s.kind != SegKind::Space || s.trail_ws == Trail::Keep)
                 .unwrap_or(0)
             + 1;
         for &k in on_line {
