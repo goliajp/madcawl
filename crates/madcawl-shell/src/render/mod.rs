@@ -10,12 +10,14 @@
 //! from stdin reads no file but its `--resource` files and the fonts. Run as a subprocess it can limit its
 //! own memory and CPU time ([`crate::limits`]); reaching a limit exits with a fixed code and leaves no
 //! output file. The files are written under temporary names and renamed only once all three are complete,
-//! `.json` last: a caller takes the `.json` as the sign that the set is whole, and removes any `*.tmp` a
-//! process killed outright (the CPU limit's hard backstop) leaves behind. Boxes are not clipped to the
-//! trimmed bitmap, and a page cut at the bitmap's limit keeps a margin below the cut.
+//! `.json` last: a caller takes the `.json` as the sign that the set is whole. A process killed outright
+//! (the CPU limit's hard backstop, a container's memory cap) can leave `*.tmp` files, or a `.png` and a
+//! `.webp` without the `.json`; the caller then removes every file under the prefix. Boxes are not
+//! clipped to the trimmed bitmap, and a page cut at the bitmap's limit keeps a margin below the cut.
 
 mod boxes;
 mod json;
+mod write;
 
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
@@ -33,6 +35,7 @@ use crate::{images, limits, rusage, shot};
 
 pub use boxes::{ElementBox, element_boxes};
 pub use json::{Report, json};
+pub use write::write_outputs;
 
 pub const USAGE: &str =
     "madcawl-shell render <file|-> -o <prefix> [--width <css px, 320-1600>] [--scale 1|2]
@@ -225,44 +228,6 @@ fn input(path: &str) -> io::Result<Vec<u8>> {
         )));
     }
     Ok(v)
-}
-
-/// Writes the three files under temporary names, registered to be removed if a limit is reached, then
-/// renames them into place.
-pub fn write_outputs(prefix: &str, r: &Rendered) -> io::Result<()> {
-    let pid = std::process::id();
-    let files: [(&str, &[u8]); 3] = [
-        ("png", &r.png),
-        ("webp", &r.webp),
-        ("json", r.json.as_bytes()),
-    ];
-    let names: Vec<(String, String)> = files
-        .iter()
-        .map(|(ext, _)| {
-            (
-                format!("{prefix}.{ext}"),
-                format!("{prefix}.{ext}.{pid}.tmp"),
-            )
-        })
-        .collect();
-    let written = names
-        .iter()
-        .zip(&files)
-        .try_for_each(|((_, tmp), (_, bytes))| {
-            limits::remove_on_limit(Path::new(tmp))?;
-            std::fs::write(tmp, bytes)
-        });
-    if let Err(e) = written {
-        for (_, tmp) in &names {
-            let _ = std::fs::remove_file(tmp);
-        }
-        return Err(e);
-    }
-    limits::finishing();
-    for (name, tmp) in &names {
-        std::fs::rename(tmp, name)?;
-    }
-    Ok(())
 }
 
 fn run(o: &Options) -> io::Result<()> {
