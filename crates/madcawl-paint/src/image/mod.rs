@@ -10,7 +10,7 @@ use std::sync::Arc;
 use madcawl_dom::NodeId;
 pub use madcawl_image::Image;
 
-pub(crate) use scale::draw;
+pub(crate) use scale::Pictures;
 
 /// The decoded pixels of a page's `img` elements whose images loaded; an element absent here is drawn as
 /// an image that did not load.
@@ -22,6 +22,16 @@ pub struct PageImages {
 impl PageImages {
     /// Gives element `n` the pixels `img`; elements of one source share them.
     pub fn insert(&mut self, n: NodeId, img: Arc<Image>) {
+        debug_assert!(
+            img.data.len() == img.width as usize * img.height as usize * 4
+                && img
+                    .data
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|p| p[..3].iter().all(|&c| c <= p[3])),
+            "premultiplied BGRA of the image's size"
+        );
         self.by_node.insert(n, img);
     }
 

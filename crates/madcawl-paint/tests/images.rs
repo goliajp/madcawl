@@ -104,3 +104,110 @@ fn the_raster_draws_the_pixels_scaled() {
         assert_eq!(bm.pixel(0, 2 * s), [255, 255, 255, 255]);
     }
 }
+
+// one opaque color, `w` by `h` pixels, premultiplied BGRA
+fn solid(w: u32, h: u32, bgra: [u8; 4]) -> Arc<Image> {
+    Arc::new(Image {
+        width: w,
+        height: h,
+        data: bgra.repeat((w * h) as usize),
+    })
+}
+
+#[test]
+fn what_is_listed_after_a_picture_is_drawn_over_it() {
+    // a positioned box and text, both listed after the image and both over it; the CoreGraphics raster
+    // writes the image's pixels itself between its own drawing calls
+    let dom = parse(
+        "<body style='margin:0;background:#fff'><img style='display:block;width:60px;height:30px'>\
+         <div style='position:absolute;left:0;top:0;width:10px;height:10px;background:#0f0'></div>\
+         <div style='position:absolute;left:20px;top:0;font:24px sans-serif;color:#000'>W</div>",
+    );
+    let st = style(&dom);
+    let mut images = PageImages::default();
+    images.insert(imgs(&dom)[0], solid(3, 2, [0, 0, 255, 255]));
+    let mut l = layout(&dom, &st).with_images(images.sizes());
+    let list = paint_with_images(&mut l, &dom, &st, Some(VIEW), &images);
+    let at = |f: fn(&Item) -> bool| list.entries.iter().position(|e| f(&e.item)).unwrap();
+    let pic = at(|i| matches!(i, Item::Picture { .. }));
+    assert!(pic < at(|i| matches!(i, Item::Rect { color, .. } if color.0 == [0, 255, 0, 255])));
+    assert!(pic < at(|i| matches!(i, Item::Glyphs { .. })));
+    let bm = Raster {
+        view: VIEW,
+        scale: 2.0,
+    }
+    .draw(&list, &mut l.shaper().fonts);
+    // BGRA: the box is green, the image red where neither covers it
+    assert_eq!(bm.pixel(10, 10), [0, 255, 0, 255]);
+    assert_eq!(bm.pixel(110, 50), [0, 0, 255, 255]);
+    let dark = (40..100)
+        .flat_map(|x| (0..60).map(move |y| (x, y)))
+        .filter(|&(x, y)| bm.pixel(x, y)[2] < 64)
+        .count();
+    assert!(
+        dark > 20,
+        "the glyph is drawn over the image ({dark} dark pixels)"
+    );
+}
+
+// FNV-1a of a bitmap's size and pixels
+fn hash(bm: &madcawl_paint::Bitmap) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let size = [bm.width as u64, bm.height as u64];
+    for b in size
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .chain(bm.data.iter().copied())
+    {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+#[test]
+fn both_rasters_give_the_same_image_pixels() {
+    // no text and only whole-pixel edges, so the bitmap is the same for the raster drawn here and the
+    // CoreGraphics one; the hash is pinned so that each build is checked against the other
+    let dom = parse(
+        "<body style='margin:0;background:#3c6'>\
+         <img style='display:block;width:7px;height:5px;margin-left:3px'>\
+         <img style='display:block;width:31px;height:2px;opacity:0.6'>\
+         <div style='overflow:hidden;width:9px;height:4px'><img style='display:block;width:20px;height:9px'></div>",
+    );
+    let st = style(&dom);
+    let n = imgs(&dom);
+    // 3x2 with alpha, premultiplied, and an 11x7 ramp
+    let a = Arc::new(Image {
+        width: 3,
+        height: 2,
+        data: vec![
+            10, 20, 30, 255, 0, 0, 0, 0, 40, 30, 20, 100, 90, 80, 70, 200, 1, 2, 3, 4, 50, 0, 50,
+            50,
+        ],
+    });
+    let ramp = Arc::new(Image {
+        width: 11,
+        height: 7,
+        data: (0..77u32)
+            .flat_map(|i| [(i * 3) as u8, (i * 7 % 256) as u8, (255 - i * 2) as u8, 255])
+            .collect(),
+    });
+    let mut images = PageImages::default();
+    images.insert(n[0], a.clone());
+    images.insert(n[1], ramp.clone());
+    images.insert(n[2], ramp);
+    let mut l = layout(&dom, &st).with_images(images.sizes());
+    let list = paint_with_images(&mut l, &dom, &st, Some(VIEW), &images);
+    let got: Vec<u64> = [1.0f32, 2.0, 3.0]
+        .iter()
+        .map(|&scale| hash(&Raster { view: VIEW, scale }.draw(&list, &mut l.shaper().fonts)))
+        .collect();
+    assert_eq!(got, PINNED, "{got:#x?}");
+}
+
+const PINNED: [u64; 3] = [
+    0xe48c_1525_83fb_7e57,
+    0x9dbe_e387_259f_08ea,
+    0xf818_8bb8_7659_47e0,
+];

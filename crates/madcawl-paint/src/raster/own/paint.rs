@@ -235,6 +235,7 @@ pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &m
     p.rect(r.view, list.canvas);
     let mut masks = Masks::default();
     let mut scratch = Coverage::default();
+    let mut pictures = crate::image::Pictures::new(r.view, r.scale);
     for e in &list.entries {
         if !e.bounds.intersects(&r.view) {
             continue;
@@ -269,9 +270,7 @@ pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &m
             }
             Item::Picture { rect, image, alpha } => {
                 let clip = (e.clip != 0).then(|| list.clips[e.clip as usize].rect);
-                let img = &list.images[*image as usize];
-                let s = r.scale.max(0.01);
-                crate::image::draw(p.canvas, r.view, s, *rect, clip, img, *alpha);
+                pictures.draw(p.canvas, *rect, clip, &list.images[*image as usize], *alpha);
             }
             Item::Glyphs {
                 face,

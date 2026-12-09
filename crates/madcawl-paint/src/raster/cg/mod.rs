@@ -50,6 +50,7 @@ impl Raster {
             );
             let mut scratch = Scratch::default();
             let mut clip = 0u32;
+            let mut pictures = crate::image::Pictures::new(self.view, self.scale);
             for e in &list.entries {
                 if !e.bounds.intersects(&self.view) {
                     continue;
@@ -66,8 +67,9 @@ impl Raster {
                     }
                 }
                 if let Item::Picture { rect, image, alpha } = &e.item {
-                    // drawn into the bitmap the context draws into, through the same pointer, between
-                    // its drawing calls, which a bitmap context finishes before returning
+                    // drawn into the bitmap the context draws into, through the same pointer, once
+                    // the context has finished what it was given before
+                    ffi::CGContextFlush(ctx);
                     let mut c = Canvas {
                         data: std::slice::from_raw_parts_mut(base, len),
                         width,
@@ -75,9 +77,7 @@ impl Raster {
                         stride,
                     };
                     let clip = (e.clip != 0).then(|| list.clips[e.clip as usize].rect);
-                    let img = &list.images[*image as usize];
-                    let s = self.scale.max(0.01);
-                    crate::image::draw(&mut c, self.view, s, *rect, clip, img, *alpha);
+                    pictures.draw(&mut c, *rect, clip, &list.images[*image as usize], *alpha);
                     continue;
                 }
                 item(ctx, list, &e.item, fonts, &mut scratch);

@@ -17,9 +17,9 @@
 //! faces its glyph runs name, so a compositor drawing the same list on the GPU can take its place.
 
 mod build;
-pub mod image;
 #[cfg(all(target_os = "macos", not(feature = "own")))]
 pub mod encode;
+pub mod image;
 pub mod list;
 pub mod raster;
 pub mod trim;
