@@ -47,6 +47,28 @@ pub struct InlineText {
     pub segs: Vec<TextSeg>,
 }
 
+impl InlineText {
+    /// The end (exclusive) of the segments of a text run of item `item` that starts at segment `start` and
+    /// is `width` wide, as line layout made the run: a preserved tab is a run alone, its advance depending
+    /// on where on its line it is; otherwise the item's segments up to a tab while their advances fit.
+    pub fn run_end(&self, item: usize, start: usize, width: Au) -> usize {
+        let mine = |k: usize| self.segs.get(k).is_some_and(|s| s.item == Some(item));
+        if mine(start) && self.segs[start].tab {
+            return start + 1;
+        }
+        let (mut k, mut used) = (start, Au::ZERO);
+        while mine(k) && !self.segs[k].tab && used + self.segs[k].adv <= width {
+            // a zero-width segment after a full run starts the next one
+            if self.segs[k].adv == Au::ZERO && used == width && used > Au::ZERO {
+                break;
+            }
+            used += self.segs[k].adv;
+            k += 1;
+        }
+        k
+    }
+}
+
 impl Layout<'_> {
     /// The shaped text of the inline formatting context of block container box `root`; `None` when the box
     /// tree is not built or `root` lays out no lines.

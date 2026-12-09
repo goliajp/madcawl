@@ -125,13 +125,11 @@ impl TextRuns {
         let base = y + it.ascent.px();
         let mut used = Au::ZERO;
         self.segs.clear();
-        // a tab is a run alone, whatever its width; it draws nothing
+        // a tab draws nothing
         let tab = mine(k) && t.segs[k].tab;
-        while mine(k) && (tab || !t.segs[k].tab && used + t.segs[k].adv <= width) {
+        let end = t.run_end(item, k, width);
+        while k < end {
             let s = &t.segs[k];
-            if s.adv == Au::ZERO && used == width && used > Au::ZERO {
-                break;
-            }
             let at = self.scratch.len();
             let mut rtl = false;
             if s.kind == SegKind::Text
@@ -150,9 +148,6 @@ impl TextRuns {
             });
             used += s.adv;
             k += 1;
-            if tab {
-                break;
-            }
         }
         mirror_rtl(&self.segs, &mut self.scratch);
         self.cursor.insert(node, (root, item, k));
