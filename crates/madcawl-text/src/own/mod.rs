@@ -15,7 +15,7 @@ mod select;
 pub(crate) mod sfnt;
 mod shape;
 
-pub use coverage::{Coverage, MAX_MASK_SIDE};
+pub use coverage::{Coverage, MAX_MASK_SIDE, fill_lines};
 pub use fonts::Fonts;
 pub use sfnt::glyf::OutlineSink;
 pub(crate) use shape::{Scratch, shape};

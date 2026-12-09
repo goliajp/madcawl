@@ -35,7 +35,7 @@ pub use face::{FaceId, Metrics};
 pub use imp::Fonts;
 pub use madcawl_unicode::Direction;
 #[cfg(any(not(target_os = "macos"), feature = "own"))]
-pub use own::{Coverage, MAX_MASK_SIDE, OutlineSink};
+pub use own::{Coverage, MAX_MASK_SIDE, OutlineSink, fill_lines};
 pub use para::{After, Kind, Line, Paragraph, Segment, Span};
 pub use shape::{Glyph, NO_LIGATURES};
 pub use shaper::{CACHE_ENTRIES, CACHE_WEIGHT, Shaper, Style};

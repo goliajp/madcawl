@@ -206,13 +206,14 @@ impl Fonts {
         if lines.full {
             return false;
         }
-        rasterize(&lines.lines, out)
+        fill_lines(&lines.lines, out)
     }
 }
 
-/// Draws closed `lines` (pixels, y down) into `out`; false when a point is not finite or the mask would be
-/// too large.
-pub(crate) fn rasterize(lines: &[[f32; 4]], out: &mut Coverage) -> bool {
+/// The coverage of the shape closed `lines` (`[x0, y0, x1, y1]` in pixels, y down) bound, by non-zero winding
+/// as [`Fonts::coverage`] draws glyphs, into `out`, placed as a glyph's mask is with the pen at the origin;
+/// false when a point is not finite or the mask would be wider or taller than [`MAX_MASK_SIDE`].
+pub fn fill_lines(lines: &[[f32; 4]], out: &mut Coverage) -> bool {
     *out = Coverage::default();
     if lines.is_empty() {
         return true;

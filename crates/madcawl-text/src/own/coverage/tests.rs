@@ -1,4 +1,4 @@
-use super::{Coverage, rasterize};
+use super::{Coverage, fill_lines};
 use crate::face::FaceId;
 use crate::own::Fonts;
 use crate::own::sfnt::tests::{F, FI, I, REGULAR, sample};
@@ -15,7 +15,7 @@ fn polygon(pts: &[(f32, f32)]) -> Vec<[f32; 4]> {
 
 fn mask(lines: &[[f32; 4]]) -> Coverage {
     let mut c = Coverage::default();
-    assert!(rasterize(lines, &mut c));
+    assert!(fill_lines(lines, &mut c));
     c
 }
 
@@ -85,12 +85,12 @@ fn overlapping_contours_follow_their_winding() {
 #[test]
 fn a_malformed_or_huge_outline_draws_nothing() {
     let mut c = Coverage::default();
-    assert!(!rasterize(&[[0.0, 0.0, f32::NAN, 1.0]], &mut c));
-    assert!(!rasterize(
+    assert!(!fill_lines(&[[0.0, 0.0, f32::NAN, 1.0]], &mut c));
+    assert!(!fill_lines(
         &polygon(&[(0.0, 0.0), (0.0, 3000.0), (1.0, 0.0)]),
         &mut c
     ));
-    assert!(rasterize(&[], &mut c) && c == Coverage::default());
+    assert!(fill_lines(&[], &mut c) && c == Coverage::default());
 }
 
 #[test]
