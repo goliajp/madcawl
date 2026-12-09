@@ -246,3 +246,6 @@ fn plane_distance(w: usize, code: u32) -> usize {
     let d = (c >> 4) as i64 * w as i64 + 8 - (c & 15) as i64;
     d.max(1) as usize
 }
+
+#[cfg(test)]
+mod tests;

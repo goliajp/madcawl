@@ -101,13 +101,15 @@ impl Code {
         if br.bit()? {
             let two = br.bit()?;
             let first_bits = if br.bit()? { 8 } else { 1 };
-            let mut put = |s: u32| -> Result<(), Error> {
-                *lens.get_mut(s as usize).ok_or(Error::Malformed)? = 1;
-                Ok(())
+            // a symbol past the alphabet is dropped, as libwebp does; `new` refuses a code left empty
+            let mut put = |s: u32| {
+                if let Some(l) = lens.get_mut(s as usize) {
+                    *l = 1;
+                }
             };
-            put(br.read(first_bits)?)?;
+            put(br.read(first_bits)?);
             if two {
-                put(br.read(8)?)?;
+                put(br.read(8)?);
             }
         } else {
             let n = br.read(4)? as usize + 4;
