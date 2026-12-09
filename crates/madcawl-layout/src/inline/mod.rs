@@ -44,6 +44,26 @@ fn seg_width(s: &collect::Seg) -> Au {
     s.lead + s.adv + s.trail
 }
 
+/// The advance of segment `s` when it starts `at` from the start of its line: for a tab, to the next tab
+/// stop, the one after when that is nearer than half a space (as WebKit does)
+pub(super) fn advance_at(s: &collect::Seg, at: Au) -> Au {
+    if s.tab <= Au::ZERO {
+        return s.adv;
+    }
+    let (step, pos) = (s.tab.0, (at + s.lead).0.max(0));
+    let left = step - pos % step;
+    Au(if left * 2 * collect::TAB_SIZE < step {
+        left + step
+    } else {
+        left
+    })
+}
+
+// the width segment `s` takes starting `at` from the start of its line
+fn width_at(s: &collect::Seg, at: Au) -> Au {
+    s.lead + advance_at(s, at) + s.trail
+}
+
 /// One line from segment `start` at `avail`: words while they fit, white space at its end hanging, a word
 /// wider than the line alone on it, up to a mandatory break.
 pub fn next_line(segs: &[collect::Seg], start: usize, avail: Au) -> LineRange {
@@ -53,7 +73,7 @@ pub fn next_line(segs: &[collect::Seg], start: usize, avail: Au) -> LineRange {
         let word = k;
         let (mut ww, mut wh, mut text) = (Au::ZERO, Au::ZERO, false);
         while k < segs.len() {
-            let a = seg_width(&segs[k]);
+            let a = width_at(&segs[k], w + ww);
             if segs[k].kind == SegKind::Space {
                 wh += a;
             } else {
@@ -224,13 +244,14 @@ pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
         } else {
             seg_width(s)
         };
+        let at_line = width_at(s, line);
         if s.kind == SegKind::Space {
-            hang += seg_width(s);
+            hang += at_line;
         } else {
             hang = Au::ZERO;
             word += a;
         }
-        line += seg_width(s);
+        line += at_line;
         if s.after != After::Join {
             min = min.max(word);
             word = Au::ZERO;

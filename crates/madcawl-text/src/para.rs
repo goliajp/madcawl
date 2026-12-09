@@ -120,11 +120,12 @@ impl Paragraph {
     }
 
     // cuts the text into segments at line break opportunities and at changes of bidi level, span, kind and
-    // script
+    // script; a tab is a segment alone, as layout gives it the advance to the next tab stop
     fn itemize(&mut self, text: &[u16], spans: &[Span]) {
         let src = Utf16(text);
         self.segments.clear();
         let (mut brk, mut span, mut script) = (0, 0, Script::Common);
+        let mut after_tab = false;
         for i in 0..self.bidi.len() {
             let at = self.bidi.offset(i);
             let (cp, _) = src.next(at);
@@ -143,6 +144,8 @@ impl Paragraph {
                 opportunity.is_some()
                     || (last.level, last.span, last.kind) != (level, span, k)
                     || k == Kind::Hard
+                    || cp == 0x09
+                    || after_tab
                     || (real && script != Script::Common && s != script)
             };
             match self.segments.last_mut() {
@@ -171,6 +174,7 @@ impl Paragraph {
             if real {
                 script = s;
             }
+            after_tab = cp == 0x09;
             if let Some(last) = self.segments.last_mut() {
                 last.range.end = src.next(at).1;
             }

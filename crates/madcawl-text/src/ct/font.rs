@@ -152,7 +152,9 @@ impl Fonts {
         &self.faces[face.0 as usize].family
     }
 
-    /// The face as a CTFont at `size` pixels.
+    /// The face as a CTFont at `size` pixels. CoreText takes a size of 0 or less for its default size, 12:
+    /// what is measured or drawn at such a size is to be nothing, which every caller sees to (the advances,
+    /// extents and drawing above, and shaping).
     pub(crate) fn instance(&mut self, face: FaceId, size: f32) -> Arc<Cf> {
         let key = (face, size.to_bits());
         if let Some(f) = self.instances.get(&key) {
@@ -226,6 +228,13 @@ impl Fonts {
         id
     }
 
+    /// Forgets the fallback faces found so far. A cached fallback is reused for any text of its script it
+    /// covers, so which face a character gets depends on the text met before; forgetting them makes a
+    /// document's faces independent of the documents before it.
+    pub fn forget_fallbacks(&mut self) {
+        self.fallbacks = Lru::new(FALLBACKS, usize::MAX);
+    }
+
     /// Entries in the fallback cache, and how many it has evicted.
     pub fn fallback_stats(&self) -> (usize, u64) {
         (self.fallbacks.len(), self.fallbacks.evictions)
@@ -263,12 +272,20 @@ impl Fonts {
             )
         };
         advances.clear();
+        // CoreText takes a size of 0 for its default size
+        if size <= 0.0 {
+            advances.resize(glyphs.len(), 0.0);
+            return 0.0;
+        }
         advances.extend(sizes.iter().map(|s| s.width));
         width
     }
 
     /// The ascent and descent of `face` at `size` pixels.
     pub fn sized_extent(&mut self, face: FaceId, size: f32) -> (f64, f64) {
+        if size <= 0.0 {
+            return (0.0, 0.0);
+        }
         let font = self.instance(face, size);
         // SAFETY: `font` is a live CTFont
         unsafe {
@@ -280,14 +297,18 @@ impl Fonts {
     }
 
     /// Calls `f` with the face at `size` pixels as a `CTFontRef`, which stays alive for the call, to draw
-    /// glyphs a shaped word holds.
+    /// glyphs a shaped word holds; `None`, not calling it, for a size of 0 or less, which CoreText would
+    /// draw at its default size where text of font-size 0 draws nothing.
     pub fn with_ct_font<R>(
         &mut self,
         face: FaceId,
         size: f32,
         f: impl FnOnce(*const std::ffi::c_void) -> R,
-    ) -> R {
+    ) -> Option<R> {
+        if size <= 0.0 {
+            return None;
+        }
         let font = self.instance(face, size);
-        f(font.get())
+        Some(f(font.get()))
     }
 }

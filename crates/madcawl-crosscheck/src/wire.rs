@@ -127,7 +127,7 @@ pub fn write_page(p: &Page, out: &mut dyn Write) -> io::Result<()> {
             Kind::Line => 1,
             Kind::Text => 2,
         };
-        w.u32(kind | (u32::from(r.depth) << 8))?;
+        w.u32(kind | (u32::from(r.depth) << 8) | (u32::from(r.fit) << 24))?;
         w.u32(r.node)?;
         w.u32(r.para)?;
         w.u32(r.segs.0)?;
@@ -182,6 +182,7 @@ pub fn read_page(input: &mut dyn Read) -> io::Result<Page> {
         recs.push(Rec {
             kind,
             depth: (k >> 8) as u16,
+            fit: (k >> 24) as u8,
             node,
             para,
             segs,
@@ -246,6 +247,7 @@ mod tests {
                 para: 2,
                 segs: (1, 4),
                 rect: [1.0, 2.5, 30.0, 18.0],
+                fit: 3,
             }],
             paras: vec![Para {
                 id: 2,

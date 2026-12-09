@@ -34,6 +34,22 @@ fn blending_is_premultiplied_over_srgb_values() {
     let mut px = [9, 9, 9, 9];
     blend(&mut px, Rgba::BLACK, 0);
     assert_eq!(px, [9, 9, 9, 9]);
+    // translucent colors, as CoreGraphics fills them (8-bit premultiplied BGRA, read back)
+    for (dst, c, cov, cg) in [
+        ([255; 4], [77, 179, 26, 77], 31, [247, 253, 249, 255]),
+        ([255; 4], [255, 0, 0, 128], 255, [127, 127, 255, 255]),
+        ([0; 4], [10, 200, 90, 100], 127, [17, 39, 2, 50]),
+        (
+            [77, 51, 26, 128],
+            [230, 51, 128, 204],
+            191,
+            [107, 51, 148, 204],
+        ),
+    ] {
+        let mut px = dst;
+        blend(&mut px, Rgba(c), cov);
+        assert_eq!(px, cg, "{c:?} at {cov} over {dst:?}");
+    }
 }
 
 #[test]
@@ -49,9 +65,10 @@ fn rectangles_cover_the_pixels_their_edges_cross_by_area() {
         0,
     );
     let bm = draw(&list, &mut Fonts::new(), 1.0);
-    assert_eq!(bm.pixel(1, 2), [127, 127, 127, 255]);
+    // half covered: a coverage of 127, truncated as CoreGraphics takes it, leaves 128 of the white
+    assert_eq!(bm.pixel(1, 2), [128, 128, 128, 255]);
     assert_eq!(bm.pixel(2, 2), [0, 0, 0, 255]);
-    assert_eq!(bm.pixel(3, 2), [127, 127, 127, 255]);
+    assert_eq!(bm.pixel(3, 2), [128, 128, 128, 255]);
     assert_eq!(bm.pixel(2, 3), [255, 255, 255, 255]);
     // at scale 2 the same rectangle lies on whole device pixels
     let bm = draw(&list, &mut Fonts::new(), 2.0);
@@ -125,6 +142,20 @@ fn images_draw_a_gray_outline() {
     assert_eq!(bm.pixel(10, 5), [199, 199, 199, 255]);
     assert_eq!(bm.pixel(19, 11), [199, 199, 199, 255]);
     assert_eq!(bm.pixel(15, 6), [255; 4]);
+    // off the pixel grid, a pixel where the top and left sides meet is covered by the area it has of the
+    // frame, three quarters, not by the two sides blended one over the other
+    let mut list = DisplayList::default();
+    let r = rect(10.5, 2.5, 10.0, 10.0);
+    list.push(Item::Image { rect: r }, r, 0);
+    let bm = draw(&list, &mut Fonts::new(), 1.0);
+    let v = bm.pixel(11, 3)[0];
+    assert!(v.abs_diff(213) <= 1, "{v}");
+    // a box 1px wide is all frame
+    let mut list = DisplayList::default();
+    let r = rect(10.0, 2.0, 1.0, 10.0);
+    list.push(Item::Image { rect: r }, r, 0);
+    let bm = draw(&list, &mut Fonts::new(), 2.0);
+    assert_eq!(bm.pixel(21, 10), [199, 199, 199, 255]);
 }
 
 #[cfg(target_os = "macos")]

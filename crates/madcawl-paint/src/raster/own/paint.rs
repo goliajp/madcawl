@@ -30,19 +30,28 @@ pub(super) struct Painter<'a, 'c> {
     pub clip: Bounds,
 }
 
-/// `c` blended over the premultiplied pixel `px` at coverage `cov`.
+/// `c` blended over the premultiplied pixel `px` at coverage `cov`, rounded as CoreGraphics rounds.
 pub(super) fn blend(px: &mut [u8], c: Rgba, cov: u8) {
-    let alpha = (c.0[3] as u32 * cov as u32 + 127) / 255;
+    let (a, cov) = (c.0[3] as u32, cov as u32);
+    let alpha = (a * cov + 127) / 255;
     if alpha == 0 {
         return;
     }
     let keep = 255 - alpha;
     let [r, g, b, _] = c.0;
-    for (i, v) in [b, g, r].into_iter().enumerate() {
-        let src = (v as u32 * alpha + 127) / 255;
-        px[i] = (src + (px[i] as u32 * keep + 127) / 255) as u8;
+    if a == 255 {
+        // the source and what it leaves of the pixel added before one division, the sum truncated
+        for (i, v) in [b, g, r, 255].into_iter().enumerate() {
+            px[i] = ((v as u32 * alpha + px[i] as u32 * keep) / 255) as u8;
+        }
+        return;
     }
-    px[3] = (alpha + (px[3] as u32 * keep + 127) / 255) as u8;
+    // a translucent color premultiplied first, then the source at the coverage and what it leaves of the
+    // pixel each rounded
+    for (i, v) in [b, g, r, 255].into_iter().enumerate() {
+        let src = (v as u32 * a + 127) / 255;
+        px[i] = ((src * cov + 127) / 255 + (px[i] as u32 * keep + 127) / 255) as u8;
+    }
 }
 
 // how much of the pixel span [k, k + 1] lies in [a, b]
@@ -81,7 +90,8 @@ impl Painter<'_, '_> {
             let cy = overlap(y, y0, y1);
             let row = y * self.canvas.stride;
             for x in cols.clone() {
-                let cov = (cy * overlap(x, x0, x1) * 255.0 + 0.5) as u8;
+                // truncated, as CoreGraphics takes a partly covered pixel's coverage
+                let cov = (cy * overlap(x, x0, x1) * 255.0) as u8;
                 blend(&mut self.canvas.data[row + 4 * x..row + 4 * x + 4], c, cov);
             }
         }
@@ -229,6 +239,31 @@ impl Masks {
     }
 }
 
+// an image's placeholder: a 1px frame inside `r`, filled as one shape (the outline and, wound the other
+// way, the hole, joined by a cut whose two edges cancel), so a pixel where two sides meet gets the
+// coverage of the area it has, as a stroked rectangle; a box 2px or less across is all frame
+fn frame(p: &mut Painter, r: RectF, scratch: &mut Coverage) {
+    if r.w <= 2.0 || r.h <= 2.0 {
+        p.rect(r, PLACEHOLDER);
+        return;
+    }
+    let (x0, y0, x1, y1) = (r.x, r.y, r.right(), r.bottom());
+    let (i0, j0, i1, j1) = (x0 + 1.0, y0 + 1.0, x1 - 1.0, y1 - 1.0);
+    let pts = [
+        (x0, y0),
+        (x1, y0),
+        (x1, y1),
+        (x0, y1),
+        (x0, y0),
+        (i0, j0),
+        (i0, j1),
+        (i1, j1),
+        (i1, j0),
+        (i0, j0),
+    ];
+    p.polygon(&pts, PLACEHOLDER, scratch);
+}
+
 pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &mut Canvas) {
     let mut p = Painter::new(r, canvas);
     let whole = p.clip;
@@ -260,14 +295,7 @@ pub(super) fn draw(r: &Raster, list: &DisplayList, fonts: &mut Fonts, canvas: &m
                 colors,
                 lines,
             } => border::draw(&mut p, *rect, *widths, *colors, *lines, &mut scratch),
-            Item::Image { rect } => {
-                let (x, y, w, h) = (rect.x, rect.y, rect.w, rect.h);
-                let side = |x, y, w, h| RectF { x, y, w, h };
-                p.rect(side(x, y, w, 1.0), PLACEHOLDER);
-                p.rect(side(x, y + h - 1.0, w, 1.0), PLACEHOLDER);
-                p.rect(side(x, y + 1.0, 1.0, h - 2.0), PLACEHOLDER);
-                p.rect(side(x + w - 1.0, y + 1.0, 1.0, h - 2.0), PLACEHOLDER);
-            }
+            Item::Image { rect } => frame(&mut p, *rect, &mut scratch),
             Item::Picture { rect, image, alpha } => {
                 let clip = (e.clip != 0).then(|| list.clips[e.clip as usize].rect);
                 pictures.draw(p.canvas, *rect, clip, &list.images[*image as usize], *alpha);

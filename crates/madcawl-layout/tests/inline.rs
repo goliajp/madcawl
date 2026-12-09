@@ -157,3 +157,52 @@ fn atomic_inlines_aligned_with_the_top_or_bottom_of_their_line() {
         assert!(close, "#{id}: {got:?}, webkit {r:?}");
     }
 }
+
+// the widths of the text runs of text node `node`, in fragment tree order
+fn run_widths(
+    f: &madcawl_layout::Fragment,
+    node: madcawl_dom::NodeId,
+    out: &mut Vec<madcawl_layout::Au>,
+) {
+    if f.kind == madcawl_layout::FragKind::Text && f.node == Some(node) {
+        out.push(f.size.w);
+    }
+    for c in f.children.iter() {
+        run_widths(&c.frag, node, out);
+    }
+}
+
+#[test]
+fn a_tab_is_a_run_alone_and_painting_finds_the_runs_on_both_sides_of_it() {
+    let (dom, st) = layout_of(&format!(
+        "<!doctype html><body style='{MONO}'><pre id=p style='margin:0'>ab\tcd ef\tg</pre>"
+    ));
+    let mut l = Layout::new(&dom, &st, 1280.0, 800.0);
+    let text = dom.first_child(by_id(&dom, "p")).expect("the text");
+    let mut widths = Vec::new();
+    run_widths(
+        &l.fragments().expect("laid out").frag.clone(),
+        text,
+        &mut widths,
+    );
+    let tree = l.boxes();
+    let root = (0..tree.len() as u32)
+        .find(|&b| tree.get(b).node == by_id(&dom, "p") && tree.get(b).kind.is_block_container())
+        .expect("the pre's box");
+    let t = l.inline_text(root).expect("its text");
+    assert_eq!(t.items.len(), 1);
+    // as painting reads them, each run takes the segments line layout gave it, a tab alone
+    let mut k = t.items[0].first_seg;
+    let mut runs = Vec::new();
+    for w in widths {
+        let end = t.run_end(0, k, w);
+        let s: Vec<u16> = t.text[t.segs[k].range.start..t.segs[end - 1].range.end].to_vec();
+        runs.push(String::from_utf16_lossy(&s));
+        k = end;
+    }
+    assert_eq!(runs, ["ab", "\t", "cd ef", "\t", "g"]);
+    assert!(
+        t.segs.get(k).is_none_or(|s| s.item != Some(0)),
+        "every segment is in a run"
+    );
+}

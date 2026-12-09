@@ -64,7 +64,20 @@ pub struct Seg {
     /// Above and below the baseline, the most the faces its text falls back to take, when its line height
     /// is `normal`
     pub fallback: Option<(Au, Au)>,
+    /// For a preserved tab, the distance between tab stops; its advance is to the next stop on its line
+    pub tab: Au,
 }
+
+/// Tab stops are this many spaces apart (`tab-size`'s initial value; the property is not read).
+// where tab stops are differs from CSS Text 3 (4.2, "tab-size"):
+// - they are measured from where the line's content starts (after a float or `text-indent`), not from
+//   the start content edge of the block
+// - the space is the one of the font of the tab's own text, not of the block container's
+// - letter-spacing and word-spacing are not added to the space
+// - a stop nearer than half a space is skipped, as WebKit does, not one nearer than 0.5ch
+// - the distance runs along the segments in logical order, so a right-to-left line's stops are not
+//   measured from its right edge
+pub(super) const TAB_SIZE: i32 = 8;
 
 #[derive(Default)]
 pub struct Ifc {
@@ -247,7 +260,20 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
             lead: Au::ZERO,
             trail: Au::ZERO,
             fallback: None,
+            tab: Au::ZERO,
         });
+    }
+    // only a preserved tab is left in the text: collapsing white space turns the others into spaces
+    for k in 0..ifc.segs.len() {
+        let s = &ifc.segs[k];
+        if ifc.items[s.item].kind != ItemKind::Text || ifc.text[s.range.clone()] != [0x09] {
+            continue;
+        }
+        let style = ifc.spans[s.item].style;
+        let space = cx.shaper.shape_word(&[0x20], &style, false).advance;
+        let interval = Au::from_px(space * TAB_SIZE as f32);
+        ifc.segs[k].tab = interval;
+        ifc.segs[k].adv = interval;
     }
     for k in 0..ifc.segs.len() {
         let it = &ifc.items[ifc.segs[k].item];

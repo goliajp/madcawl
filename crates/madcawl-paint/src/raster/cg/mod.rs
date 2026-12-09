@@ -171,10 +171,31 @@ unsafe fn item(ctx: Ref, list: &DisplayList, it: &Item, fonts: &mut Fonts, sc: &
             } => border::draw(ctx, *rect, *widths, *colors, *lines),
             // drawn by the caller, into the bitmap itself
             Item::Picture { .. } => {}
+            // a 1px frame inside the box, filled as the outline and, wound the other way, the hole: a
+            // stroked rectangle leaves its corners short of their area and a box 1px across empty at
+            // both ends; a box 2px or less across is all frame
             Item::Image { rect } => {
-                ffi::CGContextSetRGBStrokeColor(ctx, 0.78, 0.78, 0.78, 1.0);
-                let r = ffi::rect(rect.x + 0.5, rect.y + 0.5, rect.w - 1.0, rect.h - 1.0);
-                ffi::CGContextStrokeRectWithWidth(ctx, r, 1.0);
+                ffi::CGContextSetRGBFillColor(ctx, 0.78, 0.78, 0.78, 1.0);
+                let (x0, y0, x1, y1) = (
+                    rect.x as f64,
+                    rect.y as f64,
+                    (rect.x + rect.w) as f64,
+                    (rect.y + rect.h) as f64,
+                );
+                ffi::CGContextBeginPath(ctx);
+                let ring = |pts: [(f64, f64); 4]| {
+                    ffi::CGContextMoveToPoint(ctx, pts[0].0, pts[0].1);
+                    for &(x, y) in &pts[1..] {
+                        ffi::CGContextAddLineToPoint(ctx, x, y);
+                    }
+                    ffi::CGContextClosePath(ctx);
+                };
+                ring([(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+                if rect.w > 2.0 && rect.h > 2.0 {
+                    let (i0, j0, i1, j1) = (x0 + 1.0, y0 + 1.0, x1 - 1.0, y1 - 1.0);
+                    ring([(i0, j0), (i0, j1), (i1, j1), (i1, j0)]);
+                }
+                ffi::CGContextFillPath(ctx);
             }
             Item::Glyphs {
                 face,

@@ -75,14 +75,30 @@ fn view_box(v: &str) -> Option<f32> {
 // each rounded up and with 2px on every side
 fn alt_box(cx: &mut Cx, b: u32, alt: &str) -> Natural {
     let f = cx.font(b);
+    let w = alt_shaped(cx, b, alt).advance;
+    Natural::sized(w.ceil() + 4.0, f.normal_line_height().px().ceil() + 4.0)
+}
+
+fn alt_shaped(cx: &mut Cx, b: u32, alt: &str) -> std::sync::Arc<madcawl_text::Shaped> {
+    let f = cx.font(b);
     let units: Vec<u16> = alt.encode_utf16().collect();
     let style = Style {
         face: f.face,
         size: f.size,
         features: 0,
     };
-    let w = cx.shaper.shape_word(&units, &style, false).advance;
-    Natural::sized(w.ceil() + 4.0, f.normal_line_height().px().ceil() + 4.0)
+    cx.shaper.shape_word(&units, &style, false)
+}
+
+/// The alternative text of box `b` when it is an image showing it (none loads), shaped as its box is
+/// sized by.
+pub(crate) fn alt_text(cx: &mut Cx, b: u32) -> Option<std::sync::Arc<madcawl_text::Shaped>> {
+    let n = cx.tree.get(b).node;
+    if named(cx, n) != Some(atom!("img")) {
+        return None;
+    }
+    let alt = attr(cx, n, atom!("alt")).filter(|a| !a.is_empty())?;
+    Some(alt_shaped(cx, b, &alt))
 }
 
 fn img(cx: &mut Cx, b: u32, n: NodeId) -> Natural {

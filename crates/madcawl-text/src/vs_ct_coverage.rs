@@ -207,8 +207,9 @@ fn own_coverage_next_to_core_text() {
                 for offset in OFFSETS {
                     let mut c = Coverage::default();
                     assert!(mine.coverage(id, g, size, offset, &mut c), "{ps} {ch}");
-                    let theirs_c =
-                        theirs.with_ct_font(cid, size, |f| core_text(f, g, offset as f64, &c));
+                    let theirs_c = theirs
+                        .with_ct_font(cid, size, |f| core_text(f, g, offset as f64, &c))
+                        .expect("a size above 0");
                     glyphs += 1;
                     let (mut s1, mut s2) = (0u64, 0u64);
                     for y in (theirs_c.top - theirs_c.height as i32 + 1)..=theirs_c.top {

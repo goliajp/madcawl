@@ -8,6 +8,8 @@ use crate::judge::{Status, Verdict};
 pub const BIN: f64 = 0.001;
 /// Bins up to a ratio of 1; a last bin holds every larger ratio.
 pub const BINS: usize = 1001;
+// the counts a tally line has before its histograms
+const COUNTS: usize = 18;
 
 /// Page counts and ratio histograms.
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +23,17 @@ pub struct Tally {
     pub breaks: u64,
     /// Pages whose fragment lists stop matching outside such a paragraph
     pub structure: u64,
+    /// Pages where A left out the right edge of a fragment holding the cut, its width decided by its
+    /// content, that moved
+    pub held_right: u64,
+    /// Pages where A left out the bottom edge of one, its height decided by its content, that moved
+    pub held_bottom: u64,
+    /// Pages where A left out an edge below the cut's top, of a fragment before it, that moved
+    pub beside_cut: u64,
+    /// Pages where B and C stopped above the cut, at a box holding it that moved
+    pub raised_rows: u64,
+    /// Pages excluded at an image's alternative text
+    pub alt_cuts: u64,
     /// C's ratios over every box with coverage
     pub all: Vec<u64>,
     /// C's ratios over the boxes whose own sum is above `floor / ratio`, where the share decides
@@ -35,6 +48,11 @@ impl Default for Tally {
             layers: [[0; 3]; 3],
             breaks: 0,
             structure: 0,
+            held_right: 0,
+            held_bottom: 0,
+            beside_cut: 0,
+            raised_rows: 0,
+            alt_cuts: 0,
             all: vec![0; BINS],
             large: vec![0; BINS],
         }
@@ -66,7 +84,12 @@ impl Tally {
             } else if c.excluded.is_none() {
                 self.structure += 1;
             }
+            self.alt_cuts += u64::from(c.alt && c.excluded.is_some());
         }
+        self.held_right += u64::from(v.held_right);
+        self.held_bottom += u64::from(v.held_bottom);
+        self.beside_cut += u64::from(v.beside_cut);
+        self.raised_rows += u64::from(v.raised_rows);
         for &(r, sum) in &v.ratios {
             self.all[bin(r)] += 1;
             if sum > large_from {
@@ -85,6 +108,11 @@ impl Tally {
         }
         self.breaks += o.breaks;
         self.structure += o.structure;
+        self.held_right += o.held_right;
+        self.held_bottom += o.held_bottom;
+        self.beside_cut += o.beside_cut;
+        self.raised_rows += o.raised_rows;
+        self.alt_cuts += o.alt_cuts;
         for (a, b) in self.all.iter_mut().zip(&o.all) {
             *a += b;
         }
@@ -93,12 +121,10 @@ impl Tally {
         }
     }
 
-    /// The tally as one line, which [`Tally::parse`] reads back.
-    pub fn line(&self) -> String {
+    // the counts of the line, in its order
+    fn counts(&self) -> [u64; COUNTS] {
         let l = &self.layers;
-        let join = |h: &[u64]| h.iter().map(u64::to_string).collect::<Vec<_>>().join(",");
-        format!(
-            "#tally\t{} {} {} {} {} {} {} {} {} {} {} {} {}\t{}\t{}",
+        [
             self.pages,
             self.errors,
             l[0][0],
@@ -112,18 +138,45 @@ impl Tally {
             l[2][2],
             self.breaks,
             self.structure,
-            join(&self.all),
-            join(&self.large)
+            self.held_right,
+            self.held_bottom,
+            self.beside_cut,
+            self.raised_rows,
+            self.alt_cuts,
+        ]
+    }
+
+    /// The tally as one line, which [`Tally::parse`] reads back.
+    pub fn line(&self) -> String {
+        let join =
+            |h: &[u64], sep: &str| h.iter().map(u64::to_string).collect::<Vec<_>>().join(sep);
+        format!(
+            "#tally\t{}\t{}\t{}",
+            join(&self.counts(), " "),
+            join(&self.all, ","),
+            join(&self.large, ",")
         )
     }
 
-    pub fn parse(line: &str) -> Option<Tally> {
-        let mut f = line.strip_prefix("#tally\t")?.split('\t');
+    /// A tally [`Tally::line`] wrote; a line of another number of counts was written by an older or newer
+    /// `compare`, whose counts mean other things, and is refused as such.
+    pub fn parse(line: &str) -> Result<Tally, String> {
+        let bad = || "a tally that does not read".to_owned();
+        let mut f = line.strip_prefix("#tally\t").ok_or_else(bad)?.split('\t');
         let n: Vec<u64> = f
-            .next()?
+            .next()
+            .ok_or_else(bad)?
             .split(' ')
             .map(|s| s.parse().ok())
-            .collect::<Option<_>>()?;
+            .collect::<Option<_>>()
+            .ok_or_else(bad)?;
+        if n.len() != COUNTS {
+            return Err(format!(
+                "a tally of {} counts, where this build writes {COUNTS}: the tally's format changed, run \
+                 compare again with this build",
+                n.len()
+            ));
+        }
         let hist = |s: Option<&str>| -> Option<Vec<u64>> {
             let v: Vec<u64> = s?
                 .split(',')
@@ -131,16 +184,21 @@ impl Tally {
                 .collect::<Option<_>>()?;
             (v.len() == BINS).then_some(v)
         };
-        let (all, large) = (hist(f.next())?, hist(f.next())?);
-        if n.len() != 13 {
-            return None;
-        }
-        Some(Tally {
+        let (all, large) = (
+            hist(f.next()).ok_or_else(bad)?,
+            hist(f.next()).ok_or_else(bad)?,
+        );
+        Ok(Tally {
             pages: n[0],
             errors: n[1],
             layers: [[n[2], n[3], n[4]], [n[5], n[6], n[7]], [n[8], n[9], n[10]]],
             breaks: n[11],
             structure: n[12],
+            held_right: n[13],
+            held_bottom: n[14],
+            beside_cut: n[15],
+            raised_rows: n[16],
+            alt_cuts: n[17],
             all,
             large,
         })
@@ -180,6 +238,10 @@ mod tests {
             b: l(Status::Pass),
             c: l(Status::Excluded),
             cut: None,
+            held_right: true,
+            held_bottom: false,
+            beside_cut: false,
+            raised_rows: false,
             ratios,
         }
     }
@@ -205,8 +267,16 @@ mod tests {
         m.merge(&back);
         assert_eq!(m.pages, 2);
         assert_eq!(m.errors, 4);
+        assert_eq!((m.held_right, m.held_bottom, m.raised_rows), (2, 0, 0));
         assert_eq!(m.all[10], 2);
-        assert!(Tally::parse("#tally\t1 2").is_none());
+        assert!(Tally::parse("#tally\t1 2").is_err());
+        // a tally of the format before the edges left out were counted
+        let old = format!("#tally\t{}\t0\t0", ["0"; 13].join(" "));
+        let e = Tally::parse(&old).expect_err("refused");
+        assert!(
+            e.contains("format changed") && e.contains("13 counts"),
+            "{e}"
+        );
     }
 
     #[test]

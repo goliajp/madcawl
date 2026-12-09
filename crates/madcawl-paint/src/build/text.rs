@@ -125,14 +125,15 @@ impl TextRuns {
         let base = y + it.ascent.px();
         let mut used = Au::ZERO;
         self.segs.clear();
-        while mine(k) && used + t.segs[k].adv <= width {
+        // a tab draws nothing
+        let tab = mine(k) && t.segs[k].tab;
+        let end = t.run_end(item, k, width);
+        while k < end {
             let s = &t.segs[k];
-            if s.adv == Au::ZERO && used == width && used > Au::ZERO {
-                break;
-            }
             let at = self.scratch.len();
             let mut rtl = false;
             if s.kind == SegKind::Text
+                && !tab
                 && let Some(sh) = &s.glyphs
             {
                 rtl = sh.rtl;
