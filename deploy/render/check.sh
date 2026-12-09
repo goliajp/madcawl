@@ -7,12 +7,18 @@
 #   deploy/render/check.sh <madcawl-shell> <image> <font dir> <page list> <out dir>
 #
 # The font dir must provide the families mapped below: Times (serif), Helvetica (sans-serif) and Menlo
-# (monospace). The page list holds one HTML file path a line. The out dir must not exist yet. The image
-# is not built or removed here; the one container the script creates to read the binary from the image is
-# labelled `madcawl-render-check` and removed on every exit. The last line is PASS (exit 0) or FAIL
-# (exit 1); exit 2 is a setup that could not start.
+# (monospace). The page list holds one HTML file path a line. The out dir must not exist yet. The font
+# dir and the out dir may be given relative to the current directory: the script resolves both to
+# absolute paths before mounting them, since `docker run -v` would take a relative one for the name of a
+# volume. The image is not built or removed here; the one container the script creates to read the
+# binary from the image is labelled `madcawl-render-check` and removed on every exit. The last line is
+# PASS (exit 0) or FAIL (exit 1); exit 2 is a setup that could not start, a usage error included.
 
 set -u
+if [ $# != 5 ]; then
+  echo "usage: $0 <madcawl-shell> <image> <font dir> <page list> <out dir>" >&2
+  exit 2
+fi
 bin=$1 image=$2 fonts=$3 list=$4 out=$5
 mem=1g cpus=2 pids=8 max_mem=768 max_cpu=60
 families="--family serif=Times --family sans-serif=Helvetica --family monospace=Menlo"
@@ -28,7 +34,9 @@ cid=
 trap 'if [ -n "$cid" ]; then docker rm -f "$cid" > /dev/null; fi' EXIT
 trap 'exit 2' HUP INT TERM
 
+fonts=$(cd "$fonts" && pwd) || exit 2
 mkdir "$out" || exit 2
+out=$(cd "$out" && pwd) || exit 2
 mkdir "$out/host" "$out/box" "$out/limits" || exit 2
 chmod 0777 "$out/box" "$out/limits" || exit 2
 
