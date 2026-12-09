@@ -104,7 +104,8 @@ impl Seg {
     }
 
     /// Collapsible spaces, removed at a line's end rather than hung (CSS Text 3, 4.1.2 step 3): only
-    /// U+0020 is left of collapsible white space once collapsing turned the rest into it
+    /// U+0020 is left of collapsible white space once collapsing turned the rest into it. Only these leave
+    /// a line empty; other space separators do not
     pub fn collapsible_in(&self, text: &[u16]) -> bool {
         self.end_ws == EndWs::Hang && text[self.range.clone()].iter().all(|&u| u == 0x20)
     }

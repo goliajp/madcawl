@@ -10,7 +10,7 @@
 //! it comes last in the paragraph's direction, after the rest of the line in visual order (L2): in a right
 //! to left paragraph it goes to the line's left. Layout otherwise places a line's segments left to right in
 //! logical order, so that white space is moved there on its own; the removed spaces, which draw nothing and
-//! are in no box, are left where logical order puts them.
+//! are in no box, and a forced break, which takes no room, come after the rest of the line.
 
 use std::ops::Range;
 
@@ -38,9 +38,9 @@ pub(super) fn kept(segs: &[Seg], text: &[u16]) -> usize {
 }
 
 /// The segments of a line in a right to left paragraph that bidi reordering moves to the line's left: the
-/// white space at its end, but the removed spaces. A forced break after it takes no room and is left in
-/// place, where an inline box ending at the break ends.
-pub(super) fn moved(segs: &[Seg], text: &[u16]) -> Range<usize> {
+/// white space at its end, but the removed spaces. A forced break after it is not: it takes no room, and
+/// stays at the line's right end, where an inline box ending at the break ends.
+fn moved(segs: &[Seg], text: &[u16]) -> Range<usize> {
     let mut end = removed_from(segs, text);
     if end > 0 && segs[end - 1].kind == SegKind::Hard {
         end -= 1;
@@ -52,10 +52,18 @@ pub(super) fn moved(segs: &[Seg], text: &[u16]) -> Range<usize> {
     start..end
 }
 
-/// Each segment's x before its lead, after its lead, and after its advance, for a line from `x0` whose
-/// content without the white space hanging at its end is `width` wide. Segments `moved` (in a right to left
-/// paragraph) go to the left of the rest, which ends at `x0 + width`, in reverse order.
-pub(super) fn positions(segs: &[Seg], x0: Au, width: Au, moved: Range<usize>) -> Vec<(Au, Au, Au)> {
+/// Where a line's segments are, and which of them bidi reordering moved to its left.
+pub(super) struct Placed {
+    /// Each segment's x before its lead, after its lead, and after its advance
+    pub xs: Vec<(Au, Au, Au)>,
+    /// The segments moved, in a right to left paragraph (see `moved`)
+    pub moved: Range<usize>,
+}
+
+/// Places a line from `x0` whose content without the white space hanging at its end is `width` wide.
+/// Segments moved in a right to left paragraph go to the left of the rest in reverse order; the rest ends
+/// at `x0 + width`, and a forced break or removed spaces after the moved segments come after the rest.
+pub(super) fn place(segs: &[Seg], x0: Au, width: Au, rtl: bool, text: &[u16]) -> Placed {
     let mut x = x0;
     let mut xs: Vec<(Au, Au, Au)> = segs
         .iter()
@@ -67,33 +75,43 @@ pub(super) fn positions(segs: &[Seg], x0: Au, width: Au, moved: Range<usize>) ->
             (before, start, start + adv)
         })
         .collect();
+    let moved = if rtl { moved(segs, text) } else { 0..0 };
     if moved.is_empty() {
-        return xs;
+        return Placed { xs, moved };
     }
     // the rest is as wide as the line's content without the moved segments
     let rest = xs[moved.start].0 - x0;
     let dx = width - rest;
+    let wide = xs[moved.end - 1].2 + segs[moved.end - 1].trail - xs[moved.start].0;
     for (k, x) in xs.iter_mut().enumerate() {
-        if !moved.contains(&k) {
-            *x = (x.0 + dx, x.1 + dx, x.2 + dx);
-        }
+        let d = if k < moved.start {
+            dx
+        } else if k >= moved.end {
+            dx - wide
+        } else {
+            continue;
+        };
+        *x = (x.0 + d, x.1 + d, x.2 + d);
     }
     let mut at = x0 + dx;
-    for k in moved {
+    for k in moved.clone() {
         let (b, s, e) = xs[k];
         let w = e + segs[k].trail - b;
         let shift = at - w - b;
         xs[k] = (b + shift, s + shift, e + shift);
         at -= w;
     }
-    xs
+    Placed { xs, moved }
 }
 
-/// Where the line ends on the right: after the rightmost segment and its trailing edges.
-pub(super) fn line_end(segs: &[Seg], xs: &[(Au, Au, Au)]) -> Au {
-    segs.iter()
-        .zip(xs)
-        .map(|(s, x)| x.2 + s.trail)
-        .max()
-        .unwrap_or(Au::ZERO)
+impl Placed {
+    /// Where the line ends on the right: after the last segment not moved and its trailing edges, or the
+    /// rightmost moved one on a line of only those.
+    pub(super) fn end(&self, segs: &[Seg]) -> Au {
+        let k = (0..segs.len())
+            .rev()
+            .find(|k| !self.moved.contains(k))
+            .unwrap_or(self.moved.start);
+        self.xs.get(k).map_or(Au::ZERO, |x| x.2 + segs[k].trail)
+    }
 }

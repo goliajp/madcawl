@@ -3,9 +3,10 @@
 
 use super::LineRange;
 use super::collect::ItemKind;
+use super::collect::Seg;
 use super::line::Builder;
 use super::shift::valign_shift;
-use super::trailing::{kept, line_end};
+use super::trailing::{Placed, kept};
 use crate::au::{Au, Point, Size};
 use crate::cx::Cx;
 use crate::fragment::{Child, FragKind, Fragment};
@@ -78,51 +79,36 @@ impl Builder<'_> {
 
     // the static positions of the out-of-flow boxes among the line's text: where the text after them starts,
     // at the line's top
-    pub(super) fn out_of_flow(
-        &mut self,
-        segs: &[super::collect::Seg],
-        xs: &[(Au, Au, Au)],
-        last_line: bool,
-    ) {
+    pub(super) fn out_of_flow(&mut self, segs: &[Seg], placed: &Placed, last_line: bool) {
         let end = segs.last().map_or(0, |s| s.range.end);
-        let line_end = line_end(segs, xs);
+        let line_end = placed.end(segs);
         while let Some(&(off, a)) = self.ifc.abs.get(self.next_abs)
             && (off < end || last_line && off == end)
         {
             let k = segs.partition_point(|s| s.range.start < off);
-            let x = xs.get(k).map_or(line_end, |x| x.0);
+            let x = placed.xs.get(k).map_or(line_end, |x| x.0);
             self.out.statics.push((a, Point { x, y: self.y }));
             self.next_abs += 1;
         }
     }
 
-    // `moved`: the segments at the line's end that bidi reordering moves to its left (see `trailing`)
     pub(super) fn text_runs(
         &self,
         r: &LineRange,
-        (xs, moved): (&[(Au, Au, Au)], &std::ops::Range<usize>),
+        placed: &Placed,
         baseline: Au,
         kids: &mut Vec<Child>,
     ) {
-        let segs = &self.ifc.segs[r.segs.clone()];
-        let alone = |k: usize| segs[k].tab != Au::ZERO || moved.contains(&k);
+        let (segs, xs) = (&self.ifc.segs[r.segs.clone()], &placed.xs);
         let mut k = 0;
         while k < segs.len() {
-            let (item, start) = (segs[k].item, k);
-            // a tab is a run alone: painting finds a run's segments by their advances, and a tab's
-            // depends on where on the line it is; so is a segment moved, as it is not beside the others
-            while k < segs.len()
-                && segs[k].item == item
-                && (k == start || !alone(k) && !alone(k - 1))
-            {
-                k += 1;
-            }
-            let it = &self.ifc.items[item];
-            // collapsible spaces after a moved segment of their text make no run: painting skips such
-            // spaces where its next run of the text starts
-            if start > 0 && moved.contains(&(start - 1)) && segs[start - 1].item == item {
+            let start = k;
+            k = run_end(segs, placed, start);
+            if dropped(segs, placed, start) {
                 continue;
             }
+            let item = segs[start].item;
+            let it = &self.ifc.items[item];
             let p = self.parent_box(item);
             let off = self.item_off(item);
             let y = baseline + self.item_shift[item] - p.asc + off.y;
@@ -223,7 +209,7 @@ impl Builder<'_> {
     pub(super) fn empty_boxes(
         &self,
         r: &LineRange,
-        xs: &[(Au, Au, Au)],
+        placed: &Placed,
         baseline: Au,
         empties: &[usize],
         kids: &mut Vec<Child>,
@@ -232,8 +218,8 @@ impl Builder<'_> {
         for &k in empties {
             let ib = &self.ifc.boxes[k];
             let x = match segs.iter().position(|s| s.range.start >= ib.range.start) {
-                Some(i) => xs[i].0,
-                None => line_end(segs, xs),
+                Some(i) => placed.xs[i].0,
+                None => placed.end(segs),
             };
             let v = self.boxes[k];
             let size = Size {
@@ -250,4 +236,23 @@ impl Builder<'_> {
             });
         }
     }
+}
+
+// where the run of a line's text starting at segment `start` ends: a tab is a run alone, as painting finds a
+// run's segments by their advances and a tab's depends on where on the line it is; so is a segment moved,
+// as it is not beside the others
+fn run_end(segs: &[Seg], placed: &Placed, start: usize) -> usize {
+    let alone = |k: usize| segs[k].tab != Au::ZERO || placed.moved.contains(&k);
+    let mut k = start + 1;
+    while k < segs.len() && segs[k].item == segs[start].item && !alone(k) && !alone(k - 1) {
+        k += 1;
+    }
+    k
+}
+
+// whether the run from segment `start` makes no fragment: the segments of a text after a moved segment of
+// it are collapsible spaces removed at the line's end, which painting skips where its next run of the text
+// starts, or a preserved newline, which takes no room
+fn dropped(segs: &[Seg], placed: &Placed, start: usize) -> bool {
+    start > 0 && placed.moved.contains(&(start - 1)) && segs[start - 1].item == segs[start].item
 }

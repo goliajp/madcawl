@@ -3,9 +3,10 @@
 //! by taking the node's segments in order while their advances fill the run's width, line by line. A
 //! segment of no width once the run is full is left to the next run: a line starts at it.
 //!
-//! Layout places a line's segments left to right in logical order; inside a run, a stretch of right to
-//! left segments is mirrored in the room it takes, so its words read right to left. Reordering across
-//! runs and lines (the rest of bidi reordering) is not done.
+//! Layout places a line's segments left to right in logical order, but for the white space at the end of a
+//! line in a right to left paragraph, which it moves to the line's left in runs of their own; inside a run,
+//! a stretch of right to left segments is mirrored in the room it takes, so its words read right to left.
+//! Reordering across runs and lines (the rest of bidi reordering) is not done.
 
 use std::collections::HashMap;
 

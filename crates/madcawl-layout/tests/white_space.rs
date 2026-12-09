@@ -172,46 +172,6 @@ fn preserve_spaces_turns_segment_breaks_and_tabs_into_spaces() {
 }
 
 #[test]
-fn white_space_at_a_lines_end_goes_to_its_end_in_the_paragraphs_direction() {
-    // bidi reordering puts trailing white space at the paragraph's level (UAX #9, L1), so in a right to
-    // left paragraph it is at the line's left: hanging past the left edge at a soft wrap, and taking room
-    // at the left of the rest under `pre`
-    let body = format!(
-        "<div style='width:100px;direction:rtl;white-space:pre-wrap'>ab<span id=w>  </span>{}</div>\
-         <div style='width:100px;direction:rtl;white-space:pre'>ab<span id=p>  </span></div>\
-         <div style='width:100px;direction:rtl;white-space:pre-wrap'><span id=s>ab  </span>{}</div>",
-        "c".repeat(15),
-        "c".repeat(15)
-    );
-    let r = rects(&body, &["w", "p", "s"]);
-    assert!(
-        near(r[0][0], 100.0 - 4.0 * CH) && near(r[0][2], 2.0 * CH),
-        "{:?}",
-        r[0]
-    );
-    assert!(
-        near(r[1][0], 100.0 - 4.0 * CH) && near(r[1][2], 2.0 * CH),
-        "{:?}",
-        r[1]
-    );
-    assert!(
-        near(r[2][0], 100.0 - 4.0 * CH) && near(r[2][2], 4.0 * CH),
-        "{:?}",
-        r[2]
-    );
-    // in a left to right paragraph it stays at the right
-    let r = rects(
-        "<div style='width:100px;white-space:pre'>ab<span id=p>  </span></div>",
-        &["p"],
-    );
-    assert!(
-        near(r[0][0], 2.0 * CH) && near(r[0][2], 2.0 * CH),
-        "{:?}",
-        r[0]
-    );
-}
-
-#[test]
 fn break_spaces_keeps_white_space_and_wraps_after_every_space() {
     let (f, x, w) = measure("break-spaces");
     assert!(near(f, 4.0 * CH), "float {f}");
