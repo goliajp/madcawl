@@ -1,7 +1,7 @@
 //! Fixtures from tests/fixtures/generate.py: frame indices are `h(x, y, k) % colors` in frame coordinates,
 //! color `i` is `pal(i)`.
 
-use crate::png::tests::{fixtures, h, no_panic, pal};
+use crate::png::tests::{check_partial, fixtures, h, no_panic, pal};
 use crate::{Error, Limits, decode, premultiply, size};
 
 /// Canvas size, frame origin and size, color count, transparent index and the formula's `k`.
@@ -59,20 +59,26 @@ fn the_first_frame_lands_on_a_transparent_canvas() {
 }
 
 #[test]
-fn a_cut_short_file_is_truncated_or_already_complete() {
+fn a_cut_short_file_gives_the_rows_so_far() {
+    // a file shorter than the signature is not recognised as GIF at all
+    const SIG: usize = 6;
+    let mut partial = 0;
     for (name, bytes) in fixtures("gif") {
         let full = decode(&bytes, Limits::default()).expect("full");
-        let mut truncated = 0;
-        for n in 6..bytes.len() {
-            match decode(&bytes[..n], Limits::default()) {
-                Err(Error::Truncated) => truncated += 1,
-                Ok(img) => assert_eq!(img, full, "{name} at {n}"),
-                other => panic!("{name} at {n}: {other:?}"),
-            }
+        let first_ok = (0..bytes.len()).find(|&n| decode(&bytes[..n], Limits::default()).is_ok()).expect("some");
+        for n in SIG..first_ok {
+            assert_eq!(decode(&bytes[..n], Limits::default()), Err(Error::Truncated), "{name} at {n}");
         }
-        // only the end code, the block terminator and the frames after the first may be missing
-        assert!(truncated + 40 > bytes.len(), "{name}: {truncated} of {}", bytes.len());
+        let mut missing = usize::MAX;
+        for n in first_ok..bytes.len() {
+            let m = check_partial(&name, n, &decode(&bytes[..n], Limits::default()), &full);
+            assert!(m <= missing, "{name} at {n}: {m} pixels missing, {missing} before");
+            missing = m;
+            partial += usize::from(m > 0);
+        }
+        assert_eq!(missing, 0, "{name}");
     }
+    assert!(partial > 100, "{partial} partial decodes");
 }
 
 // a 2x2 GIF89a with a four-color global table and one frame of the given LZW bytes

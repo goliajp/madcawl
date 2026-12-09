@@ -7,6 +7,8 @@ const MAX: usize = 4096;
 pub(super) struct Lzw {
     min: u8,
     size: u8,
+    // the bits a code is read with; differs from `size` only for a minimum code size of 1, see `add`
+    mask: u16,
     next: u16,
     prev: Option<u16>,
     prefix: [u16; MAX],
@@ -24,6 +26,7 @@ impl Lzw {
         let mut z = Box::new(Lzw {
             min,
             size: 0,
+            mask: 0,
             next: 0,
             prev: None,
             prefix: [0; MAX],
@@ -44,6 +47,7 @@ impl Lzw {
 
     fn clear(&mut self) {
         self.size = self.min + 1;
+        self.mask = (1 << self.size) - 1;
         self.next = (1 << self.min) + 2;
         self.prev = None;
     }
@@ -60,7 +64,7 @@ impl Lzw {
             self.acc |= u32::from(byte) << self.bits;
             self.bits += 8;
             while self.bits >= self.size {
-                let code = (self.acc & ((1 << self.size) - 1)) as u16;
+                let code = (self.acc & u32::from(self.mask)) as u16;
                 self.acc >>= self.size;
                 self.bits -= self.size;
                 if !self.code(code, emit)? {
@@ -112,8 +116,11 @@ impl Lzw {
         self.suffix[n] = byte;
         self.first[n] = self.first[usize::from(prefix)];
         self.next += 1;
-        if usize::from(self.next) == 1 << self.size && self.size < 12 {
+        // Firefox's and Chromium's rule: the same as growing when `next` reaches 2^size for a minimum code
+        // size of 2 to 8, and what those browsers read for a minimum code size of 1
+        if self.next & self.mask == 0 && usize::from(self.next) < MAX {
             self.size += 1;
+            self.mask += self.next;
         }
     }
 
