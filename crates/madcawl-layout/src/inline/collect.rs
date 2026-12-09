@@ -3,9 +3,10 @@
 //! the text range each covers, then shaped into segments with their advances.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use madcawl_css::style::{TextWrapMode, WhiteSpaceCollapse};
-use madcawl_text::{After, Direction, Kind as SegKind, Span, Style};
+use madcawl_text::{After, Direction, Kind as SegKind, Shaped, Span, Style};
 
 use madcawl_dom::NodeId;
 
@@ -32,6 +33,28 @@ pub struct Item {
     pub wrap: bool,
     /// Its white space is kept: a line with only that is not empty
     pub preserve: bool,
+    pub end_ws: EndWs,
+}
+
+/// What white space at the end of a line does (CSS Text 3, 4.1.2 step 4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndWs {
+    /// It hangs: `normal`, `nowrap`, `pre-line`
+    Hang,
+    /// It hangs, but before a forced break or at the end of the block only as far as it overflows:
+    /// `pre-wrap`
+    HangUnlessForced,
+    /// It takes room like any other character: `pre`, `break-spaces`
+    Keep,
+}
+
+fn end_ws(collapse: WhiteSpaceCollapse, wrap: TextWrapMode) -> EndWs {
+    use WhiteSpaceCollapse::*;
+    match (collapse, wrap) {
+        (Collapse | PreserveBreaks, _) => EndWs::Hang,
+        (Preserve | PreserveSpaces, TextWrapMode::Wrap) => EndWs::HangUnlessForced,
+        (Preserve | PreserveSpaces, TextWrapMode::Nowrap) | (BreakSpaces, _) => EndWs::Keep,
+    }
 }
 
 /// An inline box of the context and the text it covers.
@@ -66,6 +89,11 @@ pub struct Seg {
     pub fallback: Option<(Au, Au)>,
     /// For a preserved tab, the distance between tab stops; its advance is to the next stop on its line
     pub tab: Au,
+    /// What it does at the end of a line, from its item
+    pub end_ws: EndWs,
+    /// The glyphs of its text: painting draws each segment's own, as `break-spaces` shapes a run of spaces
+    /// one segment a space
+    pub shaped: Option<Arc<Shaped>>,
 }
 
 /// Tab stops are this many spaces apart (`tab-size`'s initial value; the property is not read).
@@ -130,7 +158,7 @@ impl Ifc {
         b: (u32, NodeId),
         start: usize,
         parent: u32,
-        ws: (bool, bool),
+        ws: (bool, bool, EndWs),
     ) {
         if self.text.len() > start {
             self.items.push(Item {
@@ -141,6 +169,7 @@ impl Ifc {
                 parent,
                 wrap: ws.0,
                 preserve: ws.1,
+                end_ws: ws.2,
             });
         }
     }
@@ -165,6 +194,7 @@ pub fn collect(cx: &mut Cx, root: u32, out: &mut Ifc) {
         let wrap = (
             s.text.text_wrap_mode == TextWrapMode::Wrap,
             s.text.white_space_collapse != WhiteSpaceCollapse::Collapse,
+            end_ws(s.text.white_space_collapse, s.text.text_wrap_mode),
         );
         let start = out.text.len();
         let node = cx.tree.get(b).node;
@@ -251,7 +281,7 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
             After::Break if !item.wrap || !ascii_break(&ifc.text, s.range.end) => After::Join,
             a => a,
         };
-        ifc.segs.push(Seg {
+        let seg = Seg {
             range: s.range.clone(),
             item: s.span,
             kind: s.kind,
@@ -261,7 +291,30 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
             trail: Au::ZERO,
             fallback: None,
             tab: Au::ZERO,
-        });
+            end_ws: item.end_ws,
+            shaped: s.shaped.clone(),
+        };
+        // `break-spaces` wraps after every preserved space (CSS Text 3, 3, the definition of `break-spaces`)
+        if item.kind == ItemKind::Text
+            && item.wrap
+            && item.end_ws == EndWs::Keep
+            && s.kind == SegKind::Space
+            && s.range.len() > 1
+        {
+            let style = ifc.spans[s.span].style;
+            for at in s.range.clone() {
+                let one = cx.shaper.shape_word(&ifc.text[at..at + 1], &style, s.level & 1 == 1);
+                ifc.segs.push(Seg {
+                    range: at..at + 1,
+                    after: if at + 1 == s.range.end { after } else { After::Break },
+                    adv: Au::from_px(one.advance),
+                    shaped: Some(one),
+                    ..seg.clone()
+                });
+            }
+        } else {
+            ifc.segs.push(seg);
+        }
     }
     // only a preserved tab is left in the text: collapsing white space turns the others into spaces
     for k in 0..ifc.segs.len() {
@@ -278,7 +331,7 @@ pub fn shape(cx: &mut Cx, root: u32, ifc: &mut Ifc, atomic: &[Au]) {
     for k in 0..ifc.segs.len() {
         let it = &ifc.items[ifc.segs[k].item];
         if it.kind == ItemKind::Text {
-            let shaped = cx.para.segments()[k].shaped.clone();
+            let shaped = ifc.segs[k].shaped.clone();
             ifc.segs[k].fallback = crate::style::fallback_extent(cx, it.b, shaped);
         }
     }

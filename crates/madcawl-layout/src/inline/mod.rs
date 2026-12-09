@@ -1,7 +1,8 @@
 //! Inline layout: an inline formatting context flattened and shaped (`collect`), broken into lines greedily
-//! at its break opportunities, and each line box given its height from the inline boxes and atomic inlines
-//! on it (`line`).
+//! at its break opportunities (`breaking`), and each line box given its height from the inline boxes and
+//! atomic inlines on it (`line`).
 
+mod breaking;
 mod collect;
 mod line;
 mod painting;
@@ -10,8 +11,6 @@ mod shift;
 
 use std::ops::Range;
 
-use madcawl_text::{After, Kind as SegKind};
-
 use madcawl_css::style::Float;
 
 use crate::au::{Au, Point};
@@ -19,6 +18,7 @@ use crate::block;
 use crate::cx::{Cx, Laid, Space};
 use crate::fragment::Child;
 
+pub use breaking::content_widths;
 pub use collect::{Ifc, ItemKind};
 pub use painting::{InlineText, TextItem, TextSeg};
 
@@ -40,10 +40,6 @@ pub struct LineRange {
     pub width: Au,
 }
 
-fn seg_width(s: &collect::Seg) -> Au {
-    s.lead + s.adv + s.trail
-}
-
 /// The advance of segment `s` when it starts `at` from the start of its line: for a tab, to the next tab
 /// stop, the one after when that is nearer than half a space (as WebKit does)
 pub(super) fn advance_at(s: &collect::Seg, at: Au) -> Au {
@@ -57,50 +53,6 @@ pub(super) fn advance_at(s: &collect::Seg, at: Au) -> Au {
     } else {
         left
     })
-}
-
-// the width segment `s` takes starting `at` from the start of its line
-fn width_at(s: &collect::Seg, at: Au) -> Au {
-    s.lead + advance_at(s, at) + s.trail
-}
-
-/// One line from segment `start` at `avail`: words while they fit, white space at its end hanging, a word
-/// wider than the line alone on it, up to a mandatory break.
-pub fn next_line(segs: &[collect::Seg], start: usize, avail: Au) -> LineRange {
-    let (mut w, mut hang) = (Au::ZERO, Au::ZERO);
-    let mut k = start;
-    while k < segs.len() {
-        let word = k;
-        let (mut ww, mut wh, mut text) = (Au::ZERO, Au::ZERO, false);
-        while k < segs.len() {
-            let a = width_at(&segs[k], w + ww);
-            if segs[k].kind == SegKind::Space {
-                wh += a;
-            } else {
-                (wh, text) = (Au::ZERO, true);
-            }
-            ww += a;
-            k += 1;
-            if segs[k - 1].after != After::Join {
-                break;
-            }
-        }
-        if word > start && text && w + ww - wh > avail {
-            return LineRange {
-                segs: start..word,
-                width: w - hang,
-            };
-        }
-        w += ww;
-        hang = if text { wh } else { hang + wh };
-        if segs[k - 1].after == After::Mandatory {
-            break;
-        }
-    }
-    LineRange {
-        segs: start..k,
-        width: w - hang,
-    }
 }
 
 // the atomic inlines laid out at the context's width, by item, and their margin box widths
@@ -172,7 +124,7 @@ pub fn layout(cx: &mut Cx, b: u32, inner: Space, at: Point) -> Lines {
         }
         let ind = if first { indent } else { Au::ZERO };
         let (left, avail) = room(cx, at, inner, lb.y(), lb.strut_height());
-        let r = next_line(&ifc.segs, k, avail - ind);
+        let r = breaking::next_line(&ifc.segs, k, avail - ind);
         // a float among the line's content goes at the line's top when it fits, and the line is broken
         // again in the room left
         let end = ifc.segs[r.segs.end - 1].range.end;
@@ -220,53 +172,4 @@ fn room(cx: &Cx, at: Point, inner: Space, y: Au, h: Au) -> (Au, Au) {
             (l - at.x, (r - l).max(Au::ZERO))
         }
     }
-}
-
-/// The narrowest and widest the context can be: its widest word, and its widest line with no breaks but
-/// the forced ones.
-pub fn content_widths(cx: &mut Cx, b: u32, cw: Au) -> (Au, Au) {
-    let mut ifc = Ifc::default();
-    collect::collect(cx, b, &mut ifc);
-    let mut widths = Vec::with_capacity(ifc.items.len());
-    for it in &ifc.items {
-        widths.push(if it.kind == ItemKind::Atomic {
-            crate::intrinsic::margin_box_widths(cx, it.b, cw).1
-        } else {
-            Au::ZERO
-        });
-    }
-    collect::shape(cx, b, &mut ifc, &widths);
-    let (mut min, mut max) = (Au::ZERO, Au::ZERO);
-    let (mut line, mut word, mut hang) = (Au::ZERO, Au::ZERO, Au::ZERO);
-    for s in &ifc.segs {
-        let a = if ifc.items[s.item].kind == ItemKind::Atomic {
-            s.lead + crate::intrinsic::margin_box_widths(cx, ifc.items[s.item].b, cw).0 + s.trail
-        } else {
-            seg_width(s)
-        };
-        let at_line = width_at(s, line);
-        if s.kind == SegKind::Space {
-            hang += at_line;
-        } else {
-            hang = Au::ZERO;
-            word += a;
-        }
-        line += at_line;
-        if s.after != After::Join {
-            min = min.max(word);
-            word = Au::ZERO;
-        }
-        if s.after == After::Mandatory {
-            max = max.max(line - hang);
-            (line, hang) = (Au::ZERO, Au::ZERO);
-        }
-    }
-    let (mut min, mut max) = (min.max(word), max.max(line - hang));
-    // floats sit side by side at most
-    for &(_, f) in &ifc.floats {
-        let (a, z) = crate::intrinsic::margin_box_widths(cx, f, cw);
-        min = min.max(a);
-        max += z;
-    }
-    (min, max)
 }
