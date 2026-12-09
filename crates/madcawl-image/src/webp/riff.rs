@@ -50,7 +50,8 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Webp<'_>, Error> {
     if riff < 12 {
         return Err(Error::Malformed);
     }
-    let body = bytes.get(12..8 + riff).ok_or(Error::Truncated)?;
+    let end = riff.checked_add(8).ok_or(Error::Malformed)?;
+    let body = bytes.get(12..end).ok_or(Error::Truncated)?;
     let mut chunks = Chunks { rest: body };
     let (tag, payload) = chunks.next().ok_or(Error::Malformed)??;
     match &tag {
@@ -153,11 +154,13 @@ impl<'a> Iterator for Chunks<'a> {
             return Some(Err(Error::Malformed));
         };
         let n = le32(&head[4..]) as usize;
-        let Some(payload) = rest.get(8..8 + n) else {
+        let end = n.checked_add(8);
+        let Some(payload) = end.and_then(|e| rest.get(8..e)) else {
             return Some(Err(Error::Malformed));
         };
         // chunks are padded to an even size; a missing final pad byte is tolerated
-        self.rest = rest.get(8 + n + (n & 1)..).unwrap_or(&[]);
+        let padded = end.and_then(|e| e.checked_add(n & 1));
+        self.rest = padded.and_then(|p| rest.get(p..)).unwrap_or(&[]);
         Some(Ok(([head[0], head[1], head[2], head[3]], payload)))
     }
 }
