@@ -63,3 +63,44 @@ fn loaded_images_take_their_natural_size() {
     );
     assert_eq!(size(&mut none, "broken"), (30.0, 20.0));
 }
+
+/// A replaced element with a table-internal display is laid out as `display: inline` would lay it out:
+/// anonymous table boxes are built around it and the text beside it, and it shares their line.
+#[test]
+fn replaced_elements_with_internal_table_displays_are_inline() {
+    let page = |d: &str| {
+        format!(
+            "<!doctype html><body style='margin:0;font:16px Helvetica'><div style='display:table'>\
+             <div style='display:table-row'> <img id=a style='display:{d}'> x <img id=b style='display:{d}'>\
+             <div id=c style='display:table-cell'>y</div></div></div>\
+             <div><img id=d style='display:{d}'> z</div>"
+        )
+    };
+    let rects = |d: &str| {
+        let dom = parse(&page(d));
+        let st = style(&dom);
+        let sizes: HashMap<_, _> = ["a", "b", "d"]
+            .iter()
+            .map(|id| (by_id(&dom, id), (40, 20)))
+            .collect();
+        let mut l = Layout::new(&dom, &st, 800.0, 600.0).with_images(sizes);
+        ["a", "b", "c", "d"].map(|id| rect(&mut l, &dom, id))
+    };
+    let inline = rects("inline");
+    assert_eq!(inline[0][1], inline[1][1], "both images on one line");
+    for d in [
+        "table-cell",
+        "table-row",
+        "table-row-group",
+        "table-header-group",
+        "table-footer-group",
+        "table-column",
+        "table-column-group",
+        "table-caption",
+    ] {
+        assert_eq!(rects(d), inline, "display: {d}");
+    }
+    // the outer display of `table` and `inline-table` applies, the inner one does not
+    assert_eq!(rects("inline-table"), inline);
+    assert_eq!(rects("table"), rects("block"));
+}
