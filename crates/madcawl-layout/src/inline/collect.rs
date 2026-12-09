@@ -96,6 +96,20 @@ pub struct Seg {
     pub shaped: Option<Arc<Shaped>>,
 }
 
+impl Seg {
+    /// White space that is trailing at a line's end (UAX #9, L1) and may hang there (CSS Text 3, 4.1.2
+    /// step 4): spaces and other space separators (bidi class WS), and preserved tabs
+    pub fn is_ws(&self) -> bool {
+        self.kind == SegKind::Space || self.tab > Au::ZERO
+    }
+
+    /// Collapsible spaces, removed at a line's end rather than hung (CSS Text 3, 4.1.2 step 3): only
+    /// U+0020 is left of collapsible white space once collapsing turned the rest into it
+    pub fn collapsible_in(&self, text: &[u16]) -> bool {
+        self.end_ws == EndWs::Hang && text[self.range.clone()].iter().all(|&u| u == 0x20)
+    }
+}
+
 /// Tab stops are this many spaces apart (`tab-size`'s initial value; the property is not read).
 // where tab stops are differs from CSS Text 3 (4.2, "tab-size"):
 // - they are measured from where the line's content starts (after a float or `text-indent`), not from

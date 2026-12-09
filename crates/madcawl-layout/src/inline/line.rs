@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 
 use madcawl_css::style::{Direction, TextAlign, VAlign, VerticalAlign};
-use madcawl_text::Kind as SegKind;
 
 use super::collect::{Ifc, ItemKind};
 use super::{LineRange, Lines};
@@ -12,8 +11,8 @@ use crate::au::{Au, Point, Size};
 use crate::cx::{Cx, Laid, Space};
 use crate::fragment::{Child, FragKind, Fragment};
 
-use super::pieces::positions;
 use super::shift::{valign_shift, vbox};
+use super::trailing::{moved, positions};
 use crate::style::line_height;
 
 /// An inline box's vertical metrics: its baseline's shift from the root's, the extent of its line height
@@ -196,7 +195,8 @@ impl<'i> Builder<'i> {
                 }
                 ItemKind::Break => filled = true,
                 ItemKind::Text => {
-                    filled |= s.kind == SegKind::Text || self.ifc.items[s.item].preserve;
+                    // only collapsible spaces leave a line empty: other space separators are not
+                    filled |= self.ifc.items[s.item].preserve || !s.collapsible_in(&self.ifc.text);
                     if let Some((a, d)) = s.fallback
                         && !self.item_aligned(s.item)
                     {
@@ -225,9 +225,14 @@ impl<'i> Builder<'i> {
         self.out.empty = false;
         let (height, baseline) = (bottom - top, -top);
         let x0 = left + self.offset(avail - r.width);
-        let xs = positions(segs, x0);
+        let moved = if self.rtl {
+            moved(segs, &self.ifc.text)
+        } else {
+            0..0
+        };
+        let xs = positions(segs, x0, r.width, moved.clone());
         let mut kids = Vec::new();
-        self.text_runs(r, &xs, baseline, &mut kids);
+        self.text_runs(r, (&xs, &moved), baseline, &mut kids);
         self.box_pieces(r, &xs, baseline, &on_line, &mut kids);
         self.empty_boxes(r, &xs, baseline, &empties, &mut kids);
         let line_at = Point {

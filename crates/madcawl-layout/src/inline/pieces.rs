@@ -1,12 +1,11 @@
 //! The fragments of one line: its text runs, the pieces of the inline boxes on it, and empty inline boxes;
 //! which inline boxes a line crosses, and where the out-of-flow boxes among its text are.
 
-use madcawl_text::Kind as SegKind;
-
 use super::LineRange;
-use super::collect::{EndWs, ItemKind};
+use super::collect::ItemKind;
 use super::line::Builder;
 use super::shift::valign_shift;
+use super::trailing::{kept, line_end};
 use crate::au::{Au, Point, Size};
 use crate::cx::Cx;
 use crate::fragment::{Child, FragKind, Fragment};
@@ -86,8 +85,7 @@ impl Builder<'_> {
         last_line: bool,
     ) {
         let end = segs.last().map_or(0, |s| s.range.end);
-        let line_end =
-            xs.last().map_or(Au::ZERO, |x| x.2) + segs.last().map_or(Au::ZERO, |s| s.trail);
+        let line_end = line_end(segs, xs);
         while let Some(&(off, a)) = self.ifc.abs.get(self.next_abs)
             && (off < end || last_line && off == end)
         {
@@ -98,26 +96,33 @@ impl Builder<'_> {
         }
     }
 
+    // `moved`: the segments at the line's end that bidi reordering moves to its left (see `trailing`)
     pub(super) fn text_runs(
         &self,
         r: &LineRange,
-        xs: &[(Au, Au, Au)],
+        (xs, moved): (&[(Au, Au, Au)], &std::ops::Range<usize>),
         baseline: Au,
         kids: &mut Vec<Child>,
     ) {
         let segs = &self.ifc.segs[r.segs.clone()];
+        let alone = |k: usize| segs[k].tab != Au::ZERO || moved.contains(&k);
         let mut k = 0;
         while k < segs.len() {
             let (item, start) = (segs[k].item, k);
             // a tab is a run alone: painting finds a run's segments by their advances, and a tab's
-            // depends on where on the line it is
+            // depends on where on the line it is; so is a segment moved, as it is not beside the others
             while k < segs.len()
                 && segs[k].item == item
-                && (k == start || segs[k].tab == Au::ZERO && segs[k - 1].tab == Au::ZERO)
+                && (k == start || !alone(k) && !alone(k - 1))
             {
                 k += 1;
             }
             let it = &self.ifc.items[item];
+            // collapsible spaces after a moved segment of their text make no run: painting skips such
+            // spaces where its next run of the text starts
+            if start > 0 && moved.contains(&(start - 1)) && segs[start - 1].item == item {
+                continue;
+            }
             let p = self.parent_box(item);
             let off = self.item_off(item);
             let y = baseline + self.item_shift[item] - p.asc + off.y;
@@ -177,23 +182,27 @@ impl Builder<'_> {
         kids: &mut Vec<Child>,
     ) {
         let base = r.segs.start;
-        let last = r.segs.end == self.ifc.segs.len();
-        let end = base + kept(&self.ifc.segs[r.segs.clone()], last);
+        let end = base + kept(&self.ifc.segs[r.segs.clone()], &self.ifc.text);
         for &k in on_line {
             let ib = &self.ifc.boxes[k];
             let Some((f, l)) = ib.segs else { continue };
             let first = f.max(base) - base;
             let last = l.min(end - 1).max(f.max(base)) - base;
-            let left = if f >= base {
-                xs[first].0 + self.edges_around(f, k, on_line).0 + ib.start.0
-            } else {
-                xs[first].1
-            };
-            let right = if l < r.segs.end {
-                xs[last].2 + self.edges_around(l, k, on_line).1 + ib.end.1
-            } else {
-                xs[last].2
-            };
+            // the segments are not in order on the line when white space at its end is moved
+            let (mut left, mut right) = (xs[first].1, xs[first].2);
+            for (i, x) in xs.iter().enumerate().take(last + 1).skip(first) {
+                let lx = if i == first && f >= base {
+                    x.0 + self.edges_around(f, k, on_line).0 + ib.start.0
+                } else {
+                    x.1
+                };
+                let rx = if i == last && l < r.segs.end {
+                    x.2 + self.edges_around(l, k, on_line).1 + ib.end.1
+                } else {
+                    x.2
+                };
+                (left, right) = (left.min(lx), right.max(rx));
+            }
             let v = self.boxes[k];
             let size = Size {
                 w: right - left,
@@ -224,7 +233,7 @@ impl Builder<'_> {
             let ib = &self.ifc.boxes[k];
             let x = match segs.iter().position(|s| s.range.start >= ib.range.start) {
                 Some(i) => xs[i].0,
-                None => xs.last().map_or(Au::ZERO, |x| x.2),
+                None => line_end(segs, xs),
             };
             let v = self.boxes[k];
             let size = Size {
@@ -240,38 +249,5 @@ impl Builder<'_> {
                 frag: Fragment::new(FragKind::Box, ib.node, size, Vec::new()),
             });
         }
-    }
-}
-
-// each segment's x before its lead, after its lead, and after its advance
-pub(super) fn positions(segs: &[super::collect::Seg], x0: Au) -> Vec<(Au, Au, Au)> {
-    let mut x = x0;
-    segs.iter()
-        .map(|s| {
-            let before = x;
-            let start = before + s.lead;
-            let adv = super::advance_at(s, before - x0);
-            x = start + adv + s.trail;
-            (before, start, start + adv)
-        })
-        .collect()
-}
-
-// how many of a line's segments box pieces cover: white space hanging at its end is in none, nor the forced
-// break after such white space; `pre-wrap` white space before a forced break or at the end of the block
-// (`last`) is, as it hangs only where it overflows
-fn kept(segs: &[super::collect::Seg], last: bool) -> usize {
-    let hard = segs.last().is_some_and(|s| s.kind == SegKind::Hard);
-    let forced = hard || last;
-    let before = segs.len() - usize::from(hard);
-    let hangs = |s: &super::collect::Seg| {
-        s.kind == SegKind::Space
-            && (s.end_ws == EndWs::Hang || s.end_ws == EndWs::HangUnlessForced && !forced)
-    };
-    match segs[..before].iter().rposition(|s| !hangs(s)) {
-        Some(k) if k + 1 == before => segs.len(),
-        Some(k) => k + 1,
-        // only white space: the first segment, as the line's start
-        None => 1,
     }
 }

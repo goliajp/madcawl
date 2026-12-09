@@ -9,6 +9,7 @@ mod painting;
 mod pieces;
 mod shape;
 mod shift;
+mod trailing;
 
 use std::ops::Range;
 
