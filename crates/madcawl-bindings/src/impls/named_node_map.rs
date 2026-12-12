@@ -1,11 +1,13 @@
 //! The NamedNodeMap interface: an element's attributes, in their order,
 //! as `Attr`s.
 
+use std::collections::HashSet;
+
 use madcawl_dom::NodeId;
 use madcawl_js::Engine;
 use madcawl_str::DomString;
 
-use super::attributes::{find, find_ns, set_node, take_off};
+use super::attributes::{Names, find, find_ns, set_node, take_off};
 use crate::convert::{Thrown, throw_dom};
 use crate::host::DomHost;
 use crate::side::SideRef;
@@ -27,6 +29,18 @@ pub(crate) fn item<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef, i: u
 pub(crate) fn get_named_item<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef, name: DomString) -> Result<Option<SideRef>, Thrown> {
     let el = element(h, this);
     Ok(find(h, el, &name).map(|k| h.attr_of(el, k)))
+}
+
+/// The supported property names: the attributes' qualified names, each
+/// once, leaving out those with an ASCII upper case letter on an HTML
+/// element, which `getNamedItem` lowercases and so never finds.
+pub(crate) fn supported_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<Names, Thrown> {
+    let el = element(h, this);
+    let Names(all) = super::attributes::get_attribute_names(e, h, el)?;
+    let html = h.dom.in_html_namespace(el);
+    let mut seen = HashSet::new();
+    let names = all.into_iter().filter(|s| !(html && s.units().any(|u| (u16::from(b'A')..=u16::from(b'Z')).contains(&u))) && seen.insert(s.clone()));
+    Ok(Names(names.collect()))
 }
 
 pub(crate) fn get_named_item_ns<E: Engine>(

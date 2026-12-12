@@ -62,6 +62,7 @@ mod graph;
 mod halt;
 mod handle;
 mod host;
+mod host_ops;
 mod named;
 mod script;
 mod sig;
@@ -71,9 +72,10 @@ mod windows;
 pub mod trial;
 
 pub use class::{
-    Attribute, Bound, ClassDef, ClassId, Constant, Ctx, Getter, HostFn, HostOps, IndexGetter,
-    Interceptors, Length, NamedGetter, Operation, Setter,
+    Attribute, Bound, ClassDef, ClassId, Constant, Ctx, Getter, HostFn, IndexGetter, Interceptors,
+    Length, NamedGetter, Operation, Setter,
 };
+pub use host_ops::HostOps;
 pub use named::{NamedDeleter, NamedMap, NamedNames, NamedSetter};
 pub use builtins::{Builtins, Deferred, ErrorInfo, OwnData};
 pub use engine::Engine;

@@ -13,7 +13,8 @@ impl<E: Engine> DomHost<E> {
         if !E::PLACES_WRAPPERS {
             return;
         }
-        for mut m in self.details.remove(&r).into_iter().chain(self.target_edges.remove(&r)) {
+        let deps = self.signal_edges.remove(&r).into_iter().flatten().map(|(_, m)| m);
+        for mut m in self.details.remove(&r).into_iter().chain(self.target_edges.remove(&r)).chain(deps) {
             m.forget();
         }
         self.forget_fixed(r);
@@ -31,7 +32,8 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn close_sides(&mut self, e: &mut E) {
         self.close_fixed(e);
         self.close_owned(e);
-        let edges = std::mem::take(&mut self.target_edges).into_values().chain(std::mem::take(&mut self.list_edges).into_values());
+        let deps = std::mem::take(&mut self.signal_edges).into_values().flatten().map(|(_, m)| m);
+        let edges = std::mem::take(&mut self.target_edges).into_values().chain(std::mem::take(&mut self.list_edges).into_values()).chain(deps);
         for mut m in std::mem::take(&mut self.details).into_values().chain(edges) {
             m.close(e);
         }

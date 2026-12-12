@@ -10,13 +10,17 @@
 //! own property beside the indices (hidden by them while in range). A
 //! write to an index, or to a name the named getter answers, is refused
 //! silently, in strict code too, and a delete of an index answers true
-//! and leaves it. Named properties are not listed by
-//! `Object.getOwnPropertyNames`.
+//! and leaves it. The supported names follow the indices among the own
+//! keys, those the wrapper or a prototype has left out, as Web IDL's
+//! named property visibility has it; the framework does not tell the
+//! names callback which keys are asked for, so `Object.keys` and
+//! `for-in` list the names too, where Web IDL leaves an unenumerable
+//! named property out.
 
 use std::any::TypeId;
 use std::cell::Cell;
 
-use madcawl_js::{Ctx, IndexGetter, Length, NamedGetter};
+use madcawl_js::{Ctx, IndexGetter, Length, NamedGetter, NamedNames};
 
 use crate::ffi::{self, JSClassDefinition, JSContextRef, JSObjectRef, JSPropertyNameAccumulatorRef, JSStringRef, JSValueRef};
 use crate::frame::{self, Frame};
@@ -27,6 +31,7 @@ use crate::value::{ABSENT, THROWN, Value};
 type IndexThunk = unsafe fn(*mut Jsc, *mut (), IndexGetter, u64, u32) -> u64;
 type LengthThunk = unsafe fn(*mut Jsc, *mut (), Length, u64) -> u32;
 type NamedThunk = unsafe fn(*mut Jsc, *mut (), NamedGetter, u64, u64) -> u64;
+type NamesThunk = unsafe fn(*mut Jsc, *mut (), NamedNames, u64) -> u64;
 
 /// The index getter and length of a host class, and how to call them
 /// with a context for its host type.
@@ -37,13 +42,15 @@ pub(crate) struct ListCalls {
     index_thunk: IndexThunk,
     length_thunk: LengthThunk,
     named: Option<(NamedGetter, NamedThunk)>,
+    pub(crate) names: Option<(NamedNames, NamesThunk)>,
     host_type: TypeId,
 }
 
 impl ListCalls {
-    pub(crate) fn of<H: 'static>(index: IndexGetter, length: Length, named: Option<NamedGetter>) -> ListCalls {
+    pub(crate) fn of<H: 'static>(index: IndexGetter, length: Length, named: Option<NamedGetter>, names: Option<NamedNames>) -> ListCalls {
         let named = named.map(|f| (f, named_thunk::<H> as NamedThunk));
-        ListCalls { index, length, index_thunk: index_thunk::<H>, length_thunk: length_thunk::<H>, named, host_type: TypeId::of::<H>() }
+        let names = names.map(|f| (f, names_thunk::<H> as NamesThunk));
+        ListCalls { index, length, index_thunk: index_thunk::<H>, length_thunk: length_thunk::<H>, named, names, host_type: TypeId::of::<H>() }
     }
 }
 
@@ -51,7 +58,7 @@ thread_local! {
     /// The wrapper a named lookup is asking whether it or a prototype
     /// has the name, or null: the get callback answers no name of that
     /// wrapper meanwhile, and those of every other.
-    static OWN_LOOKUP: Cell<JSObjectRef> = const { Cell::new(std::ptr::null_mut()) };
+    pub(crate) static OWN_LOOKUP: Cell<JSObjectRef> = const { Cell::new(std::ptr::null_mut()) };
 }
 
 /// The property callbacks of a list wrapper class. No `has` callback:
@@ -94,9 +101,19 @@ unsafe fn named_thunk<H: 'static>(engine: *mut Jsc, host: *mut (), f: NamedGette
     }
 }
 
+/// # Safety
+/// As for [`index_thunk`].
+unsafe fn names_thunk<H: 'static>(engine: *mut Jsc, host: *mut (), f: NamedNames, this: u64) -> u64 {
+    // SAFETY: as for index_thunk
+    unsafe {
+        let mut ctx = Ctx::new(&mut *engine, &mut *host.cast::<H>(), 0);
+        f(&mut ctx, this)
+    }
+}
+
 /// The frame and the calls of wrapper `obj`, when its host may be asked:
 /// inside a call that took the host, not being stopped, its realm alive.
-fn target(obj: JSObjectRef) -> Option<(Frame, ListCalls)> {
+pub(crate) fn target(obj: JSObjectRef) -> Option<(Frame, ListCalls)> {
     let f = frame::try_current()?;
     // SAFETY: the frame's engine, suspended in the framework
     let e = unsafe { &*f.engine };
@@ -220,7 +237,7 @@ unsafe extern "C" fn set(ctx: JSContextRef, obj: JSObjectRef, name: JSStringRef,
     !found.is_null() || unsafe { !(*exception).is_null() }
 }
 
-unsafe extern "C" fn names(_: JSContextRef, obj: JSObjectRef, acc: JSPropertyNameAccumulatorRef) {
+unsafe extern "C" fn names(ctx: JSContextRef, obj: JSObjectRef, acc: JSPropertyNameAccumulatorRef) {
     let Some(n) = length(obj) else { return };
     let mut digits = [0u16; 10];
     for i in 0..n {
@@ -236,4 +253,6 @@ unsafe extern "C" fn names(_: JSContextRef, obj: JSObjectRef, acc: JSPropertyNam
             ffi::JSStringRelease(js);
         }
     }
+    // SAFETY: the framework's arguments
+    unsafe { crate::list_names::supported_names(ctx, obj, acc) };
 }

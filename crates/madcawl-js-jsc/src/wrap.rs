@@ -46,7 +46,7 @@ impl Jsc {
                 let get = x.named.expect("a named property map has a named getter").get();
                 Some(PropCalls::Map(crate::maps::MapCalls::of::<H>(get, m.set.get(), m.delete.get(), m.names.get(), m.override_builtins)))
             }
-            None => Some(PropCalls::List(crate::lists::ListCalls::of::<H>(x.index?.get(), x.length?.get(), x.named.map(|f| f.get())))),
+            None => Some(PropCalls::List(crate::lists::ListCalls::of::<H>(x.index?.get(), x.length?.get(), x.named.map(|f| f.get()), x.names.map(|f| f.get())))),
         });
         let jsclass = self.classes.wrapper_of(class.id.0, class.name, props);
         // SAFETY: the record lives until the host is told the wrapper died

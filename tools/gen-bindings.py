@@ -34,17 +34,17 @@ lists (only `[HostOps]`, `[Side]` (its objects are not nodes),
 implementation's caching). A readonly attribute with `[PutForwards=x]`
 gets a setter that converts the value as attribute `x` of the interface
 it returns takes it and calls `set_<member>`.
-An interface with a `getter` operation of one `unsigned long` argument
-gets interceptors: its index getter calls the operation's
-implementation and gives no property for `None` (which the operation
-gives as the empty string when its result is not nullable), and its length calls
-the implementation of its `length` attribute. A `getter` of one
-`DOMString` argument beside it is its named getter, which calls the
-operation's implementation the same way. A named `getter`, `setter` and
-`deleter` without an indexed getter make a named property map (anonymous
-ones call `named_get`, `named_set`, `named_delete`; `supported_names`);
-`[LegacyOverrideBuiltIns]` on the interface asks its names before the
-prototype chain, without it a name the chain has is not visible.
+An interface with a `getter` operation of one `unsigned long` argument gets
+interceptors: its index getter calls the operation's implementation and gives no
+property for `None` (which the operation gives as the empty string when its
+result is not nullable), and its length calls the implementation of its `length`
+attribute. A `getter` of one `DOMString` argument beside it is its named getter,
+which calls the operation's implementation the same way, and its names, listed
+as own keys after the indices, are the implementation's `supported_names`. A
+named `getter`, `setter` and `deleter` without an indexed getter make a named
+property map (anonymous ones call `named_get`, `named_set`, `named_delete`;
+`supported_names`); `[LegacyOverrideBuiltIns]` on the interface asks its names
+before the prototype chain, without it a name the chain has is not visible.
 A `[Atom] DOMString` argument is a name, such as an event type: the
 implementation gets an atom made from the value, with no string block
 for a short string.

@@ -3,14 +3,17 @@
 //! shared stylesheet cache, whose sheets are parsed again when a page
 //! asks. It does so once, and again only after the footprint has gone
 //! back below the rearm mark (three fifths), so a process sitting above
-//! the soft cap does not throw its sheets away on every request. Past the hard cap it exits with `EXIT_CODE`, so its host loads
-//! its pages again in a new process (`proxy`) instead of the machine
-//! running short. The footprint is read after every request and, while a
-//! request runs, by the watchdog's periodic check; an idle process reads
-//! nothing. A footprint at the soft cap or past it is judged only after
-//! the memory the process holds free has gone back to the system
-//! ([`set_give_back`]), so free memory an allocator keeps neither drops
-//! the cache nor ends the process.
+//! the soft cap does not throw its sheets away on every request. Past
+//! the hard cap it exits with `EXIT_CODE`, so its host loads its pages
+//! again in a new process (`proxy`) instead of the machine running
+//! short. The footprint is read after every request, after every turn
+//! the pages' scripts get between requests (`conn/scripts.rs`), and,
+//! while a request runs, by the watchdog's periodic check; a process
+//! whose pages' scripts wait on nothing reads nothing. A footprint at
+//! the soft cap or past it is judged only after the memory the process
+//! holds free has gone back to the system ([`set_give_back`]), so free
+//! memory an allocator keeps neither drops the cache nor ends the
+//! process.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};

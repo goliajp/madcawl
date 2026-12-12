@@ -14,6 +14,7 @@ pub(crate) use super::attributes::{
     has_attributes, remove_attribute, remove_attribute_node, set_attribute, set_attribute_node, set_attribute_node_ns,
     set_class_name, set_id, toggle_attribute,
 };
+pub(crate) use super::attributes_ns::{get_attribute_ns, has_attribute_ns, remove_attribute_ns, set_attribute_ns};
 pub(crate) use super::element_geometry::{
     client_height, client_left, client_top, client_width, get_bounding_client_rect, get_client_rects, scroll_height, scroll_left, scroll_top,
     scroll_width, set_scroll_left, set_scroll_top,

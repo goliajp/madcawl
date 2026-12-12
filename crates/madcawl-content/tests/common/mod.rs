@@ -117,12 +117,19 @@ impl Drop for Host {
 /// The executable, listening on a socket in `dir`, and an agent session
 /// on it.
 pub fn executable(dir: &std::path::Path, extra: &[&str]) -> (Child, Host) {
+    executable_to(dir, extra, std::process::Stdio::inherit())
+}
+
+/// [`executable`], its standard error and its content processes' going
+/// to `stderr`.
+pub fn executable_to(dir: &std::path::Path, extra: &[&str], stderr: std::process::Stdio) -> (Child, Host) {
     std::fs::create_dir_all(dir).unwrap();
     let sock = dir.join("s");
     let child = Child(
         std::process::Command::new(env!("CARGO_BIN_EXE_madcawl-content"))
             .args(["--serve", sock.to_str().unwrap(), "--net", "--exit-idle", "30"])
             .args(extra)
+            .stderr(stderr)
             .spawn()
             .unwrap(),
     );

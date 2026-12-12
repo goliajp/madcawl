@@ -7,6 +7,7 @@ use crate::host::DomHost;
 
 pub(crate) use super::collections::child_nodes;
 pub(crate) use super::element_geometry::get_root_node;
+pub(crate) use super::node_clone::{clone_node, is_equal_node};
 pub(crate) use super::node_order::compare_document_position;
 pub(crate) use super::text_content::{set_text_content, text_content};
 

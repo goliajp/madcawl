@@ -52,6 +52,7 @@ impl<E: Engine> NamedNodeMapClass<E> {
         index: Some(unsafe { Bound::index(named_node_map_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(named_node_map_count_abi::<E>) }),
         named: Some(unsafe { Bound::named(named_node_map_named_abi::<E>) }),
+        names: Some(unsafe { Bound::names(named_node_map_names_abi::<E>) }),
         iterable: false,
         map: None,
     };
@@ -84,6 +85,16 @@ fn named_node_map_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 
 // SAFETY: called as the named getter of its table
 unsafe extern "C" fn named_node_map_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, named_node_map_named::<E>) } }
+
+fn named_node_map_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap named property names")?;
+        impls::named_node_map::supported_names(e, h, this)
+    })
+}
+
+// SAFETY: called as the names of its table
+unsafe extern "C" fn named_node_map_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, named_node_map_names::<E>) } }
 
 fn named_node_map_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -217,6 +228,7 @@ impl<E: Engine> CSSStyleDeclarationClass<E> {
         index: Some(unsafe { Bound::index(css_style_declaration_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(css_style_declaration_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -392,6 +404,7 @@ impl<E: Engine> StyleSheetListClass<E> {
         index: Some(unsafe { Bound::index(style_sheet_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(style_sheet_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -621,6 +634,7 @@ impl<E: Engine> MediaListClass<E> {
         index: Some(unsafe { Bound::index(media_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(media_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -714,6 +728,7 @@ impl<E: Engine> CSSRuleListClass<E> {
         index: Some(unsafe { Bound::index(css_rule_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(css_rule_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -1058,6 +1073,7 @@ impl<E: Engine> AbortSignalClass<E> {
         statics: &[
             Operation { name: "abort", length: 0, call: unsafe { Bound::host_fn(abort_signal_abort_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
             Operation { name: "timeout", length: 1, call: unsafe { Bound::host_fn(abort_signal_timeout_abi::<E>) }, sig: Signature { args: &[IdlType::Number], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "any", length: 1, call: unsafe { Bound::host_fn(abort_signal_any_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
         ],
         constants: &[],
         interceptors: None,
@@ -1140,6 +1156,17 @@ fn abort_signal_timeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Valu
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn abort_signal_timeout_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, abort_signal_timeout::<E>) } }
 
+fn abort_signal_any<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::abort_signal::any(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn abort_signal_any_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, abort_signal_any::<E>) } }
+
 pub struct NodeClass<E>(PhantomData<E>);
 
 impl<E: Engine> NodeClass<E> {
@@ -1165,6 +1192,8 @@ impl<E: Engine> NodeClass<E> {
         ],
         operations: &[
             Operation { name: "hasChildNodes", length: 0, call: unsafe { Bound::host_fn(node_has_child_nodes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
+            Operation { name: "cloneNode", length: 0, call: unsafe { Bound::host_fn(node_clone_node_abi::<E>) }, sig: Signature { args: &[IdlType::Boolean], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
+            Operation { name: "isEqualNode", length: 1, call: unsafe { Bound::host_fn(node_is_equal_node_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Boolean, effects: Effects::THROWS } },
             Operation { name: "compareDocumentPosition", length: 1, call: unsafe { Bound::host_fn(node_compare_document_position_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Number, effects: Effects::THROWS } },
             Operation { name: "contains", length: 1, call: unsafe { Bound::host_fn(node_contains_abi::<E>) }, sig: Signature { args: &[IdlType::NullableObject], result: IdlType::Boolean, effects: Effects::THROWS } },
             Operation { name: "insertBefore", length: 2, call: unsafe { Bound::host_fn(node_insert_before_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::NullableObject], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -1338,6 +1367,29 @@ fn node_has_child_nodes<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn node_has_child_nodes_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_has_child_nodes::<E>) } }
 
+fn node_clone_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.cloneNode")?;
+        let a0 = cv::boolean_or(e, cv::arg::<E>(args, 0), false);
+        impls::node::clone_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn node_clone_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_clone_node::<E>) } }
+
+fn node_is_equal_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.isEqualNode")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::node::is_equal_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn node_is_equal_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_is_equal_node::<E>) } }
+
 fn node_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
         let this = cv::this_node(e, h, this, &NodeClass::<E>::DEF, "Node.compareDocumentPosition")?;
@@ -1442,6 +1494,8 @@ impl<E: Engine> AttrClass<E> {
         operations: &[
             Operation { name: "hasChildNodes", length: 0, call: unsafe { Bound::host_fn(attr_has_child_nodes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
             Operation { name: "compareDocumentPosition", length: 1, call: unsafe { Bound::host_fn(attr_compare_document_position_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Number, effects: Effects::THROWS } },
+            Operation { name: "cloneNode", length: 0, call: unsafe { Bound::host_fn(attr_clone_node_abi::<E>) }, sig: Signature { args: &[IdlType::Boolean], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "isEqualNode", length: 1, call: unsafe { Bound::host_fn(attr_is_equal_node_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Boolean, effects: Effects::THROWS } },
         ],
         statics: &[],
         constants: &[],
@@ -1677,6 +1731,29 @@ fn attr_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn attr_compare_document_position_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, attr_compare_document_position::<E>) } }
 
+fn attr_clone_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.cloneNode")?;
+        let a0 = cv::boolean_or(e, cv::arg::<E>(args, 0), false);
+        impls::attr::clone_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn attr_clone_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, attr_clone_node::<E>) } }
+
+fn attr_is_equal_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &AttrClass::<E>::DEF, "Attr.isEqualNode")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::attr::is_equal_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn attr_is_equal_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, attr_is_equal_node::<E>) } }
+
 pub struct ElementClass<E>(PhantomData<E>);
 
 impl<E: Engine> ElementClass<E> {
@@ -1716,10 +1793,14 @@ impl<E: Engine> ElementClass<E> {
             Operation { name: "hasAttributes", length: 0, call: unsafe { Bound::host_fn(element_has_attributes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
             Operation { name: "getAttributeNames", length: 0, call: unsafe { Bound::host_fn(element_get_attribute_names_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Object, effects: Effects::NONE } },
             Operation { name: "getAttribute", length: 1, call: unsafe { Bound::host_fn(element_get_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::NullableString, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
+            Operation { name: "getAttributeNS", length: 2, call: unsafe { Bound::host_fn(element_get_attribute_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String], result: IdlType::NullableString, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "setAttribute", length: 2, call: unsafe { Bound::host_fn(element_set_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String, IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "setAttributeNS", length: 3, call: unsafe { Bound::host_fn(element_set_attribute_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String, IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "removeAttribute", length: 1, call: unsafe { Bound::host_fn(element_remove_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
+            Operation { name: "removeAttributeNS", length: 2, call: unsafe { Bound::host_fn(element_remove_attribute_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String], result: IdlType::Undefined, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "toggleAttribute", length: 1, call: unsafe { Bound::host_fn(element_toggle_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String, IdlType::Any], result: IdlType::Boolean, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Operation { name: "hasAttribute", length: 1, call: unsafe { Bound::host_fn(element_has_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Boolean, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
+            Operation { name: "hasAttributeNS", length: 2, call: unsafe { Bound::host_fn(element_has_attribute_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String], result: IdlType::Boolean, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "getAttributeNode", length: 1, call: unsafe { Bound::host_fn(element_get_attribute_node_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::NullableObject, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "getAttributeNodeNS", length: 2, call: unsafe { Bound::host_fn(element_get_attribute_node_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String], result: IdlType::NullableObject, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "setAttributeNode", length: 1, call: unsafe { Bound::host_fn(element_set_attribute_node_abi::<E>) }, sig: Signature { args: &[IdlType::Object], result: IdlType::NullableObject, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -2108,6 +2189,19 @@ fn element_get_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Valu
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_get_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_get_attribute::<E>) } }
 
+fn element_get_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.getAttributeNS")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        impls::element::get_attribute_ns(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_get_attribute_ns_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_get_attribute_ns::<E>) } }
+
 fn element_set_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
         let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.setAttribute")?;
@@ -2121,6 +2215,20 @@ fn element_set_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Valu
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_set_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_set_attribute::<E>) } }
 
+fn element_set_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.setAttributeNS")?;
+        cv::need(e, args, 3)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        let a2 = cv::dom_string(e, h, cv::arg::<E>(args, 2))?;
+        impls::element::set_attribute_ns(e, h, this, a0, a1, a2)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_set_attribute_ns_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_set_attribute_ns::<E>) } }
+
 fn element_remove_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
         let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.removeAttribute")?;
@@ -2132,6 +2240,19 @@ fn element_remove_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::V
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_remove_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_remove_attribute::<E>) } }
+
+fn element_remove_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.removeAttributeNS")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        impls::element::remove_attribute_ns(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_remove_attribute_ns_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_remove_attribute_ns::<E>) } }
 
 fn element_toggle_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -2157,6 +2278,19 @@ fn element_has_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Valu
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn element_has_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_has_attribute::<E>) } }
+
+fn element_has_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &ElementClass::<E>::DEF, "Element.hasAttributeNS")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        impls::element::has_attribute_ns(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn element_has_attribute_ns_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, element_has_attribute_ns::<E>) } }
 
 fn element_get_attribute_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -3427,6 +3561,7 @@ impl<E: Engine> DocumentClass<E> {
             Operation { name: "createTextNode", length: 1, call: unsafe { Bound::host_fn(document_create_text_node_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
             Operation { name: "createComment", length: 1, call: unsafe { Bound::host_fn(document_create_comment_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
             Operation { name: "createAttribute", length: 1, call: unsafe { Bound::host_fn(document_create_attribute_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
+            Operation { name: "createAttributeNS", length: 2, call: unsafe { Bound::host_fn(document_create_attribute_ns_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
             Operation { name: "getElementById", length: 1, call: unsafe { Bound::host_fn(document_get_element_by_id_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::NullableObject, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "getElementsByTagName", length: 1, call: unsafe { Bound::host_fn(document_get_elements_by_tag_name_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
             Operation { name: "getElementsByClassName", length: 1, call: unsafe { Bound::host_fn(document_get_elements_by_class_name_abi::<E>) }, sig: Signature { args: &[IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS) } },
@@ -3721,6 +3856,19 @@ fn document_create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn document_create_attribute_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, document_create_attribute::<E>) } }
+
+fn document_create_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.createAttributeNS")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        impls::document::create_attribute_ns(e, h, this, a0, a1)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn document_create_attribute_ns_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, document_create_attribute_ns::<E>) } }
 
 fn document_get_element_by_id<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -5604,6 +5752,7 @@ impl<E: Engine> NodeListClass<E> {
         index: Some(unsafe { Bound::index(node_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(node_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: true,
         map: None,
     };
@@ -5678,6 +5827,7 @@ impl<E: Engine> HTMLCollectionClass<E> {
         index: Some(unsafe { Bound::index(html_collection_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(html_collection_count_abi::<E>) }),
         named: Some(unsafe { Bound::named(html_collection_named_abi::<E>) }),
+        names: Some(unsafe { Bound::names(html_collection_names_abi::<E>) }),
         iterable: false,
         map: None,
     };
@@ -5710,6 +5860,16 @@ fn html_collection_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Valu
 
 // SAFETY: called as the named getter of its table
 unsafe extern "C" fn html_collection_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, html_collection_named::<E>) } }
+
+fn html_collection_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection named property names")?;
+        impls::html_collection::supported_names(e, h, this)
+    })
+}
+
+// SAFETY: called as the names of its table
+unsafe extern "C" fn html_collection_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, html_collection_names::<E>) } }
 
 fn html_collection_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -5782,6 +5942,7 @@ impl<E: Engine> DOMTokenListClass<E> {
         index: Some(unsafe { Bound::index(dom_token_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(dom_token_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: true,
         map: None,
     };
@@ -7061,6 +7222,7 @@ impl<E: Engine> DOMRectListClass<E> {
         index: Some(unsafe { Bound::index(dom_rect_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(dom_rect_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -7130,6 +7292,7 @@ impl<E: Engine> DOMStringMapClass<E> {
         index: None,
         length: None,
         named: Some(unsafe { Bound::named(dom_string_map_named_abi::<E>) }),
+        names: None,
         iterable: false,
         map: Some(NamedMap {
             set: unsafe { Bound::named_set(dom_string_map_named_set_abi::<E>) },
@@ -9889,6 +10052,7 @@ impl<E: Engine> StorageClass<E> {
         index: None,
         length: None,
         named: Some(unsafe { Bound::named(storage_named_abi::<E>) }),
+        names: None,
         iterable: false,
         map: Some(NamedMap {
             set: unsafe { Bound::named_set(storage_named_set_abi::<E>) },

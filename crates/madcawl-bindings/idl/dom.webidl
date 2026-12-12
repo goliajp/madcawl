@@ -101,11 +101,12 @@ interface AbortController {
   [RunsScript] undefined abort(optional any reason);
 };
 
-// AbortSignal.any is not bound yet
+// any's sequence<AbortSignal> is given as any
 [Exposed=*, Side]
 interface AbortSignal : EventTarget {
   [NewObject] static AbortSignal abort(optional any reason);
   [NewObject] static AbortSignal timeout([EnforceRange] unsigned long long milliseconds);
+  [NewObject] static AbortSignal any(any signals);
 
   readonly attribute boolean aborted;
   readonly attribute any reason;
@@ -150,6 +151,11 @@ interface Node : EventTarget {
 
   [CEReactions, RunsScript] attribute DOMString? textContent;
 
+  // a document is not cloned: NotSupportedError
+  [CEReactions, NewObject, Throws] Node cloneNode(optional boolean deep = false);
+  // otherNode is a Node or an Attr, which is no node here
+  [Throws] boolean isEqualNode(any otherNode);
+
   const unsigned short DOCUMENT_POSITION_DISCONNECTED = 0x01;
   const unsigned short DOCUMENT_POSITION_PRECEDING = 0x02;
   const unsigned short DOCUMENT_POSITION_FOLLOWING = 0x04;
@@ -189,11 +195,17 @@ interface Element : Node {
   [SameObject] readonly attribute NamedNodeMap attributes;
   sequence<DOMString> getAttributeNames();
   DOMString? getAttribute(DOMString qualifiedName);
+  DOMString? getAttributeNS(DOMString? namespace, DOMString localName);
   [CEReactions, RunsScript] undefined setAttribute(DOMString qualifiedName, DOMString value);
+  // an attribute in no namespace or the XLink, XML or XMLNS namespace,
+  // with no prefix or a known one; asking for another is a NotSupportedError
+  [CEReactions, RunsScript] undefined setAttributeNS(DOMString? namespace, DOMString qualifiedName, DOMString value);
   [CEReactions] undefined removeAttribute(DOMString qualifiedName);
+  [CEReactions] undefined removeAttributeNS(DOMString? namespace, DOMString localName);
   // the optional boolean is read as any, to tell a missing one from false
   [CEReactions, RunsScript] boolean toggleAttribute(DOMString qualifiedName, optional any force);
   boolean hasAttribute(DOMString qualifiedName);
+  boolean hasAttributeNS(DOMString? namespace, DOMString localName);
 
   Attr? getAttributeNode(DOMString qualifiedName);
   Attr? getAttributeNodeNS(DOMString? namespace, DOMString localName);
@@ -253,6 +265,8 @@ interface Document : Node {
   [NewObject] Text createTextNode(DOMString data);
   [NewObject] Comment createComment(DOMString data);
   [NewObject] Attr createAttribute(DOMString localName);
+  // as Element's setAttributeNS, for the namespace and the prefix
+  [NewObject] Attr createAttributeNS(DOMString? namespace, DOMString qualifiedName);
 
   Element? getElementById(DOMString elementId);
   HTMLCollection getElementsByTagName(DOMString qualifiedName);

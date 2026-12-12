@@ -21,8 +21,8 @@ const IMPLEMENTATION_SPECIFIC: u16 = 0x20;
 /// A node, or an attribute and the element it is on.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Place {
-    node: Option<NodeId>,
-    attr: Option<SideRef>,
+    pub(super) node: Option<NodeId>,
+    pub(super) attr: Option<SideRef>,
 }
 
 pub(crate) fn compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, other: E::Value) -> Result<u16, Thrown> {
@@ -38,7 +38,7 @@ pub(crate) fn attr_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHo
 }
 
 /// `v` as a node or an attribute, or a TypeError.
-fn place<E: Engine>(e: &mut E, h: &DomHost<E>, v: E::Value) -> Result<Place, Thrown> {
+pub(super) fn place<E: Engine>(e: &mut E, h: &DomHost<E>, v: E::Value) -> Result<Place, Thrown> {
     let Some(obj) = e.host_of(v, &NodeClass::<E>::DEF) else {
         return Err(throw(e, madcawl_js::ErrorKind::Type, "the argument is not a node"));
     };

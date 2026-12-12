@@ -204,6 +204,15 @@ fn a_script_that_is_not_classic_does_not_run_and_one_that_ran_does_not_run_again
 }
 
 #[test]
+fn a_copy_of_a_script_that_ran_does_not_run_and_a_copy_of_one_that_did_not_does() {
+    let mut p = Page::new("<script id=ran>log.push('ran')</script>");
+    let src = "var b = document.querySelector('body'), s = document.createElement('script'); s.text = \"log.push('new')\";
+b.appendChild(document.getElementById('ran').cloneNode(true)); b.appendChild(s.cloneNode(true)); log.join(' ')";
+    assert_eq!(p.eval(src), "ran new");
+    p.close();
+}
+
+#[test]
 fn closing_a_page_with_scripts_still_awaited_gives_back_what_they_hold() {
     let html = "<script src=never.js></script><p>x</p>";
     let mut p = Page::new(html);

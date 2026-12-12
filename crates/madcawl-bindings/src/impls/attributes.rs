@@ -177,7 +177,7 @@ pub(crate) fn full<E: Engine>(e: &mut E, h: &mut DomHost<E>) -> Thrown {
 
 /// The namespace a namespace argument names; `None` for one no
 /// attribute in this DOM can be in.
-fn namespace(ns: Option<DomString>) -> Option<AttrNamespace> {
+pub(super) fn namespace(ns: Option<DomString>) -> Option<AttrNamespace> {
     let Some(ns) = ns.filter(|s| !s.is_empty()) else { return Some(AttrNamespace::None) };
     let mut b = Vec::new();
     ns.write_wtf8(&mut b);

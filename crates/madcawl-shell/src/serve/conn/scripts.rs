@@ -2,7 +2,8 @@
 //! running scripts wait on (`live.rs`): their network connections while
 //! their requests are in flight, and their next timers. When one of
 //! those comes first, the pages' scripts get a turn, under the
-//! watchdog, and the thread waits again. A content process reads its
+//! watchdog and followed by a look at the memory cap as a request is,
+//! and the thread waits again. A content process reads its
 //! requests through its link to the host, whose questions' waits may
 //! have read them first. A session serving a display channel waits on
 //! them the same way (`display.rs`).
@@ -83,6 +84,9 @@ impl Conn<'_> {
         }
         if let Some(w) = &self.watch {
             w.end();
+        }
+        if let Some(cap) = self.shared.config.memory_cap {
+            super::super::memory::check(super::super::memory::Cap::new(cap), self.id);
         }
     }
 }

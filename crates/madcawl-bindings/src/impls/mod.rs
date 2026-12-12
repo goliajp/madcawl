@@ -5,6 +5,8 @@ pub(crate) mod abort_controller;
 pub(crate) mod abort_signal;
 pub(crate) mod attr;
 pub(crate) mod attributes;
+mod attributes_ns;
+pub(crate) use attributes_ns::validate_and_extract;
 pub(crate) mod blob;
 pub(crate) mod character_data;
 pub(crate) mod collections;
@@ -39,6 +41,7 @@ pub(crate) mod mutation_record;
 pub(crate) mod named_node_map;
 pub(crate) mod navigator;
 pub(crate) mod node;
+mod node_clone;
 mod node_order;
 pub(crate) mod parent;
 pub(crate) mod performance;
@@ -86,7 +89,7 @@ pub(crate) mod node_list {
 }
 
 pub(crate) mod html_collection {
-    pub(crate) use super::collections::{item, length, named_item};
+    pub(crate) use super::collections::{item, length, named_item, supported_names};
 }
 
 pub(crate) mod performance_mark {

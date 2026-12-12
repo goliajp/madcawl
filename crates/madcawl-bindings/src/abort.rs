@@ -3,12 +3,13 @@
 //! CustomEvent keeps its detail); then the listeners added with it are
 //! removed and an `abort` event is fired at it. `AbortSignal.timeout`
 //! aborts its signal from a timer of the event loop that holds the
-//! signal's wrapper until it fires.
+//! signal's wrapper until it fires. `AbortSignal.any` makes a dependent
+//! signal, which aborts with the first of its sources (`abort_any.rs`).
 
 use madcawl_js::{Engine, Owned};
 use madcawl_str::atom;
 
-use crate::event::{EventState, Target};
+use crate::event::{EventState, Held, Target};
 use crate::host::DomHost;
 use crate::side::{SideData, SideRef};
 
@@ -21,6 +22,24 @@ pub(crate) struct SignalState {
     algorithms: Vec<(Target, u64)>,
     /// The list's length after it was last pruned.
     pruned: usize,
+    /// Made by `AbortSignal.any`.
+    pub dependent: bool,
+    /// A dependent signal's sources, each by a count, until it aborts.
+    pub sources: Vec<Held>,
+    /// The dependent signals made from this one, each by a count, until
+    /// they abort.
+    pub dependents: Vec<Held>,
+}
+
+impl SignalState {
+    pub(crate) fn held(&self, f: &mut impl FnMut(&Held)) {
+        self.sources.iter().chain(&self.dependents).for_each(f);
+    }
+
+    pub(crate) fn release(&mut self, out: &mut Vec<Held>) {
+        out.append(&mut self.sources);
+        out.append(&mut self.dependents);
+    }
 }
 
 impl<E: Engine> DomHost<E> {
@@ -31,7 +50,7 @@ impl<E: Engine> DomHost<E> {
         }
     }
 
-    fn signal_mut(&mut self, r: SideRef) -> &mut SignalState {
+    pub(crate) fn signal_mut(&mut self, r: SideRef) -> &mut SignalState {
         match &mut self.sides.get_mut(r).data {
             SideData::Signal(s) => s,
             _ => unreachable!("a signal's side object"),
@@ -59,12 +78,28 @@ impl<E: Engine> DomHost<E> {
     }
 
     /// Abort signal `r` with `reason`, or a new "AbortError" DOMException
-    /// when there is none; nothing when it is aborted already.
+    /// when there is none; nothing when it is aborted already. Its
+    /// dependent signals that are not aborted yet abort with the same
+    /// reason, after it.
     pub(crate) fn signal_abort(&mut self, e: &mut E, r: SideRef, reason: Option<E::Value>) {
         if self.signal(r).aborted {
             return;
         }
         self.set_aborted(e, r, reason);
+        let deps = self.abort_dependents(e, r);
+        self.run_abort_steps(e, r);
+        for &d in &deps {
+            self.run_abort_steps(e, d);
+        }
+        for d in deps {
+            self.sides.dec(d);
+        }
+    }
+
+    /// The standard's "run the abort steps": the listeners added with
+    /// `r` go, the fetches it signals are aborted, and an `abort` event
+    /// is fired at it.
+    fn run_abort_steps(&mut self, e: &mut E, r: SideRef) {
         for (t, id) in std::mem::take(&mut self.signal_mut(r).algorithms) {
             self.remove_listener_id(e, t, id);
         }
@@ -75,7 +110,7 @@ impl<E: Engine> DomHost<E> {
         let _not_canceled = self.dispatch(e, ev, Target::Side(r));
     }
 
-    fn set_aborted(&mut self, e: &mut E, r: SideRef, reason: Option<E::Value>) {
+    pub(crate) fn set_aborted(&mut self, e: &mut E, r: SideRef, reason: Option<E::Value>) {
         self.signal_mut(r).aborted = true;
         let reason = match reason {
             Some(v) => e.retain(v),

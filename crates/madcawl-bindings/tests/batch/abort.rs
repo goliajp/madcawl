@@ -149,3 +149,108 @@ fn drop_a_timeout_signal<E: Driver>(js: &mut Js<E>, iface: E::Value, log: E::Val
     js.set(s.get(), "onabort", f.get());
     js.drop_all([f, s]);
 }
+
+pub fn an_any_signal_aborts_with_its_first_source_and_follows_a_dependent_ones<E: Driver>() {
+    let (mut js, iface) = window::<E>();
+    let a = js.call(iface.get(), "timeout", &[E::number(50.0)]);
+    let b = js.call(iface.get(), "timeout", &[E::number(10.0)]);
+    let list = js.e.new_array(js.h.realm, &[a.get(), b.get(), a.get()]);
+    let d = js.call(iface.get(), "any", &[list.get()]);
+    assert_eq!(js.read(d.get(), "aborted"), "false");
+    let only = js.e.new_array(js.h.realm, &[d.get()]);
+    let d2 = js.call(iface.get(), "any", &[only.get()]);
+    let (log, other) = (js.e.new_object(js.h.realm), js.e.new_object(js.h.realm));
+    let f = js.e.counting(&mut js.h, log.get());
+    let g = js.e.counting(&mut js.h, other.get());
+    js.set(d.get(), "onabort", f.get());
+    js.set(d2.get(), "onabort", g.get());
+    assert_eq!(js.h.run_tasks(&mut js.e, 1), 1, "the earlier timer");
+    assert_eq!(js.read(b.get(), "aborted"), "true");
+    let why = js.get(b.get(), "reason");
+    assert!(js.is(d.get(), "reason", why.get()) && js.is(d2.get(), "reason", why.get()), "the source's reason");
+    assert_eq!((js.read(log.get(), "calls"), js.read(other.get(), "calls")), ("1".into(), "1".into()));
+    assert_eq!(js.h.run_tasks(&mut js.e, 100), 1, "the later timer");
+    assert_eq!((js.read(log.get(), "calls"), js.read(other.get(), "calls")), ("1".into(), "1".into()), "aborted once");
+    let later = js.call(iface.get(), "timeout", &[E::number(1000.0)]);
+    let reason = js.e.new_object(js.h.realm);
+    let gone = js.call(iface.get(), "abort", &[reason.get()]);
+    let mixed = js.e.new_array(js.h.realm, &[later.get(), gone.get()]);
+    let done = js.call(iface.get(), "any", &[mixed.get()]);
+    assert_eq!(js.read(done.get(), "aborted"), "true", "a source aborted already");
+    assert!(js.is(done.get(), "reason", reason.get()));
+    let empty = js.e.new_array(js.h.realm, &[]);
+    let never = js.call(iface.get(), "any", &[empty.get()]);
+    assert_eq!(js.read(never.get(), "aborted"), "false");
+    let bad = js.e.new_array(js.h.realm, &[E::number(1.0)]);
+    let r = js.call(iface.get(), "any", &[bad.get()]);
+    assert_eq!(js.threw(r), "TypeError", "an item that is no signal");
+    let r = js.call(iface.get(), "any", &[E::number(1.0)]);
+    assert_eq!(js.threw(r), "TypeError", "no sequence");
+    js.drop_all([bad, never, empty, done, mixed, gone, reason, later, why, g, f, other, log, d2, only, d, list, b, a, iface]);
+    js.audit();
+    let Js { mut e, h } = js;
+    h.close(&mut e);
+}
+
+/// A dependent signal script let go of still fires at its handler when
+/// its source aborts, and is freed after it with its source.
+pub fn an_any_signal_script_let_go_of_still_aborts_and_is_freed_after<E: Driver>() {
+    let (mut js, iface) = window::<E>();
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    let before = js.h.side_objects();
+    let log = js.e.new_object(js.h.realm);
+    drop_an_any_signal(&mut js, iface.get(), log.get());
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    assert_eq!(js.h.side_objects(), before + 2, "the timer holds its signal, which holds the dependent one");
+    assert_eq!(js.h.run_tasks(&mut js.e, 10), 1);
+    assert_eq!(js.read(log.get(), "calls"), "1", "its handler outlived the script's last reference");
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    assert_eq!(js.h.side_objects(), before, "both signals, their reasons and their events are freed");
+    js.drop_all([log, iface]);
+    let Js { mut e, h } = js;
+    h.close(&mut e);
+}
+
+#[inline(never)]
+fn drop_an_any_signal<E: Driver>(js: &mut Js<E>, iface: E::Value, log: E::Value) {
+    let s = js.call(iface, "timeout", &[E::number(5.0)]);
+    let list = js.e.new_array(js.h.realm, &[s.get()]);
+    let d = js.call(iface, "any", &[list.get()]);
+    let f = js.e.counting(&mut js.h, log);
+    js.set(d.get(), "onabort", f.get());
+    js.drop_all([f, d, list, s]);
+}
+
+/// A source holds the dependent signals made from it until it aborts;
+/// then they and it are freed.
+pub fn dependent_signals_are_held_by_their_source_until_it_aborts<E: Driver>() {
+    let (mut js, iface) = window::<E>();
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    let before = js.h.side_objects();
+    make_any_signals(&mut js, iface.get());
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    assert_eq!(js.h.side_objects(), before + 11, "the timer holds its signal, which holds the dependent signals made from it");
+    assert_eq!(js.h.run_tasks(&mut js.e, 10), 1);
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    assert_eq!(js.h.side_objects(), before, "all aborted and freed with their source");
+    js.drop(iface);
+    let Js { mut e, h } = js;
+    h.close(&mut e);
+}
+
+#[inline(never)]
+fn make_any_signals<E: Driver>(js: &mut Js<E>, iface: E::Value) {
+    let a = js.call(iface, "timeout", &[E::number(1000.0)]);
+    for _ in 0..10 {
+        let list = js.e.new_array(js.h.realm, &[a.get()]);
+        let d = js.call(iface, "any", &[list.get()]);
+        js.drop_all([d, list]);
+    }
+    js.drop(a);
+}
