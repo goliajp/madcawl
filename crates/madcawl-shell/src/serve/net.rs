@@ -204,6 +204,13 @@ impl Net {
         self.slots.load(Ordering::SeqCst) & COUNT
     }
 
+    /// Counts the current network process as holding `slot_limit`.
+    #[cfg(test)]
+    pub(crate) fn fill(&self) {
+        let w = self.slots.load(Ordering::SeqCst);
+        self.slots.store(w & !COUNT | self.slot_limit() as u64, Ordering::SeqCst);
+    }
+
     /// Gives back `n` registrations made in network process `generation`;
     /// those of a process since replaced went with it.
     pub fn give_slots(&self, n: usize, generation: u64) {

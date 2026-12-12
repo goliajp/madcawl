@@ -235,6 +235,42 @@ fn a_registration_made_while_the_network_process_is_replaced_is_counted_in_the_n
 }
 
 #[test]
+fn a_registration_the_replacing_process_makes_with_no_room_left_is_dropped_and_refused() {
+    let (mut s, dir) = shared("replaced-full", false, |_| {});
+    let (old_host, mut old) = UnixStream::pair().unwrap();
+    let (new_host, mut new) = UnixStream::pair().unwrap();
+    let control = Control::new(old_host, Duration::from_secs(5)).unwrap();
+    let net = Arc::new(Net::new(&dir.0.join("s.net"), control, None, Some(Process::default())));
+    s.net = Some(net.clone());
+    let theirs = net.clone();
+    // the new process's count is full before it answers, so the slot taken
+    // in the old one cannot move to it
+    let service = std::thread::spawn(move || {
+        let q = netw::Frame::read_from(&mut old).unwrap().unwrap();
+        assert_eq!(q.kind, netw::kind::REGISTER);
+        drop(old);
+        theirs.replaced(new_host, 0);
+        theirs.fill();
+        let mut got = Vec::new();
+        for answer in [&b"no-room-for-it!!"[..], &b""[..]] {
+            let q = netw::Frame::read_from(&mut new).unwrap().unwrap();
+            got.push((q.kind, q.field(netw::tag::TOKEN).map(<[u8]>::to_vec)));
+            let r = netw::Frame::new(netw::kind::REGISTERED).num(netw::tag::ID, q.get_num(netw::tag::ID).unwrap());
+            r.bytes(netw::tag::TOKEN, answer).write_to(&mut new).unwrap();
+        }
+        got
+    });
+    let mut p = Proxy::new(1, &s);
+    let r = p.answer(&Frame::new(internal::NET_REGISTER)).unwrap();
+    assert_eq!(code_of(&r), Some(code::TOO_MANY_PAGES), "{r:?}");
+    assert!(p.tokens.is_empty());
+    assert_eq!(net.held(), net.slot_limit() as u64, "the full count is left as it was");
+    let got = service.join().unwrap();
+    assert_eq!(got[0].0, netw::kind::REGISTER);
+    assert_eq!(got[1], (netw::kind::UNREGISTER, Some(b"no-room-for-it!!".to_vec())), "the registration is dropped");
+}
+
+#[test]
 fn a_registration_asked_between_requests_is_answered_and_a_page_number_refused() {
     let (s, _dir) = shared("idle-ask", true, |_| {});
     let (host, mut fake) = UnixStream::pair().unwrap();
