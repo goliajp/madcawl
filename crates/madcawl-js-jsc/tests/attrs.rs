@@ -108,7 +108,7 @@ var h = m[0]; out.push(h.name, h.prefix, h.localName, h.namespaceURI, h.value);
 out.push(a.getAttributeNodeNS(X, 'href') === h, m.getNamedItemNS(X, 'href') === h, m.getNamedItemNS(null, 'href'),
   m.getNamedItemNS('urn:x', 'href'), m.getNamedItem('xlink:href') === h, m[1].namespaceURI);
 var gone = m.removeNamedItemNS(X, 'href'); out.push(gone === h, h.ownerElement, h.value, m.length);
-out.push(a.setAttributeNodeNS(h), m[1] === h, a.getAttributeNS === undefined);
+out.push(a.setAttributeNodeNS(h), m[1] === h, a.getAttributeNS(X, 'href') === 'u');
 try { m.removeNamedItemNS(X, 'nope'); } catch (x) { out.push(x.name); }
 var log = []; h.addEventListener('x', function (ev) { log.push(ev.target === h, this === h); }); h.dispatchEvent(new Event('x', { bubbles: true }));
 out.push(log.join(' '));

@@ -29,7 +29,7 @@ pub(crate) struct AttrState {
     /// The element, by a count, while the attribute is on it.
     pub owner: Option<Held>,
     pub ns: AttrNamespace,
-    /// A static atom: only the parser makes prefixed attributes.
+    /// A static atom.
     pub prefix: Option<Atom>,
     pub local: Atom,
     /// The value while it is on no element.
@@ -114,7 +114,13 @@ impl<E: Engine> DomHost<E> {
 
     /// A new `Attr` on no element.
     pub(crate) fn loose_attr(&mut self, local: Atom) -> SideRef {
-        let state = AttrState { owner: None, ns: AttrNamespace::None, prefix: None, local, value: DomString::empty() };
+        self.loose_attr_ns(AttrNamespace::None, None, local)
+    }
+
+    /// A new `Attr` in namespace `ns` with `prefix` (a static atom) on no
+    /// element.
+    pub(crate) fn loose_attr_ns(&mut self, ns: AttrNamespace, prefix: Option<Atom>, local: Atom) -> SideRef {
+        let state = AttrState { owner: None, ns, prefix, local, value: DomString::empty() };
         self.sides.add(SideData::Attr(state))
     }
 

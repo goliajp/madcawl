@@ -190,11 +190,17 @@ interface Element : Node {
   [SameObject] readonly attribute NamedNodeMap attributes;
   sequence<DOMString> getAttributeNames();
   DOMString? getAttribute(DOMString qualifiedName);
+  DOMString? getAttributeNS(DOMString? namespace, DOMString localName);
   [CEReactions, RunsScript] undefined setAttribute(DOMString qualifiedName, DOMString value);
+  // an attribute in no namespace or the XLink, XML or XMLNS namespace,
+  // with no prefix or a known one; asking for another is a NotSupportedError
+  [CEReactions, RunsScript] undefined setAttributeNS(DOMString? namespace, DOMString qualifiedName, DOMString value);
   [CEReactions] undefined removeAttribute(DOMString qualifiedName);
+  [CEReactions] undefined removeAttributeNS(DOMString? namespace, DOMString localName);
   // the optional boolean is read as any, to tell a missing one from false
   [CEReactions, RunsScript] boolean toggleAttribute(DOMString qualifiedName, optional any force);
   boolean hasAttribute(DOMString qualifiedName);
+  boolean hasAttributeNS(DOMString? namespace, DOMString localName);
 
   Attr? getAttributeNode(DOMString qualifiedName);
   Attr? getAttributeNodeNS(DOMString? namespace, DOMString localName);
@@ -254,6 +260,8 @@ interface Document : Node {
   [NewObject] Text createTextNode(DOMString data);
   [NewObject] Comment createComment(DOMString data);
   [NewObject] Attr createAttribute(DOMString localName);
+  // as Element's setAttributeNS, for the namespace and the prefix
+  [NewObject] Attr createAttributeNS(DOMString? namespace, DOMString qualifiedName);
 
   Element? getElementById(DOMString elementId);
   HTMLCollection getElementsByTagName(DOMString qualifiedName);

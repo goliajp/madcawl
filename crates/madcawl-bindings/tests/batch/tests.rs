@@ -160,3 +160,8 @@ fn an_any_signal_script_let_go_of_still_aborts_and_is_freed_after() {
 fn dependent_signals_are_held_by_their_source_until_it_aborts() {
     batch::dependent_signals_are_held_by_their_source_until_it_aborts::<E>();
 }
+
+#[test]
+fn attributes_by_namespace_are_set_read_and_removed() {
+    batch::attributes_by_namespace_are_set_read_and_removed::<E>();
+}

@@ -134,3 +134,57 @@ pub fn set_attribute_by_qualified_name_finds_a_namespaced_attribute<E: Driver>()
     let Js { mut e, h } = js;
     h.close(&mut e);
 }
+
+/// The members that take a namespace and a name: an attribute set by
+/// namespace and qualified name is found by namespace and local name
+/// only, keeps its first prefix, and lives beside a no-namespace one of
+/// the same local name; a namespace the DOM does not keep is refused.
+pub fn attributes_by_namespace_are_set_read_and_removed<E: Driver>() {
+    let mut js = Js::<E>::new();
+    let doc = js.doc();
+    let p = js.element(doc.get(), "p");
+    let (xlink, href, qualified, other) = (js.str("http://www.w3.org/1999/xlink"), js.str("href"), js.str("xlink:href"), js.str("svg:href"));
+    let (u, v, w) = (js.str("u"), js.str("v"), js.str("w"));
+    js.run(p.get(), "setAttributeNS", &[xlink.get(), qualified.get(), u.get()]);
+    js.run(p.get(), "setAttribute", &[href.get(), w.get()]);
+    js.run(p.get(), "setAttributeNS", &[xlink.get(), other.get(), v.get()]);
+    let got = js.call(p.get(), "getAttributeNS", &[xlink.get(), href.get()]);
+    assert_eq!(js.text(got.get()), "v");
+    let plain = js.call(p.get(), "getAttributeNS", &[E::null(), href.get()]);
+    assert_eq!(js.text(plain.get()), "w", "the no-namespace one is apart");
+    let names = js.call(p.get(), "getAttributeNames", &[]);
+    assert_eq!(js.read(names.get(), "length"), "2");
+    let first = js.e.get(&mut js.h, names.get(), madcawl_js::Key::Index(0));
+    assert_eq!(js.text(first.get()), "xlink:href", "the first prefix is kept");
+    let has = js.call(p.get(), "hasAttributeNS", &[xlink.get(), href.get()]);
+    assert_eq!(js.e.as_boolean(has.get()), Some(true));
+    let none = js.call(p.get(), "getAttributeNS", &[xlink.get(), qualified.get()]);
+    assert!(none.get() == E::null(), "found by local name, not qualified name");
+    js.run(p.get(), "removeAttributeNS", &[xlink.get(), href.get()]);
+    let gone = js.call(p.get(), "hasAttributeNS", &[xlink.get(), href.get()]);
+    assert_eq!(js.e.as_boolean(gone.get()), Some(false));
+    let (prefixed, urn) = (js.str("a:b"), js.str("urn:x"));
+    let r = js.call(p.get(), "setAttributeNS", &[E::null(), prefixed.get(), u.get()]);
+    assert_eq!(js.threw(r), "NamespaceError", "a prefix needs a namespace");
+    let r = js.call(p.get(), "setAttributeNS", &[urn.get(), prefixed.get(), u.get()]);
+    assert_eq!(js.threw(r), "NotSupportedError", "a namespace the DOM does not keep");
+    let bad = js.str("a b");
+    let r = js.call(p.get(), "setAttributeNS", &[E::null(), bad.get(), u.get()]);
+    assert_eq!(js.threw(r), "InvalidCharacterError");
+    let made = js.call(doc.get(), "createAttributeNS", &[xlink.get(), qualified.get()]);
+    assert_eq!(
+        (js.read(made.get(), "name"), js.read(made.get(), "prefix"), js.read(made.get(), "localName"), js.read(made.get(), "namespaceURI")),
+        ("xlink:href".into(), "xlink".into(), "href".into(), "http://www.w3.org/1999/xlink".into())
+    );
+    js.set(made.get(), "value", u.get());
+    js.run(p.get(), "setAttributeNodeNS", &[made.get()]);
+    let back = js.call(p.get(), "getAttributeNS", &[xlink.get(), href.get()]);
+    assert_eq!(js.text(back.get()), "u");
+    let xmlns = js.str("xmlns");
+    let r = js.call(doc.get(), "createAttributeNS", &[xlink.get(), xmlns.get()]);
+    assert_eq!(js.threw(r), "NamespaceError", "xmlns only in the XMLNS namespace");
+    js.audit();
+    js.drop_all([xmlns, back, made, bad, urn, prefixed, gone, none, has, first, names, plain, got, w, v, u, other, qualified, href, xlink, p, doc]);
+    let Js { mut e, h } = js;
+    h.close(&mut e);
+}

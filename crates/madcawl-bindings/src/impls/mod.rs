@@ -5,6 +5,8 @@ pub(crate) mod abort_controller;
 pub(crate) mod abort_signal;
 pub(crate) mod attr;
 pub(crate) mod attributes;
+mod attributes_ns;
+pub(crate) use attributes_ns::validate_and_extract;
 pub(crate) mod blob;
 pub(crate) mod character_data;
 pub(crate) mod collections;
