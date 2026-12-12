@@ -33,7 +33,8 @@ fn traverse<E: Engine>(h: &DomHost<E>, obj: HostRef, t: &mut E::Tracer) {
         Held::Side(r) => t.host(r.host_ref()),
         Held::Window(_) => {}
     });
-    for m in h.details.get(&r).into_iter().chain(h.target_edges.get(&r)).chain(h.fixed_edges(r)) {
+    let deps = h.signal_edges.get(&r).into_iter().flatten().map(|(_, m)| m);
+    for m in h.details.get(&r).into_iter().chain(h.target_edges.get(&r)).chain(h.fixed_edges(r)).chain(deps) {
         m.trace(t);
     }
     for l in h.side_listeners.get(&r).into_iter().flatten() {
@@ -47,7 +48,8 @@ fn traverse<E: Engine>(h: &DomHost<E>, obj: HostRef, t: &mut E::Tracer) {
 
 fn unlink<E: Engine>(h: &mut DomHost<E>, obj: HostRef, u: &mut E::Unlinker) {
     let r = side_of(h, obj);
-    for mut m in h.details.remove(&r).into_iter().chain(h.target_edges.remove(&r)) {
+    let deps = h.signal_edges.remove(&r).into_iter().flatten().map(|(_, m)| m);
+    for mut m in h.details.remove(&r).into_iter().chain(h.target_edges.remove(&r)).chain(deps) {
         m.unlink(u);
     }
     h.forget_fixed(r);

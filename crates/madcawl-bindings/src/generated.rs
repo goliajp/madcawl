@@ -1058,6 +1058,7 @@ impl<E: Engine> AbortSignalClass<E> {
         statics: &[
             Operation { name: "abort", length: 0, call: unsafe { Bound::host_fn(abort_signal_abort_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
             Operation { name: "timeout", length: 1, call: unsafe { Bound::host_fn(abort_signal_timeout_abi::<E>) }, sig: Signature { args: &[IdlType::Number], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "any", length: 1, call: unsafe { Bound::host_fn(abort_signal_any_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
         ],
         constants: &[],
         interceptors: None,
@@ -1139,6 +1140,17 @@ fn abort_signal_timeout<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Valu
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn abort_signal_timeout_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, abort_signal_timeout::<E>) } }
+
+fn abort_signal_any<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::abort_signal::any(e, h, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn abort_signal_any_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, abort_signal_any::<E>) } }
 
 pub struct NodeClass<E>(PhantomData<E>);
 

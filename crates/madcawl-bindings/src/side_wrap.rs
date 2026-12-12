@@ -34,6 +34,7 @@ impl<E: Engine> DomHost<E> {
             self.keep_target(e, r, v.get());
             self.keep_child_list(e, r, v.get());
             self.keep_owned(e, r, v.get());
+            self.keep_dependents(e, r, v.get());
         }
         v
     }

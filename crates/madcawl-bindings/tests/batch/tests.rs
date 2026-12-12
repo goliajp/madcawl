@@ -145,3 +145,18 @@ fn an_attr_holds_its_element_until_it_is_dropped() {
 fn set_attribute_by_qualified_name_finds_a_namespaced_attribute() {
     batch::set_attribute_by_qualified_name_finds_a_namespaced_attribute::<E>();
 }
+
+#[test]
+fn an_any_signal_aborts_with_its_first_source_and_follows_a_dependent_ones() {
+    batch::an_any_signal_aborts_with_its_first_source_and_follows_a_dependent_ones::<E>();
+}
+
+#[test]
+fn an_any_signal_script_let_go_of_still_aborts_and_is_freed_after() {
+    batch::an_any_signal_script_let_go_of_still_aborts_and_is_freed_after::<E>();
+}
+
+#[test]
+fn dependent_signals_are_held_by_their_source_until_it_aborts() {
+    batch::dependent_signals_are_held_by_their_source_until_it_aborts::<E>();
+}

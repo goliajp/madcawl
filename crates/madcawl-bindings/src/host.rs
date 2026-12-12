@@ -50,6 +50,8 @@ pub struct DomHost<E: Engine> {
     /// a member of the side object, on an engine that places wrappers
     /// (`holds.rs`).
     pub(crate) target_edges: HashMap<crate::side::SideRef, Member<E>>,
+    /// The wrappers of each signal's dependent signals (`abort_any.rs`).
+    pub(crate) signal_edges: HashMap<crate::side::SideRef, Vec<(crate::side::SideRef, Member<E>)>>,
     /// The live `childNodes` (false) and `children` (true) of a node, by
     /// node index, while alive (`lists.rs`).
     pub(crate) same_lists: HashMap<(u32, bool), crate::side::SideRef>,
@@ -134,6 +136,7 @@ impl<E: Engine> DomHost<E> {
             sides: Default::default(),
             details: HashMap::new(),
             target_edges: HashMap::new(),
+            signal_edges: HashMap::new(),
             side_listeners: HashMap::new(),
             same_lists: HashMap::new(),
             list_edges: HashMap::new(),

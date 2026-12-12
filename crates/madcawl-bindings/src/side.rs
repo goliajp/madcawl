@@ -112,6 +112,7 @@ impl SideData {
             SideData::Mutation(m) => m.held(f),
             SideData::RectList(l) => l.iter().for_each(f),
             SideData::Observe(o) => o.held(f),
+            SideData::Signal(s) => s.held(f),
             _ => {}
         }
     }
@@ -131,6 +132,7 @@ impl SideData {
             SideData::Mutation(m) => m.release(out),
             SideData::RectList(l) => out.append(l),
             SideData::Observe(o) => o.release(out),
+            SideData::Signal(s) => s.release(out),
             _ => {}
         }
     }
