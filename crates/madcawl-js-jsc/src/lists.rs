@@ -42,7 +42,7 @@ pub(crate) struct ListCalls {
     index_thunk: IndexThunk,
     length_thunk: LengthThunk,
     named: Option<(NamedGetter, NamedThunk)>,
-    names: Option<(NamedNames, NamesThunk)>,
+    pub(crate) names: Option<(NamedNames, NamesThunk)>,
     host_type: TypeId,
 }
 
@@ -58,7 +58,7 @@ thread_local! {
     /// The wrapper a named lookup is asking whether it or a prototype
     /// has the name, or null: the get callback answers no name of that
     /// wrapper meanwhile, and those of every other.
-    static OWN_LOOKUP: Cell<JSObjectRef> = const { Cell::new(std::ptr::null_mut()) };
+    pub(crate) static OWN_LOOKUP: Cell<JSObjectRef> = const { Cell::new(std::ptr::null_mut()) };
 }
 
 /// The property callbacks of a list wrapper class. No `has` callback:
@@ -113,7 +113,7 @@ unsafe fn names_thunk<H: 'static>(engine: *mut Jsc, host: *mut (), f: NamedNames
 
 /// The frame and the calls of wrapper `obj`, when its host may be asked:
 /// inside a call that took the host, not being stopped, its realm alive.
-fn target(obj: JSObjectRef) -> Option<(Frame, ListCalls)> {
+pub(crate) fn target(obj: JSObjectRef) -> Option<(Frame, ListCalls)> {
     let f = frame::try_current()?;
     // SAFETY: the frame's engine, suspended in the framework
     let e = unsafe { &*f.engine };
@@ -254,48 +254,5 @@ unsafe extern "C" fn names(ctx: JSContextRef, obj: JSObjectRef, acc: JSPropertyN
         }
     }
     // SAFETY: the framework's arguments
-    unsafe { supported_names(ctx, obj, acc) };
-}
-
-/// The host's supported names that neither `obj` nor a prototype has.
-///
-/// # Safety
-/// The framework's arguments to a names callback.
-unsafe fn supported_names(ctx: JSContextRef, obj: JSObjectRef, acc: JSPropertyNameAccumulatorRef) {
-    let Some((f, c)) = target(obj) else { return };
-    let Some((names, thunk)) = c.names else { return };
-    // SAFETY: the frame's pointers, the host type checked
-    let r = Value(unsafe { thunk(f.engine, f.host, names, obj as u64) });
-    if r == THROWN {
-        // SAFETY: the frame's engine, suspended in the framework
-        let e = unsafe { &mut *f.engine };
-        // the framework has no exception slot here: the names stay unlisted
-        if let Some(x) = e.exception.take() {
-            e.unprotect(x);
-        }
-        return;
-    }
-    let array = r.raw() as JSObjectRef;
-    let outer = OWN_LOOKUP.replace(obj);
-    // SAFETY: the new array of strings the host made, which `r` holds;
-    // reading it runs no script. The lookup of a name on the wrapper
-    // asks no host while OWN_LOOKUP is it, and may run a proxy's trap on
-    // the chain
-    unsafe {
-        let len_name = ffi::JSStringCreateWithUTF8CString(c"length".as_ptr());
-        let len = ffi::JSValueToNumber(ctx, ffi::JSObjectGetProperty(ctx, array, len_name, std::ptr::null_mut()), std::ptr::null_mut());
-        ffi::JSStringRelease(len_name);
-        for i in 0..len as u32 {
-            let item = ffi::JSObjectGetPropertyAtIndex(ctx, array, i, std::ptr::null_mut());
-            let s = ffi::JSValueToStringCopy(ctx, item, std::ptr::null_mut());
-            if !ffi::JSObjectHasProperty(ctx, obj, s) {
-                ffi::JSPropertyNameAccumulatorAddName(acc, s);
-            }
-            ffi::JSStringRelease(s);
-        }
-    }
-    OWN_LOOKUP.set(outer);
-    // SAFETY: the frame's engine; no borrow of it is held across the
-    // lookups above
-    unsafe { &mut *f.engine }.unprotect(r);
+    unsafe { crate::list_names::supported_names(ctx, obj, acc) };
 }

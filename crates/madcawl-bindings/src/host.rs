@@ -3,13 +3,12 @@
 
 use std::collections::HashMap;
 
-use madcawl_dom::{Dom, NodeId, NodeKind};
-use madcawl_js::{ClassDef, Engine, ErrorKind, Host, HostRef, Member, ModuleRequest, Owned};
+use madcawl_dom::{Dom, NodeId};
+use madcawl_js::{Engine, Host, HostRef, Member, Owned};
 use madcawl_str::{DomString, HeldAtoms};
 
 use crate::event_loop::EventLoop;
 use crate::listeners::Listener;
-use crate::generated::{DocumentClass, NodeClass};
 
 pub struct DomHost<E: Engine> {
     pub dom: Dom,
@@ -266,38 +265,5 @@ impl<E: Engine> DomHost<E> {
         self.closed = true;
         e.detach_realm(self.realm);
         self.settle(e);
-    }
-}
-
-impl<E: Engine> Host<E> for DomHost<E> {
-    fn class_of(&self, obj: HostRef) -> &'static ClassDef<E, Self> {
-        if let Some(r) = self.sides.of(obj) {
-            return self.sides.get(r).data.class::<E>();
-        }
-        match self.dom.kind(self.node(obj)) {
-            NodeKind::Document => &DocumentClass::<E>::DEF,
-            NodeKind::Element => crate::elements::class_of::<E>(&self.dom, self.node(obj)),
-            NodeKind::Text => &crate::generated::TextClass::<E>::DEF,
-            NodeKind::Comment => &crate::generated::CommentClass::<E>::DEF,
-            NodeKind::Fragment => &crate::generated::DocumentFragmentClass::<E>::DEF,
-            NodeKind::ProcessingInstruction => &crate::generated::CharacterDataClass::<E>::DEF,
-            NodeKind::Doctype => &NodeClass::<E>::DEF,
-        }
-    }
-
-    fn report_exception(&mut self, e: &mut E, exception: Owned<E::Value>) {
-        self.reported += 1;
-        match self.workers.current.filter(|w| self.workers.live.contains_key(w)) {
-            Some(w) => self.worker_exception(e, w, exception.get()),
-            None => self.record_exception(e, exception.get()),
-        }
-        e.release(exception);
-    }
-
-    fn load_imported_module(&mut self, e: &mut E, _: &ModuleRequest<'_>, payload: E::ModulePayload) {
-        let err = e.throw_error(ErrorKind::Type, "modules are not supported yet");
-        let _sentinel = err.into_raw();
-        let ex = e.take_exception().expect("just thrown");
-        e.finish_loading_module(self, payload, ex);
     }
 }

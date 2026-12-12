@@ -42,6 +42,7 @@ mod header_list;
 mod gc;
 mod holds;
 mod host;
+mod host_engine;
 mod illegal;
 mod impls;
 mod listeners;
