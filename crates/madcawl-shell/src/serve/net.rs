@@ -14,7 +14,7 @@ use std::io;
 use std::os::unix::fs::FileTypeExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar};
 use std::time::{Duration, Instant};
 
@@ -39,8 +39,11 @@ pub struct Net {
     /// The network process, when the service runs in one of its own
     pub process: Option<Process>,
     /// Registrations content processes hold through the host, counted
-    /// against the service's limit
-    slots: AtomicUsize,
+    /// against the service's limit, and the network process they are in:
+    /// its generation in the high half, the count in the low. One word,
+    /// so a registration is counted and given back in the process that
+    /// made it, and a replacement clears the count as it moves on.
+    slots: AtomicU64,
 }
 
 /// The control channel is the host's own; a content process has none and
@@ -50,6 +53,9 @@ enum Channel {
     Own(ControlLock),
     Host(Arc<Link>),
 }
+
+/// The low half of `Net::slots`, the count.
+const COUNT: u64 = u32::MAX as u64;
 
 /// How long a request that found the network process gone waits for the
 /// next one.
@@ -88,14 +94,14 @@ impl Net {
 
     pub(super) fn new(socket: &Path, control: Control, downloads: Option<PathBuf>, process: Option<Process>) -> Net {
         let control = Channel::Own(ControlLock::new(control));
-        Net { socket: socket.to_path_buf(), control, replaced: Condvar::new(), downloads, process, slots: AtomicUsize::new(0) }
+        Net { socket: socket.to_path_buf(), control, replaced: Condvar::new(), downloads, process, slots: AtomicU64::new(0) }
     }
 
     /// The network of a content process, whose host holds the control
     /// channel and answers its frames through `link`.
     pub fn through(link: Arc<Link>, socket: &Path, downloads: Option<PathBuf>) -> Net {
         let control = Channel::Host(link);
-        Net { socket: socket.to_path_buf(), control, replaced: Condvar::new(), downloads, process: None, slots: AtomicUsize::new(0) }
+        Net { socket: socket.to_path_buf(), control, replaced: Condvar::new(), downloads, process: None, slots: AtomicU64::new(0) }
     }
 
     fn own(&self) -> &ControlLock {
@@ -121,19 +127,19 @@ impl Net {
     /// channel `host` is.
     pub(crate) fn replaced(&self, host: UnixStream, pid: i32) {
         let mut c = self.own().lock();
+        let generation = c.generation + 1;
         match Control::new(host, CONTROL_WAIT) {
-            Ok(mut new) => {
-                new.generation = c.generation + 1;
-                *c = new;
-            }
+            Ok(new) => *c = new,
             Err(e) => eprintln!("madcawl-shell: the new network process's channel: {e}"),
         }
+        c.generation = generation;
         if let Some(p) = &self.process {
             p.pid.store(pid, Ordering::SeqCst);
             p.restarts.fetch_add(1, Ordering::SeqCst);
         }
-        // the new process holds no registrations
-        self.slots.store(0, Ordering::SeqCst);
+        // the new process holds no registrations; set while the channel is
+        // held, so a registration it answers finds the count moved with it
+        self.slots.store(generation << 32, Ordering::SeqCst);
         drop(c);
         self.replaced.notify_all();
     }
@@ -148,6 +154,12 @@ impl Net {
     /// found gone, the request waits for the next one and goes to it.
     /// Each wait is cut short at `by` when there is one.
     fn control(&self, f: Frame, by: Option<Instant>) -> io::Result<Frame> {
+        self.control_in(f, by).map(|(r, _)| r)
+    }
+
+    /// As `control`, with the generation of the network process that
+    /// answered.
+    fn control_in(&self, f: Frame, by: Option<Instant>) -> io::Result<(Frame, u64)> {
         let wait = |d: Duration| by.map_or(d, |b| d.min(b.saturating_duration_since(Instant::now())));
         let mut c = self.own().lock_by(by, &f)?;
         let generation = c.generation;
@@ -158,16 +170,16 @@ impl Net {
                 if c.generation == generation {
                     return Err(e);
                 }
-                c.request(f, wait(CONTROL_WAIT))
+                Ok((c.request(f, wait(CONTROL_WAIT))?, c.generation))
             }
-            r => r,
+            r => Ok((r?, generation)),
         }
     }
 
     /// Which network process the control channel is to, counting from 0;
     /// a new one starts with every session's cookie jar empty.
     pub fn generation(&self) -> u64 {
-        self.process.as_ref().map_or(0, |p| u64::from(p.restarts.load(Ordering::SeqCst)))
+        self.slots.load(Ordering::SeqCst) >> 32
     }
 
     /// How many registrations the host may hold for content processes:
@@ -178,19 +190,51 @@ impl Net {
         ServerLimits::default().clients
     }
 
-    /// Counts one more registration against `slot_limit`; whether there
-    /// was room.
-    pub fn take_slot(&self) -> bool {
-        let limit = self.slot_limit();
-        self.slots.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < limit).then_some(n + 1)).is_ok()
+    /// Counts one more registration against `slot_limit`, in network
+    /// process `generation` or, with none, in the current one; the
+    /// generation it was counted in, when there was room.
+    fn take_slot(&self, generation: Option<u64>) -> Option<u64> {
+        let limit = self.slot_limit() as u64;
+        let room = |w: u64| (generation.is_none_or(|g| w >> 32 == g) && w & COUNT < limit).then_some(w + 1);
+        self.slots.try_update(Ordering::SeqCst, Ordering::SeqCst, room).ok().map(|w| w >> 32)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn held(&self) -> u64 {
+        self.slots.load(Ordering::SeqCst) & COUNT
+    }
+
+    /// Counts the current network process as holding `slot_limit`.
+    #[cfg(test)]
+    pub(crate) fn fill(&self) {
+        let w = self.slots.load(Ordering::SeqCst);
+        self.slots.store(w & !COUNT | self.slot_limit() as u64, Ordering::SeqCst);
     }
 
     /// Gives back `n` registrations made in network process `generation`;
     /// those of a process since replaced went with it.
     pub fn give_slots(&self, n: usize, generation: u64) {
-        if n > 0 && generation == self.generation() {
-            let _ = self.slots.try_update(Ordering::SeqCst, Ordering::SeqCst, |c| Some(c.saturating_sub(n)));
+        let less = |w: u64| (w >> 32 == generation).then(|| w - (w & COUNT).min(n as u64));
+        let _ = self.slots.try_update(Ordering::SeqCst, Ordering::SeqCst, less);
+    }
+
+    /// A registration for a content process of agent session `session`,
+    /// counted against `slot_limit` in the network process that made it;
+    /// none when the host holds as many as it may. Its token, and that
+    /// process's generation.
+    pub(crate) fn register_counted(&self, session: u32, by: Option<Instant>) -> io::Result<Option<(Vec<u8>, u64)>> {
+        let Some(counted) = self.take_slot(None) else { return Ok(None) };
+        let (token, made) = self.register_by(session, by).inspect_err(|_| self.give_slots(1, counted))?;
+        // the process it was counted in was replaced, its count with it,
+        // and the request went to the new one
+        if made != counted && self.take_slot(Some(made)).is_none() {
+            if self.generation() != made {
+                return Err(io::Error::other("the network process was replaced while registering"));
+            }
+            let _ = self.unregister_by(&token, by);
+            return Ok(None);
         }
+        Ok(Some((token, made)))
     }
 
     /// Registers a connection of the host's own for agent session
@@ -202,9 +246,9 @@ impl Net {
 
     pub(crate) fn register_by(&self, session: u32, by: Option<Instant>) -> io::Result<(Vec<u8>, u64)> {
         let reg = Frame::new(kind::REGISTER).num(tag::NAVIGATION, 1).num(tag::PARTITION, partition_of(session));
-        let r = self.control(reg, by)?;
+        let (r, generation) = self.control_in(reg, by)?;
         match (r.kind, r.field(tag::TOKEN)) {
-            (kind::REGISTERED, Some(t)) => Ok((t.to_vec(), self.generation())),
+            (kind::REGISTERED, Some(t)) => Ok((t.to_vec(), generation)),
             _ => Err(io::Error::other(r.get_str(tag::MESSAGE).unwrap_or("not registered").to_owned())),
         }
     }

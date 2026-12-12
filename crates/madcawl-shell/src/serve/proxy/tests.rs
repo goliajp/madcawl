@@ -12,6 +12,8 @@ use super::content::Content;
 use crate::serve::conn::PageState;
 use crate::serve::link::{internal, read_until, write};
 use crate::serve::net::partition_of;
+use crate::serve::netctl::Control;
+use crate::serve::netproc::Process;
 use crate::serve::{AuditLog, Config, Net, Shared, code};
 
 unsafe extern "C" {
@@ -197,6 +199,75 @@ fn a_session_past_its_share_of_registrations_leaves_room_for_the_others() {
     let t = one.tokens.keys().next().unwrap().clone();
     assert_eq!(one.answer(&Frame::new(internal::NET_RELEASE).bytes(tag::DATA, &t)).unwrap().kind, kind::RESULT);
     assert_eq!(two.answer(&reg).unwrap().kind, kind::RESULT, "a released registration is room again");
+}
+
+#[test]
+fn a_registration_made_while_the_network_process_is_replaced_is_counted_in_the_new_one() {
+    let (mut s, dir) = shared("replaced", false, |_| {});
+    let (old_host, mut old) = UnixStream::pair().unwrap();
+    let (new_host, mut new) = UnixStream::pair().unwrap();
+    let control = Control::new(old_host, Duration::from_secs(5)).unwrap();
+    let net = Arc::new(Net::new(&dir.0.join("s.net"), control, None, Some(Process::default())));
+    s.net = Some(net.clone());
+    let theirs = net.clone();
+    // the old process takes the registration and ends before answering;
+    // the host's request goes to the process that replaces it
+    let service = std::thread::spawn(move || {
+        let q = netw::Frame::read_from(&mut old).unwrap().unwrap();
+        assert_eq!(q.kind, netw::kind::REGISTER);
+        drop(old);
+        theirs.replaced(new_host, 0);
+        for (want, answer) in [(netw::kind::REGISTER, &b"in-the-new-one!!"[..]), (netw::kind::UNREGISTER, &b""[..])] {
+            let q = netw::Frame::read_from(&mut new).unwrap().unwrap();
+            assert_eq!(q.kind, want);
+            let r = netw::Frame::new(netw::kind::REGISTERED).num(netw::tag::ID, q.get_num(netw::tag::ID).unwrap());
+            r.bytes(netw::tag::TOKEN, answer).write_to(&mut new).unwrap();
+        }
+    });
+    let mut p = Proxy::new(1, &s);
+    let r = p.answer(&Frame::new(internal::NET_REGISTER)).unwrap();
+    assert_eq!(r.kind, kind::RESULT, "{r:?}");
+    assert_eq!(net.held(), 1, "the registration the new process holds is counted");
+    let t = r.field(tag::DATA).unwrap().to_vec();
+    assert_eq!(p.answer(&Frame::new(internal::NET_RELEASE).bytes(tag::DATA, &t)).unwrap().kind, kind::RESULT);
+    assert_eq!(net.held(), 0, "and given back once");
+    service.join().unwrap();
+}
+
+#[test]
+fn a_registration_the_replacing_process_makes_with_no_room_left_is_dropped_and_refused() {
+    let (mut s, dir) = shared("replaced-full", false, |_| {});
+    let (old_host, mut old) = UnixStream::pair().unwrap();
+    let (new_host, mut new) = UnixStream::pair().unwrap();
+    let control = Control::new(old_host, Duration::from_secs(5)).unwrap();
+    let net = Arc::new(Net::new(&dir.0.join("s.net"), control, None, Some(Process::default())));
+    s.net = Some(net.clone());
+    let theirs = net.clone();
+    // the new process's count is full before it answers, so the slot taken
+    // in the old one cannot move to it
+    let service = std::thread::spawn(move || {
+        let q = netw::Frame::read_from(&mut old).unwrap().unwrap();
+        assert_eq!(q.kind, netw::kind::REGISTER);
+        drop(old);
+        theirs.replaced(new_host, 0);
+        theirs.fill();
+        let mut got = Vec::new();
+        for answer in [&b"no-room-for-it!!"[..], &b""[..]] {
+            let q = netw::Frame::read_from(&mut new).unwrap().unwrap();
+            got.push((q.kind, q.field(netw::tag::TOKEN).map(<[u8]>::to_vec)));
+            let r = netw::Frame::new(netw::kind::REGISTERED).num(netw::tag::ID, q.get_num(netw::tag::ID).unwrap());
+            r.bytes(netw::tag::TOKEN, answer).write_to(&mut new).unwrap();
+        }
+        got
+    });
+    let mut p = Proxy::new(1, &s);
+    let r = p.answer(&Frame::new(internal::NET_REGISTER)).unwrap();
+    assert_eq!(code_of(&r), Some(code::TOO_MANY_PAGES), "{r:?}");
+    assert!(p.tokens.is_empty());
+    assert_eq!(net.held(), net.slot_limit() as u64, "the full count is left as it was");
+    let got = service.join().unwrap();
+    assert_eq!(got[0].0, netw::kind::REGISTER);
+    assert_eq!(got[1], (netw::kind::UNREGISTER, Some(b"no-room-for-it!!".to_vec())), "the registration is dropped");
 }
 
 #[test]

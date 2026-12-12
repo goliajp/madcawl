@@ -15,6 +15,7 @@
 mod act;
 mod act_input;
 mod activation;
+mod active;
 mod config;
 mod conn;
 pub mod content;
@@ -243,15 +244,14 @@ impl Server {
 
     fn start(&self, mut stream: std::os::unix::net::UnixStream) {
         let shared = self.shared.clone();
-        if shared.active.fetch_add(1, Ordering::SeqCst) >= shared.config.max_sessions {
-            shared.active.fetch_sub(1, Ordering::SeqCst);
+        let Some(place) = active::Active::take(&shared) else {
             let f = error_frame(
                 code::TOO_MANY_SESSIONS,
                 "too many agent sessions on this host",
             );
             refuse(&mut stream, &f);
             return;
-        }
+        };
         let id = shared.next_session.fetch_add(1, Ordering::SeqCst);
         // the stream goes to the thread through a slot, so a failed spawn
         // leaves it here to answer on
@@ -260,6 +260,9 @@ impl Server {
         let spawned = std::thread::Builder::new()
             .name(format!("session-{id}"))
             .spawn(move || {
+                // given back as the thread ends, however it ends; with the
+                // thread not started, as the closure is dropped
+                let _place = place;
                 let s = theirs.lock().unwrap_or_else(|e| e.into_inner()).take();
                 let route = s.as_ref().map(|s| display::route(s, shared.config.idle, shared.config.max_request));
                 match (s, route, shared.config.isolate.is_some()) {
@@ -272,13 +275,9 @@ impl Server {
                     (Some(s), _, false) => conn::Conn::new(id, &shared).run(s),
                     (None, _, _) => {}
                 }
-                // the time first: a host counting no sessions must find it set
-                *shared.quiet_since.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
-                shared.active.fetch_sub(1, Ordering::SeqCst);
             });
         if let Err(e) = spawned {
             eprintln!("madcawl-shell: session thread: {e}");
-            self.shared.active.fetch_sub(1, Ordering::SeqCst);
             let s = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
             if let Some(mut s) = s {
                 refuse(
