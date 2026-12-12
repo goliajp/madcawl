@@ -23,8 +23,7 @@ pub(crate) fn clone_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId,
 /// A script element's copy is already started when it is, as the
 /// script's cloning steps have it; the two trees have one shape.
 fn copy_started<E: Engine>(h: &mut DomHost<E>, from: NodeId, to: NodeId) {
-    let pairs: Vec<(NodeId, NodeId)> = std::iter::once((from, to)).chain(h.dom.descendants(from).zip(h.dom.descendants(to))).collect();
-    for (a, b) in pairs {
+    for (a, b) in std::iter::once((from, to)).chain(h.dom.descendants(from).zip(h.dom.descendants(to))) {
         if crate::scripts::is_script(&h.dom, a) && h.scripts.flags(a).started {
             let flags = crate::scripts::Flags { started: true, ..h.scripts.flags(b) };
             h.scripts.flags.insert(b.index(), flags);
