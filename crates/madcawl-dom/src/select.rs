@@ -80,7 +80,7 @@ impl Dom {
             return None;
         }
         let copy = match kind {
-            NodeKind::Element => self.clone_element(x, doc)?,
+            NodeKind::Element => self.clone_element(x, doc, true)?,
             NodeKind::Text | NodeKind::Comment | NodeKind::ProcessingInstruction => {
                 let s = self.char_data(x).clone();
                 let c = self.new_char_data(kind, doc, s)?;
@@ -109,7 +109,9 @@ impl Dom {
         }
     }
 
-    fn clone_element(&mut self, x: u32, doc: u32) -> Option<u32> {
+    /// A copy of element `x` with its attributes, owned by `doc`; a
+    /// template's contents are copied too when `contents`.
+    pub(crate) fn clone_element(&mut self, x: u32, doc: u32, contents: bool) -> Option<u32> {
         let id = crate::NodeId::at(x);
         let ns = self.namespace(id).expect("an element");
         let local = self.local_name(id).expect("an element");
@@ -140,6 +142,9 @@ impl Dom {
             let n = self.m(el);
             n.attrs = b;
             n.flags |= has;
+        }
+        if !contents {
+            return Some(el);
         }
         if let (Some(src), Some(dst)) = (self.contents(id), self.contents(crate::NodeId::at(el))) {
             let inert = self.doc_of(dst.index());

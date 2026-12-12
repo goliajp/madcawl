@@ -28,6 +28,7 @@ mod arena;
 mod attrs;
 mod audit;
 mod classes;
+mod clone;
 mod dat;
 mod dom;
 mod edit;
