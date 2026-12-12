@@ -11,7 +11,7 @@ mod common;
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 
-use common::{Host, JS, executable, open_at, respond, site, usage};
+use common::{Host, JS, executable, executable_to, open_at, respond, site, usage};
 
 const LIVE: &str = r#"<!doctype html><title>Live</title><p id=out>start</p><script>
 addEventListener('load', function () {
@@ -169,7 +169,9 @@ fn between_requests_a_busy_page_wakes_about_once_a_second_and_an_idle_one_not_at
 fn a_page_allocating_between_requests_ends_its_process_at_the_memory_cap() {
     let origin = site(route);
     let dir = std::env::temp_dir().canonicalize().unwrap().join(format!("mcc-cap-{}", std::process::id()));
-    let (child, mut h) = executable(&dir, &["--memory-cap-mib", "128"]);
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("stderr");
+    let (child, mut h) = executable_to(&dir, &["--memory-cap-mib", "128"], std::fs::File::create(&log).unwrap().into());
     let (opened, error) = open_at(&mut h, &format!("{origin}/alloc"));
     assert!(!error, "{opened}");
     let pid = content_pid(&child).to_string();
@@ -178,5 +180,13 @@ fn a_page_allocating_between_requests_ends_its_process_at_the_memory_cap() {
     while child.content_pids().lines().any(|p| p == pid) {
         assert!(t0.elapsed() < Duration::from_secs(20), "the content process still runs past its cap with no request");
         std::thread::sleep(Duration::from_millis(100));
+    }
+    // the host tells the cap's exit status from any other end
+    let ended = "the content process ended while idle (it went over its memory cap)";
+    let t0 = Instant::now();
+    while !std::fs::read_to_string(&log).unwrap().contains(ended) {
+        let text = std::fs::read_to_string(&log).unwrap();
+        assert!(t0.elapsed() < Duration::from_secs(5), "the host saw no exit at the cap: {text}");
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
