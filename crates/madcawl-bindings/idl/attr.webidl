@@ -39,6 +39,8 @@ interface Attr : Node {
   readonly attribute Element? parentElement;
   boolean hasChildNodes();
   [Throws] unsigned short compareDocumentPosition(any other);
+  [NewObject] Attr cloneNode(optional boolean deep = false);
+  [Throws] boolean isEqualNode(any otherNode);
   readonly attribute Node? firstChild;
   readonly attribute Node? lastChild;
   readonly attribute Node? previousSibling;

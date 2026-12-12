@@ -100,3 +100,52 @@ pub fn attributes_are_removed_and_toggled_with_their_id_and_classes<E: Driver>()
     let Js { mut e, h } = js;
     h.close(&mut e);
 }
+
+/// `cloneNode` copies a node, deep or not, into no tree; `isEqualNode`
+/// compares nodes and attributes; a dropped copy is freed.
+pub fn clone_node_copies_and_is_equal_node_compares<E: Driver>() {
+    let mut js = Js::<E>::parsed("<div id=a title=t><p>x</p><!--c--></div>");
+    let doc = js.doc();
+    let sel = js.str("div");
+    let div = js.call(doc.get(), "querySelector", &[sel.get()]);
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    let nodes = js.h.dom.node_count();
+    clone_and_compare(&mut js, doc.get(), div.get());
+    super::trees::scrub();
+    js.e.collect_all(&mut js.h);
+    assert_eq!(js.h.dom.node_count(), nodes, "the copies are freed");
+    js.audit();
+    js.drop_all([div, sel, doc]);
+    let Js { mut e, h } = js;
+    h.close(&mut e);
+}
+
+#[inline(never)]
+fn clone_and_compare<E: Driver>(js: &mut Js<E>, doc: E::Value, div: E::Value) {
+    let deep = js.call(div, "cloneNode", &[E::boolean(true)]);
+    assert_eq!(js.read(deep.get(), "parentNode"), "null");
+    assert_eq!(js.read(deep.get(), "id"), "a");
+    assert!(deep.get() != div);
+    let equal = js.call(div, "isEqualNode", &[deep.get()]);
+    assert_eq!(js.e.as_boolean(equal.get()), Some(true));
+    let shallow = js.call(div, "cloneNode", &[]);
+    assert_eq!(js.read(shallow.get(), "firstChild"), "null", "not deep by default");
+    let unequal = js.call(div, "isEqualNode", &[shallow.get()]);
+    assert_eq!(js.e.as_boolean(unequal.get()), Some(false));
+    let null = js.call(div, "isEqualNode", &[E::null()]);
+    assert_eq!(js.e.as_boolean(null.get()), Some(false));
+    let r = js.call(div, "isEqualNode", &[E::number(1.0)]);
+    assert_eq!(js.threw(r), "TypeError");
+    let r = js.call(doc, "cloneNode", &[]);
+    assert_eq!(js.threw(r), "NotSupportedError");
+    let title = js.str("title");
+    let attr = js.call(div, "getAttributeNode", &[title.get()]);
+    let copy = js.call(attr.get(), "cloneNode", &[]);
+    assert_eq!((js.read(copy.get(), "value"), js.read(copy.get(), "ownerElement")), ("t".into(), "null".into()));
+    let same = js.call(attr.get(), "isEqualNode", &[copy.get()]);
+    assert_eq!(js.e.as_boolean(same.get()), Some(true));
+    let node_attr = js.call(div, "isEqualNode", &[copy.get()]);
+    assert_eq!(js.e.as_boolean(node_attr.get()), Some(false), "a node is no attribute");
+    js.drop_all([node_attr, same, copy, attr, title, null, unequal, shallow, equal, deep]);
+}

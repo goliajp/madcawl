@@ -151,6 +151,11 @@ interface Node : EventTarget {
 
   [CEReactions, RunsScript] attribute DOMString? textContent;
 
+  // a document is not cloned: NotSupportedError
+  [CEReactions, NewObject, Throws] Node cloneNode(optional boolean deep = false);
+  // otherNode is a Node or an Attr, which is no node here
+  [Throws] boolean isEqualNode(any otherNode);
+
   const unsigned short DOCUMENT_POSITION_DISCONNECTED = 0x01;
   const unsigned short DOCUMENT_POSITION_PRECEDING = 0x02;
   const unsigned short DOCUMENT_POSITION_FOLLOWING = 0x04;

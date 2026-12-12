@@ -165,3 +165,8 @@ fn dependent_signals_are_held_by_their_source_until_it_aborts() {
 fn attributes_by_namespace_are_set_read_and_removed() {
     batch::attributes_by_namespace_are_set_read_and_removed::<E>();
 }
+
+#[test]
+fn clone_node_copies_and_is_equal_node_compares() {
+    batch::clone_node_copies_and_is_equal_node_compares::<E>();
+}

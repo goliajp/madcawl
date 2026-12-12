@@ -11,6 +11,7 @@ use crate::convert::Thrown;
 use crate::host::DomHost;
 use crate::side::SideRef;
 
+pub(crate) use super::node_clone::{attr_clone_node as clone_node, attr_is_equal_node as is_equal_node};
 pub(crate) use super::node_order::attr_compare_document_position as compare_document_position;
 
 /// The namespaces an attribute of this DOM can be in, by URI.
