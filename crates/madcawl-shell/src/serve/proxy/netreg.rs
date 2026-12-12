@@ -37,21 +37,18 @@ impl Proxy<'_> {
             self.content_log("net-register", "error 13");
             return error_frame(code::TOO_MANY_PAGES, "the session holds as many network registrations as it may");
         }
-        if !net.take_slot() {
-            self.content_log("net-register", "error 13 host");
-            return error_frame(code::TOO_MANY_PAGES, "the host holds as many network registrations as the network service takes");
-        }
-        match net.register_by(self.id, deadline_of(q)) {
-            Ok((token, g)) => {
+        match net.register_counted(self.id, deadline_of(q)) {
+            Ok(Some((token, g))) => {
                 self.saw_jar(g);
                 let r = Frame::new(kind::RESULT).bytes(tag::DATA, &token);
                 self.tokens.insert(token, g);
                 r
             }
-            Err(e) => {
-                net.give_slots(1, generation);
-                error_frame(code::IO, &format!("the network service: {e}"))
+            Ok(None) => {
+                self.content_log("net-register", "error 13 host");
+                error_frame(code::TOO_MANY_PAGES, "the host holds as many network registrations as the network service takes")
             }
+            Err(e) => error_frame(code::IO, &format!("the network service: {e}")),
         }
     }
 
