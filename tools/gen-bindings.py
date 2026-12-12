@@ -40,7 +40,8 @@ implementation and gives no property for `None` (which the operation
 gives as the empty string when its result is not nullable), and its length calls
 the implementation of its `length` attribute. A `getter` of one
 `DOMString` argument beside it is its named getter, which calls the
-operation's implementation the same way. A named `getter`, `setter` and
+operation's implementation the same way, and its names, listed as own
+keys after the indices, are the implementation's `supported_names`. A named `getter`, `setter` and
 `deleter` without an indexed getter make a named property map (anonymous
 ones call `named_get`, `named_set`, `named_delete`; `supported_names`);
 `[LegacyOverrideBuiltIns]` on the interface asks its names before the

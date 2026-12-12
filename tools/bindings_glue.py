@@ -115,15 +115,16 @@ def interceptors(i, m):
     if not (i['getter'] or i['named']):
         return []
     named = f"Some(unsafe {{ Bound::named({m}_named_abi::<E>) }})" if i['named'] else 'None'
+    names = f"Some(unsafe {{ Bound::names({m}_names_abi::<E>) }})" if i['named'] else 'None'
     out = ['', '    // SAFETY: as for DEF', '    const INTERCEPTORS: Interceptors<E, DomHost<E>> = Interceptors {']
     if i['getter']:
         out += [f'        index: Some(unsafe {{ Bound::index({m}_index_abi::<E>) }}),',
                 f'        length: Some(unsafe {{ Bound::length({m}_count_abi::<E>) }}),',
-                f'        named: {named},', f"        iterable: {'true' if i['iterable'] else 'false'},", '        map: None,']
+                f'        named: {named},', f'        names: {names},', f"        iterable: {'true' if i['iterable'] else 'false'},", '        map: None,']
     else:
         if not (i['named_setter'] and i['named_deleter']):
             sys.exit(f"{i['name']}: a named getter without an indexed one needs a setter and a deleter")
-        out += ['        index: None,', '        length: None,', f'        named: {named},', '        iterable: false,',
+        out += ['        index: None,', '        length: None,', f'        named: {named},', '        names: None,', '        iterable: false,',
                 '        map: Some(NamedMap {',
                 f'            set: unsafe {{ Bound::named_set({m}_named_set_abi::<E>) }},',
                 f'            delete: unsafe {{ Bound::named_delete({m}_named_delete_abi::<E>) }},',
@@ -151,7 +152,7 @@ def interceptor_glue(i, m):
         f'    lists::count(e, h, this, &{n}Class::<E>::DEF, impls::{m}::length)', '}', '',
         '// SAFETY: called as the length of its table',
         f'unsafe extern "C" fn {m}_count_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u32 {{ unsafe {{ shell::count(ctx, this, {m}_count::<E>) }} }}',
-        ''] + (named_glue(i, m) if i['named'] else [])
+        ''] + (named_glue(i, m) + names_glue(i, m) if i['named'] else [])
 
 
 def named_glue(i, m):
@@ -188,9 +189,16 @@ def map_glue(i, m):
         '    cv::run(e, h, |e, h| {', this('deleter'), name, f'        impls::{m}::named_delete(e, h, this, name)', '    })', '}', '',
         '// SAFETY: called as the named deleter of its table',
         f'unsafe extern "C" fn {m}_named_delete_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 {{ unsafe {{ shell::named(ctx, this, name, {m}_named_delete::<E>) }} }}',
-        '',
+        ''] + names_glue(i, m)
+
+
+def names_glue(i, m):
+    """The supported property names: the implementation's supported_names."""
+    n = i['name']
+    return [
         f'fn {m}_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {{',
-        '    cv::run(e, h, |e, h| {', this('property names'), f'        impls::{m}::supported_names(e, h, this)', '    })', '}', '',
+        '    cv::run(e, h, |e, h| {', f'        let this = cv::this_side(e, h, this, &{n}Class::<E>::DEF, "{n} named property names")?;',
+        f'        impls::{m}::supported_names(e, h, this)', '    })', '}', '',
         '// SAFETY: called as the names of its table',
         f'unsafe extern "C" fn {m}_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 {{ unsafe {{ shell::get(ctx, this, {m}_names::<E>) }} }}',
         '']

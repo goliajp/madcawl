@@ -216,6 +216,10 @@ pub struct Interceptors<E: 'static, H: 'static> {
     pub index: Option<Bound<IndexGetter, E, H>>,
     pub length: Option<Bound<Length, E, H>>,
     pub named: Option<Bound<NamedGetter, E, H>>,
+    /// The supported property names beside an index getter, a new array
+    /// of strings in order: listed as own keys after the indices, those
+    /// the object or a prototype has left out.
+    pub names: Option<Bound<NamedNames, E, H>>,
     /// A value iterator (`iterable<T>`): `entries`, `keys`, `values` and `forEach` are `Array.prototype`'s too.
     pub iterable: bool,
     /// A named property map without indices ([`NamedMap`]).

@@ -203,6 +203,23 @@ return [got, hc.b1.id, seen.join(' ')].join();";
     h.close(&mut e);
 }
 
+#[test]
+fn own_keys_list_the_indices_then_the_supported_names_the_prototype_does_not_have() {
+    let (mut e, mut h) = page("<div id=r><b id=b1 name=n0></b><i name=n1></i><a id=length></a><svg name=s1></svg><p id=b1></p></div>");
+    let src = "var r = document.getElementById('r'), hc = r.children, m = r.firstChild.attributes;
+r.firstChild.setAttributeNS(null, 'dataX', '1'); r.firstChild.setAttribute('title', 't');
+var keys = [];
+for (var k in hc) if (Object.prototype.hasOwnProperty.call(hc, k)) keys.push(k);
+return [Object.getOwnPropertyNames(hc).join(' '), Object.getOwnPropertyNames(m).join(' '),
+  Object.keys(hc).join(' '), keys.join(' '), Object.getOwnPropertyNames(r.childNodes).join(' ')].join('|');";
+    assert_eq!(
+        eval(&mut e, &mut h, src),
+        "0 1 2 3 4 b1 n0 n1|0 1 2 3 id name title|0 1 2 3 4 b1 n0 n1|0 1 2 3 4 b1 n0 n1|0 1 2 3 4",
+        "the names are enumerated too: the framework's names callback is not told which keys are asked for"
+    );
+    h.close(&mut e);
+}
+
 #[inline(never)]
 fn scrub() {
     let pad = [0u8; 512 * 1024];

@@ -52,6 +52,7 @@ impl<E: Engine> NamedNodeMapClass<E> {
         index: Some(unsafe { Bound::index(named_node_map_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(named_node_map_count_abi::<E>) }),
         named: Some(unsafe { Bound::named(named_node_map_named_abi::<E>) }),
+        names: Some(unsafe { Bound::names(named_node_map_names_abi::<E>) }),
         iterable: false,
         map: None,
     };
@@ -84,6 +85,16 @@ fn named_node_map_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value
 
 // SAFETY: called as the named getter of its table
 unsafe extern "C" fn named_node_map_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, named_node_map_named::<E>) } }
+
+fn named_node_map_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &NamedNodeMapClass::<E>::DEF, "NamedNodeMap named property names")?;
+        impls::named_node_map::supported_names(e, h, this)
+    })
+}
+
+// SAFETY: called as the names of its table
+unsafe extern "C" fn named_node_map_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, named_node_map_names::<E>) } }
 
 fn named_node_map_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -217,6 +228,7 @@ impl<E: Engine> CSSStyleDeclarationClass<E> {
         index: Some(unsafe { Bound::index(css_style_declaration_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(css_style_declaration_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -392,6 +404,7 @@ impl<E: Engine> StyleSheetListClass<E> {
         index: Some(unsafe { Bound::index(style_sheet_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(style_sheet_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -621,6 +634,7 @@ impl<E: Engine> MediaListClass<E> {
         index: Some(unsafe { Bound::index(media_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(media_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -714,6 +728,7 @@ impl<E: Engine> CSSRuleListClass<E> {
         index: Some(unsafe { Bound::index(css_rule_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(css_rule_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -5737,6 +5752,7 @@ impl<E: Engine> NodeListClass<E> {
         index: Some(unsafe { Bound::index(node_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(node_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: true,
         map: None,
     };
@@ -5811,6 +5827,7 @@ impl<E: Engine> HTMLCollectionClass<E> {
         index: Some(unsafe { Bound::index(html_collection_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(html_collection_count_abi::<E>) }),
         named: Some(unsafe { Bound::named(html_collection_named_abi::<E>) }),
+        names: Some(unsafe { Bound::names(html_collection_names_abi::<E>) }),
         iterable: false,
         map: None,
     };
@@ -5843,6 +5860,16 @@ fn html_collection_named<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Valu
 
 // SAFETY: called as the named getter of its table
 unsafe extern "C" fn html_collection_named_abi<E: Engine>(ctx: *mut Ctx, this: u64, name: u64) -> u64 { unsafe { shell::named(ctx, this, name, html_collection_named::<E>) } }
+
+fn html_collection_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &HTMLCollectionClass::<E>::DEF, "HTMLCollection named property names")?;
+        impls::html_collection::supported_names(e, h, this)
+    })
+}
+
+// SAFETY: called as the names of its table
+unsafe extern "C" fn html_collection_names_abi<E: Engine>(ctx: *mut Ctx, this: u64) -> u64 { unsafe { shell::get(ctx, this, html_collection_names::<E>) } }
 
 fn html_collection_get_length<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -5915,6 +5942,7 @@ impl<E: Engine> DOMTokenListClass<E> {
         index: Some(unsafe { Bound::index(dom_token_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(dom_token_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: true,
         map: None,
     };
@@ -7194,6 +7222,7 @@ impl<E: Engine> DOMRectListClass<E> {
         index: Some(unsafe { Bound::index(dom_rect_list_index_abi::<E>) }),
         length: Some(unsafe { Bound::length(dom_rect_list_count_abi::<E>) }),
         named: None,
+        names: None,
         iterable: false,
         map: None,
     };
@@ -7263,6 +7292,7 @@ impl<E: Engine> DOMStringMapClass<E> {
         index: None,
         length: None,
         named: Some(unsafe { Bound::named(dom_string_map_named_abi::<E>) }),
+        names: None,
         iterable: false,
         map: Some(NamedMap {
             set: unsafe { Bound::named_set(dom_string_map_named_set_abi::<E>) },
@@ -10022,6 +10052,7 @@ impl<E: Engine> StorageClass<E> {
         index: None,
         length: None,
         named: Some(unsafe { Bound::named(storage_named_abi::<E>) }),
+        names: None,
         iterable: false,
         map: Some(NamedMap {
             set: unsafe { Bound::named_set(storage_named_set_abi::<E>) },

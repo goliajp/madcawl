@@ -89,7 +89,7 @@ pub(crate) mod node_list {
 }
 
 pub(crate) mod html_collection {
-    pub(crate) use super::collections::{item, length, named_item};
+    pub(crate) use super::collections::{item, length, named_item, supported_names};
 }
 
 pub(crate) mod performance_mark {

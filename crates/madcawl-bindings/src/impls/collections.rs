@@ -1,10 +1,13 @@
 //! NodeList and HTMLCollection, and the members that give them or walk
 //! the element children and siblings.
 
+use std::collections::HashSet;
+
 use madcawl_dom::{NodeId, NodeKind};
 use madcawl_js::Engine;
 use madcawl_str::{Atom, DomString, atom};
 
+use super::attributes::Names;
 use crate::convert::Thrown;
 use crate::host::DomHost;
 use crate::lists::Filter;
@@ -33,6 +36,25 @@ pub(crate) fn named_item<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef
         (id.is_some() && dom.element_id(n) == id)
             || (dom.in_html_namespace(n) && dom.attribute(n, atom!("name")).is_some_and(|v| *v == name))
     }))
+}
+
+/// The supported property names: each element's id, then the `name`
+/// of one in the HTML namespace, in order, each once and none empty.
+pub(crate) fn supported_names<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<Names, Thrown> {
+    let nodes = h.list_nodes(this);
+    let dom = &h.dom;
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for n in nodes {
+        let id = dom.element_id(n).map(|a| a.to_dom_string());
+        let name = dom.in_html_namespace(n).then(|| dom.attribute(n, atom!("name")).cloned()).flatten();
+        for s in [id, name].into_iter().flatten() {
+            if !s.is_empty() && seen.insert(s.clone()) {
+                out.push(s);
+            }
+        }
+    }
+    Ok(Names(out))
 }
 
 pub(crate) fn child_nodes<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<SideRef, Thrown> {
