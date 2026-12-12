@@ -34,6 +34,7 @@ mod convert;
 mod engine;
 mod halt;
 mod isolate;
+mod iterate;
 mod props;
 mod proto;
 mod strings;

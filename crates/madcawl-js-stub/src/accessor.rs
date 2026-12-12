@@ -1,7 +1,7 @@
 //! Accessor properties the host defines (`Builtins::define_accessor`),
 //! deleting properties, and preserving a wrapper script wrote to.
 
-use madcawl_js::{Builtins, Host, HostFn, Key};
+use madcawl_js::{Builtins, Host, HostFn, Key, Owned};
 
 use crate::cell::{Body, Cell, PropKey};
 use crate::isolate::{Realm, Stub};
@@ -118,6 +118,10 @@ impl Builtins for Stub {
             None => c.props.push((k, a)),
         }
         true
+    }
+
+    fn iterator_method<H: Host<Stub>>(&mut self, _: &mut H, realm: Realm, v: Value) -> Owned<Value> {
+        self.array_iterator_method::<H>(realm, v)
     }
 
     fn freeze(&mut self, _: Realm, obj: Value) -> bool {
