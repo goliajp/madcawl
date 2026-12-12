@@ -3,7 +3,8 @@
 //! requests it made go with it, neither a task that never ends nor a
 //! hundred queued at once keep the agent's requests waiting, and between
 //! requests a busy page is woken about once a second while an idle one
-//! uses no CPU.
+//! uses no CPU, and one whose script keeps allocating ends its process
+//! at the memory cap with no request coming.
 
 mod common;
 
@@ -27,6 +28,8 @@ addEventListener('load', function () {
 const TICK: &str = "<!doctype html><p id=n>0</p><script>
 var n = 0; addEventListener('load', function () { setInterval(function () { document.getElementById('n').textContent = 'ticks:' + (++n); }, 0); });</script>";
 const IDLE: &str = "<!doctype html><p id=out>idle</p><script>window.kept = { a: [1, 2, 3] };</script>";
+const ALLOC: &str = "<!doctype html><p>alloc</p><script>
+var keep = []; setInterval(function () { keep.push(new Array(4 << 20).fill(1)); }, 50);</script>";
 
 fn route(s: &mut TcpStream, path: &str, _: &str) -> bool {
     let html = "Content-Type: text/html\r\n";
@@ -35,6 +38,7 @@ fn route(s: &mut TcpStream, path: &str, _: &str) -> bool {
         "/spin" => respond(s, "200 OK", html, SPIN.as_bytes()),
         "/tick" => respond(s, "200 OK", html, TICK.as_bytes()),
         "/idle" => respond(s, "200 OK", html, IDLE.as_bytes()),
+        "/alloc" => respond(s, "200 OK", html, ALLOC.as_bytes()),
         "/never" => {
             std::thread::sleep(Duration::from_secs(20));
             respond(s, "200 OK", JS, b"late");
@@ -159,4 +163,20 @@ fn between_requests_a_busy_page_wakes_about_once_a_second_and_an_idle_one_not_at
     assert!(cpu1 - cpu0 < Duration::from_millis(100), "tick: {:?} CPU in 3 s", cpu1 - cpu0);
     // a few wakeups per tick; the engine allocator's own thread, if it ran, would add ten a second
     assert!(woke1 - woke0 < 30, "tick: {} wakeups in 3 s", woke1 - woke0);
+}
+
+#[test]
+fn a_page_allocating_between_requests_ends_its_process_at_the_memory_cap() {
+    let origin = site(route);
+    let dir = std::env::temp_dir().canonicalize().unwrap().join(format!("mcc-cap-{}", std::process::id()));
+    let (child, mut h) = executable(&dir, &["--memory-cap-mib", "128"]);
+    let (opened, error) = open_at(&mut h, &format!("{origin}/alloc"));
+    assert!(!error, "{opened}");
+    let pid = content_pid(&child).to_string();
+    let t0 = Instant::now();
+    // 32 MiB a turn, a turn a second: past the cap within a few seconds
+    while child.content_pids().lines().any(|p| p == pid) {
+        assert!(t0.elapsed() < Duration::from_secs(20), "the content process still runs past its cap with no request");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
