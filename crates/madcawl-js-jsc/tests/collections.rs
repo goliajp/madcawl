@@ -220,6 +220,15 @@ return [Object.getOwnPropertyNames(hc).join(' '), Object.getOwnPropertyNames(m).
     h.close(&mut e);
 }
 
+#[test]
+fn a_supported_name_that_is_an_index_is_listed_once_among_the_own_keys() {
+    let (mut e, mut h) = page("<div id=r><b id=0></b><i name=1></i><a id=b1></a></div>");
+    let src = "var hc = document.getElementById('r').children;
+return [Object.getOwnPropertyNames(hc).join(' '), Object.keys(hc).join(' ')].join('|');";
+    assert_eq!(eval(&mut e, &mut h, src), "0 1 2 b1|0 1 2 b1");
+    h.close(&mut e);
+}
+
 #[inline(never)]
 fn scrub() {
     let pad = [0u8; 512 * 1024];
