@@ -115,6 +115,20 @@ mod tests {
     }
 
     #[test]
+    fn the_template_contents_owner_of_a_script_document_lives_by_counts_too() {
+        let mut dom = Dom::new();
+        let doc = dom.new_script_document(ContentType::Html).unwrap();
+        let t = dom.in_document(doc, |d| d.new_element(b"template")).unwrap();
+        let inert = dom.owner_document(dom.contents(t).unwrap());
+        assert!(inert != doc && dom.is_inert_document(inert));
+        assert!(dom.is_connected(inert) && !dom.in_kept_document(inert));
+        let page = dom.new_element(b"template").unwrap();
+        let kept = dom.owner_document(dom.contents(page).unwrap());
+        assert!(kept != inert && dom.in_kept_document(kept));
+        assert_eq!(dom.audit().mismatches(), 0);
+    }
+
+    #[test]
     fn a_node_of_the_dom_s_own_document_is_no_suspect() {
         let mut dom = Dom::new();
         let doc = dom.document();
