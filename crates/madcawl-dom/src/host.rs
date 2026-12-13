@@ -10,7 +10,6 @@
 //! keeps, and the node's bindings report it.
 
 use madcawl_html::Namespace;
-use madcawl_str::DomString;
 
 use crate::dom::{Dom, NodeId};
 use crate::node::{NodeKind, SUSPECTED};
@@ -34,29 +33,10 @@ pub enum Edge {
 const KEPT: u64 = 1;
 
 impl Dom {
-    /// A text node, in no tree; `None` past the node or byte limit.
-    pub fn new_text(&mut self, data: DomString) -> Option<NodeId> {
-        self.new_data(NodeKind::Text, data)
-    }
-
-    pub fn new_comment(&mut self, data: DomString) -> Option<NodeId> {
-        self.new_data(NodeKind::Comment, data)
-    }
-
     /// A document fragment of the document, in no tree; `None` past the
     /// node limit.
     pub fn new_fragment(&mut self) -> Option<NodeId> {
         self.new_node(NodeKind::Fragment, self.doc).map(NodeId::at)
-    }
-
-    fn new_data(&mut self, kind: NodeKind, data: DomString) -> Option<NodeId> {
-        if !self.take(data.len()) {
-            return None;
-        }
-        let cut = self.cut;
-        let n = self.new_char_data(kind, self.doc, data);
-        self.cut = cut;
-        n.map(NodeId::at)
     }
 
     /// Put `child` into `parent` before `before`, or last; moved from

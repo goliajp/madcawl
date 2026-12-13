@@ -48,6 +48,7 @@ pub(crate) mod performance;
 pub(crate) mod performance_entry;
 pub(crate) mod performance_measure;
 pub(crate) mod performance_observer;
+pub(crate) mod processing_instruction;
 pub(crate) mod progress_event;
 pub(crate) mod request;
 pub(crate) mod resize_observer;

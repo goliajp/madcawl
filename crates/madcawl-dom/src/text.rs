@@ -129,6 +129,37 @@ impl Dom {
         x
     }
 
+    /// A text node, in no tree; `None` past the node or byte limit.
+    pub fn new_text(&mut self, data: DomString) -> Option<NodeId> {
+        self.new_data(NodeKind::Text, data, 0)
+    }
+
+    pub fn new_comment(&mut self, data: DomString) -> Option<NodeId> {
+        self.new_data(NodeKind::Comment, data, 0)
+    }
+
+    /// A detached processing instruction with an already validated XML name.
+    pub fn new_processing_instruction(&mut self, target: &str, data: DomString) -> Option<NodeId> {
+        let node = self.new_data(NodeKind::ProcessingInstruction, data, target.len())?;
+        let name = self.atoms.hold(target.as_bytes());
+        self.m(node.index()).name = name.index();
+        Some(node)
+    }
+
+    fn new_data(&mut self, kind: NodeKind, data: DomString, name_bytes: usize) -> Option<NodeId> {
+        let cost = data.len() + name_bytes;
+        if !self.take(cost) {
+            return None;
+        }
+        let cut = self.cut;
+        let n = self.new_char_data(kind, self.doc, data);
+        self.cut = cut;
+        if n.is_none() {
+            self.bytes -= cost;
+        }
+        n.map(NodeId::at)
+    }
+
     pub(crate) fn new_char_data(
         &mut self,
         kind: NodeKind,
@@ -229,4 +260,21 @@ impl Dom {
 pub(crate) unsafe fn drop_string(bits: u64) {
     // SAFETY: the caller's
     drop(unsafe { DomString::from_raw(NonNull::new_unchecked(bits as *mut u8)) });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{HEADROOM, Limits};
+
+    #[test]
+    fn a_processing_instruction_refused_at_the_node_limit_spends_no_bytes() {
+        let nodes = 2 * HEADROOM;
+        let mut dom = Dom::with_limits(Limits { nodes, bytes: 16, ..Limits::default() });
+        for _ in 1..nodes {
+            assert!(dom.new_fragment().is_some());
+        }
+        assert!(dom.new_processing_instruction("target", DomString::from_wtf8(b"data")).is_none());
+        assert_eq!(dom.bytes(), 0);
+    }
 }

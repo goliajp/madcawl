@@ -14,6 +14,7 @@ pub(crate) use super::document_state::{compat_mode, default_view, has_focus, rea
 pub(crate) use super::style_sheets::style_sheets;
 pub(crate) use super::attributes_ns::create_attribute_ns;
 pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
+pub(crate) use super::processing_instruction::create_processing_instruction;
 
 pub(crate) fn document_element<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<NodeId>, Thrown> {
     Ok(h.dom.children(this).find(|&c| h.dom.kind(c) == NodeKind::Element))
