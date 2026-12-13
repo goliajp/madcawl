@@ -150,8 +150,8 @@ impl Dom {
     }
 
     /// The nodes whose count dropped and stayed above 0 while outside
-    /// every document, since the last call: candidates for the cycle
-    /// collector.
+    /// every document or in one script made, since the last call:
+    /// candidates for the cycle collector.
     pub fn take_suspects(&mut self, out: &mut Vec<NodeId>) {
         self.by_count = true;
         let mut list = std::mem::take(&mut self.suspects);

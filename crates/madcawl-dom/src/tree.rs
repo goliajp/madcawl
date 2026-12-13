@@ -4,7 +4,7 @@
 use madcawl_str::DomString;
 
 use crate::dom::Dom;
-use crate::node::{IN_DOCUMENT, INERT, Node, NodeKind, STYLE_DIRTY, SUSPECTED};
+use crate::node::{IN_DOCUMENT, INERT, LOOSE, Node, NodeKind, STYLE_DIRTY, SUSPECTED};
 
 #[derive(Default)]
 pub(crate) struct Rare {
@@ -41,7 +41,9 @@ impl Dom {
     /// Every decrement goes through here. One that leaves a node outside
     /// every document still counted may have left it in a cycle only
     /// the collector can free, so it makes the node a suspect: the
-    /// child moved out, the parent it left, a template's contents.
+    /// child moved out, the parent it left, a template's contents. So
+    /// does one on a node of a document script made, which nothing
+    /// but counts holds.
     pub(crate) fn dec(&mut self, i: u32) {
         let n = self.m(i);
         n.set_count(n.count() - 1);
@@ -53,11 +55,15 @@ impl Dom {
     }
 
     pub(crate) fn suspect_if_held(&mut self, i: u32) {
-        let n = self.m(i);
-        if n.count() != 0 && n.flags & (IN_DOCUMENT | SUSPECTED) == 0 {
-            n.flags |= SUSPECTED;
-            self.suspects.push(i);
+        let n = self.n(i);
+        if n.count() == 0 || n.flags & SUSPECTED != 0 {
+            return;
         }
+        if n.flags & IN_DOCUMENT != 0 && self.n(n.owner).flags & LOOSE == 0 {
+            return;
+        }
+        self.m(i).flags |= SUSPECTED;
+        self.suspects.push(i);
     }
 
     pub(crate) fn notify(&mut self, change: Change) {
