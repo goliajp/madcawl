@@ -1,6 +1,6 @@
 //! Element's attribute members, and what `NamedNodeMap` shares with
 //! them. Attributes are found by qualified name, lowercased first on an
-//! HTML element: setting one changes the first attribute of that name,
+//! HTML element in an HTML document: setting one changes the first attribute of that name,
 //! in a namespace or not, and adds one in no namespace, the whole name
 //! its local name, when there is none. Taking an attribute off goes through
 //! [`take_off`], so that its `Attr` keeps its value.
@@ -39,7 +39,7 @@ fn qualified(prefix: Option<Atom>, local: Atom, out: &mut Vec<u8>) {
 pub(crate) fn find<E: Engine>(h: &DomHost<E>, el: NodeId, name: &DomString) -> Option<usize> {
     let mut want = Vec::new();
     name.write_wtf8(&mut want);
-    if h.dom.in_html_namespace(el) {
+    if super::element::html_cased(&h.dom, el) {
         want.make_ascii_lowercase();
     }
     let mut q = Vec::new();
@@ -80,7 +80,8 @@ pub(crate) fn bad_name(b: &[u8]) -> bool {
     b.is_empty() || b.iter().any(|&c| matches!(c, b'\t' | b'\n' | 0x0C | b'\r' | b' ' | b'/' | b'>' | b'=' | 0))
 }
 
-/// `name` as an attribute's local name, lowercased on an HTML element;
+/// `name` as an attribute's local name, lowercased on an HTML element in
+/// an HTML document;
 /// an InvalidCharacterError for a name no attribute can have.
 fn checked_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, el: NodeId, name: &DomString) -> Result<Vec<u8>, Thrown> {
     let mut n = Vec::new();
@@ -88,7 +89,7 @@ fn checked_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, el: NodeId, name: &Dom
     if bad_name(&n) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid attribute name"));
     }
-    if h.dom.in_html_namespace(el) {
+    if super::element::html_cased(&h.dom, el) {
         n.make_ascii_lowercase();
     }
     Ok(n)

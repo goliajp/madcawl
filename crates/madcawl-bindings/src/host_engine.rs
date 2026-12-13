@@ -1,7 +1,7 @@
 //! What the engine asks of a document's host: the class of a wrapper,
 //! an exception nothing caught, a module import.
 
-use madcawl_dom::NodeKind;
+use madcawl_dom::{ContentType, NodeKind};
 use madcawl_js::{ClassDef, Engine, ErrorKind, Host, HostRef, ModuleRequest, Owned};
 
 use crate::generated::{DocumentClass, DocumentTypeClass};
@@ -13,7 +13,9 @@ impl<E: Engine> Host<E> for DomHost<E> {
             return self.sides.get(r).data.class::<E>();
         }
         match self.dom.kind(self.node(obj)) {
-            NodeKind::Document => &DocumentClass::<E>::DEF,
+            NodeKind::Document if self.dom.content_type(self.node(obj)) == ContentType::Html => &DocumentClass::<E>::DEF,
+            // only createDocument makes a document of another type
+            NodeKind::Document => &crate::generated::XMLDocumentClass::<E>::DEF,
             NodeKind::Element => crate::elements::class_of::<E>(&self.dom, self.node(obj)),
             NodeKind::Text => &crate::generated::TextClass::<E>::DEF,
             NodeKind::Comment => &crate::generated::CommentClass::<E>::DEF,

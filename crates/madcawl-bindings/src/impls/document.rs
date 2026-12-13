@@ -1,4 +1,4 @@
-use madcawl_dom::{NodeId, NodeKind};
+use madcawl_dom::{ContentType, NodeId, NodeKind};
 use madcawl_html::Namespace;
 use madcawl_js::Engine;
 use madcawl_str::{Atom, DomString, atom};
@@ -15,6 +15,15 @@ pub(crate) use super::style_sheets::style_sheets;
 pub(crate) use super::attributes_ns::create_attribute_ns;
 pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
 pub(crate) use super::processing_instruction::create_processing_instruction;
+
+/// The document's `DOMImplementation`: the same object while it lives.
+pub(crate) fn implementation<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<crate::side::SideRef, Thrown> {
+    Ok(h.implementation(this))
+}
+
+pub(crate) fn content_type<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<DomString, Thrown> {
+    Ok(DomString::from_wtf8(h.dom.content_type(this).mime().as_bytes()))
+}
 
 pub(crate) fn doctype<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<NodeId>, Thrown> {
     Ok(h.dom.children(this).find(|&c| h.dom.kind(c) == NodeKind::Doctype))
@@ -111,7 +120,15 @@ pub(crate) fn create_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Nod
     if bad_name(&b) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid element name"));
     }
-    b.make_ascii_lowercase();
+    // an XML document's elements are in no namespace, except in an
+    // application/xhtml+xml one, and keep their name's case
+    match h.dom.content_type(this) {
+        ContentType::Html => b.make_ascii_lowercase(),
+        ContentType::Xhtml => {}
+        ContentType::Svg | ContentType::Xml => {
+            return Err(throw_dom(e, h, "NotSupportedError", "only elements of the HTML, SVG and MathML namespaces are kept"));
+        }
+    }
     match h.dom.in_document(this, |d| d.new_element(&b)) {
         Some(n) => Ok(n),
         None => Err(full(e, h)),
@@ -161,15 +178,16 @@ pub(crate) fn create_comment<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Nod
 }
 
 /// `createAttribute`: an `Attr` on no element, its name in ASCII lower
-/// case (the document is an HTML document), refused as `setAttribute`
-/// refuses one.
-pub(crate) fn create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: NodeId, local: DomString) -> Result<crate::side::SideRef, Thrown> {
+/// case in an HTML document, refused as `setAttribute` refuses one.
+pub(crate) fn create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, local: DomString) -> Result<crate::side::SideRef, Thrown> {
     let mut n = Vec::new();
     local.write_wtf8(&mut n);
     if super::attributes::bad_name(&n) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid attribute name"));
     }
-    n.make_ascii_lowercase();
+    if h.dom.content_type(this) == ContentType::Html {
+        n.make_ascii_lowercase();
+    }
     let local = h.names.hold(&n);
     Ok(h.loose_attr(local))
 }

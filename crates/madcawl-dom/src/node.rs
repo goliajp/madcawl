@@ -84,6 +84,14 @@ pub(crate) const QUIRKS_MASK: u32 = 0b11 << QUIRKS_SHIFT;
 pub(crate) const OBSERVED: u32 = 1 << 18;
 /// A node watched for leaving the document is this one or below it (`leaves.rs`).
 pub(crate) const WATCHED_BELOW: u32 = 1 << 19;
+/// A document script made (`DOMImplementation`): it has no browsing
+/// context and nothing holds it but counts, so the collector enters its
+/// tree as it enters a detached one (`script_doc.rs`).
+pub(crate) const LOOSE: u32 = 1 << 20;
+/// A document's content type (`ContentType`): 0 `text/html`, the others
+/// those of an XML document.
+pub(crate) const TYPE_SHIFT: u32 = 21;
+pub(crate) const TYPE_MASK: u32 = 0b11 << TYPE_SHIFT;
 
 /// The quirks mode a document's `flags` hold.
 pub(crate) fn quirks(flags: u32) -> madcawl_html::QuirksMode {

@@ -17,6 +17,7 @@ pub(crate) mod document;
 pub(crate) mod document_type;
 pub(crate) mod document_fragment;
 pub(crate) mod document_state;
+pub(crate) mod dom_implementation;
 pub(crate) mod dom_exception;
 pub(crate) mod dom_string_map;
 pub(crate) mod dom_token_list;

@@ -66,7 +66,7 @@ pub(crate) fn children<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -
 }
 
 /// The descendant elements whose qualified name is `name` (`*` for all),
-/// compared in ASCII lower case for HTML elements.
+/// compared in ASCII lower case for HTML elements in an HTML document.
 pub(crate) fn get_elements_by_tag_name<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId, name: DomString) -> Result<SideRef, Thrown> {
     let mut want = Vec::new();
     name.write_wtf8(&mut want);

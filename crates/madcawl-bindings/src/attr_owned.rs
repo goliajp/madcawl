@@ -1,5 +1,6 @@
 //! The objects an element has one of while it lives (`attributes`,
-//! `classList`, `dataset`, `style`, its style sheet's): found by element
+//! `classList`, `dataset`, `style`, its style sheet's, and a document's
+//! `implementation`): found by element
 //! and kind, and their wrappers kept as members of the element's
 //! wrapper, so they live as long as it does.
 
@@ -27,6 +28,12 @@ impl<E: Engine> DomHost<E> {
         self.element_object(el, PerElement::StringMap)
     }
 
+    /// The `implementation` of document `doc`: the same object while it
+    /// lives.
+    pub(crate) fn implementation(&mut self, doc: NodeId) -> SideRef {
+        self.element_object(doc, PerElement::Implementation)
+    }
+
     /// The `style` of `el`: the same object while it lives.
     pub(crate) fn style_declaration(&mut self, el: NodeId) -> SideRef {
         self.element_object(el, PerElement::Style)
@@ -41,6 +48,7 @@ impl<E: Engine> DomHost<E> {
             PerElement::Map => SideData::AttrMap(held),
             PerElement::TokenList => SideData::TokenList(held),
             PerElement::StringMap => SideData::StringMap(held),
+            PerElement::Implementation => SideData::Implementation(held),
             PerElement::Style => SideData::Style(Box::new(crate::style_attr::StyleState::new(held))),
             PerElement::Sheet(g, part) => SideData::Sheet(Box::new(crate::sheets::SheetObj::new(held, g, part))),
         });
@@ -54,7 +62,7 @@ impl<E: Engine> DomHost<E> {
     pub(crate) fn owning_element(&self, r: SideRef) -> Option<NodeId> {
         match &self.sides.get(r).data {
             SideData::Attr(a) => a.element(),
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => Some(n.id()),
+            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) | SideData::Implementation(Held::Node(n)) => Some(n.id()),
             SideData::Style(s) => s.element(),
             SideData::Sheet(s) => s.node().filter(|_| !s.detached),
             _ => None,
@@ -93,7 +101,7 @@ impl<E: Engine> DomHost<E> {
                 Some(el) => (el, Some(key(el, a.ns, a.local))),
                 None => return,
             },
-            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) => (n.id(), None),
+            SideData::AttrMap(Held::Node(n)) | SideData::TokenList(Held::Node(n)) | SideData::StringMap(Held::Node(n)) | SideData::Implementation(Held::Node(n)) => (n.id(), None),
             SideData::Style(s) => match s.element() {
                 Some(el) => (el, None),
                 None => return,
@@ -112,7 +120,8 @@ impl<E: Engine> DomHost<E> {
             Some(k) if self.attrs.by_attr.get(&k) == Some(&r) => drop(self.attrs.by_attr.remove(&k)),
             Some(_) => {}
             None => {
-                let kinds = [PerElement::Map, PerElement::TokenList, PerElement::Style, PerElement::StringMap].into_iter().chain(sheet);
+                let kinds = [PerElement::Map, PerElement::TokenList, PerElement::Style, PerElement::StringMap, PerElement::Implementation];
+                let kinds = kinds.into_iter().chain(sheet);
                 for k in kinds.map(|o| (el.index(), o)) {
                     if self.attrs.maps.get(&k) == Some(&r) {
                         self.attrs.maps.remove(&k);

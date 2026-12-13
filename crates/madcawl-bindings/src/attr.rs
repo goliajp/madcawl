@@ -52,6 +52,8 @@ pub(crate) enum PerElement {
     TokenList,
     Style,
     StringMap,
+    /// A document's `implementation`
+    Implementation,
     /// Its style sheet, its document's sheet list, and the parts of a
     /// sheet by its generation (`sheets.rs`)
     Sheet(u32, u32),

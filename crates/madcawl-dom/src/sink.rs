@@ -6,7 +6,7 @@ use madcawl_str::{Atom, DomString, atom};
 use crate::attrs::Unit;
 use crate::dom::{Dom, NodeId};
 use crate::node::{
-    HAS_CLASS, HAS_ID, HAS_STYLE, INERT, NS_SHIFT, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
+    HAS_CLASS, HAS_ID, HAS_STYLE, INERT, LOOSE, NS_SHIFT, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
 };
 use crate::tree::Change;
 
@@ -54,7 +54,8 @@ impl Dom {
         Some(el)
     }
 
-    /// The template contents owner of document `doc`.
+    /// The template contents owner of document `doc`; one of a document
+    /// script made lives by counts as that document does.
     fn inert_of(&mut self, doc: u32) -> Option<u32> {
         if self.n(doc).flags & INERT != 0 {
             return Some(doc);
@@ -64,6 +65,7 @@ impl Dom {
             return Some(have);
         }
         let inert = self.new_document(true)?;
+        self.m(inert).flags |= self.n(doc).flags & LOOSE;
         self.rare_mut(doc).inert = inert;
         self.inc(inert);
         Some(inert)

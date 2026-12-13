@@ -118,3 +118,5 @@ pub(crate) fn text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideR
 pub(crate) fn set_text_content<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef, v: Option<DomString>) -> Result<(), Thrown> {
     set_value(e, h, this, v.unwrap_or_else(DomString::empty))
 }
+
+pub(crate) use {set_text_content as set_node_value, text_content as node_value};
