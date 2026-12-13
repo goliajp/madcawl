@@ -37,6 +37,21 @@ pub(crate) fn node_name<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) 
     })
 }
 
+/// The data of a text, comment or processing instruction node; null
+/// for the others.
+pub(crate) fn node_value<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<DomString>, Thrown> {
+    Ok(if h.dom.kind(this).is_char_data() { h.dom.text(this).cloned() } else { None })
+}
+
+/// Replaces the data of character data, null as the empty string; does
+/// nothing to other nodes.
+pub(crate) fn set_node_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, value: Option<DomString>) -> Result<(), Thrown> {
+    if !h.dom.kind(this).is_char_data() {
+        return Ok(());
+    }
+    super::character_data::set_data(e, h, this, value.unwrap_or_else(DomString::empty))
+}
+
 pub(crate) fn is_connected<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<bool, Thrown> {
     Ok(h.dom.is_connected(this))
 }

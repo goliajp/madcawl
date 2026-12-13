@@ -45,5 +45,6 @@ interface Attr : Node {
   readonly attribute Node? lastChild;
   readonly attribute Node? previousSibling;
   readonly attribute Node? nextSibling;
+  [CEReactions] attribute DOMString? nodeValue;
   [CEReactions] attribute DOMString? textContent;
 };

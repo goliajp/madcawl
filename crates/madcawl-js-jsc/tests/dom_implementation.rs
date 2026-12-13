@@ -211,3 +211,26 @@ fn html_case_rules_hold_only_in_an_html_document() {
     assert_eq!(h.dom.audit().mismatches(), 0);
     h.close(&mut e);
 }
+
+#[test]
+fn node_value_is_the_data_of_character_data_and_an_attrs_value() {
+    let (mut e, mut h) = page("<!doctype html><p id=a>x");
+    let src = "const p = document.getElementById('a'), t = p.firstChild, c = document.createComment('c');
+        const pi = document.createProcessingInstruction('t', 'd'), f = document.createDocumentFragment();
+        const a = p.getAttributeNode('id'), x = document.implementation.createDocument('http://www.w3.org/1999/xhtml', 'html');
+        const nodes = [document, document.doctype, p, f, x, x.documentElement];
+        const r = [nodes.map(n => n.nodeValue === null).join(), t.nodeValue, c.nodeValue, pi.nodeValue, a.nodeValue];
+        for (const n of nodes) n.nodeValue = 'v';
+        r.push(nodes.map(n => n.nodeValue === null).join(), p.textContent, p.childNodes.length, x.childNodes.length);
+        t.nodeValue = 'y'; c.nodeValue = null; pi.nodeValue = 'e'; a.nodeValue = 'b';
+        r.push(t.data, JSON.stringify(c.data), pi.data, p.id, a.value, a.nodeValue);
+        a.nodeValue = null;
+        r.push(JSON.stringify(p.getAttribute('id')), 'nodeValue' in Node.prototype, 'nodeValue' in Attr.prototype);
+        return r.join(' ')";
+    assert_eq!(
+        eval(&mut e, &mut h, src),
+        "true,true,true,true,true,true x c d a true,true,true,true,true,true x 1 1 y \"\" e b b b \"\" true true"
+    );
+    assert_eq!(h.dom.audit().mismatches(), 0);
+    h.close(&mut e);
+}

@@ -149,6 +149,7 @@ interface Node : EventTarget {
   readonly attribute Node? previousSibling;
   readonly attribute Node? nextSibling;
 
+  [CEReactions] attribute DOMString? nodeValue;
   [CEReactions, RunsScript] attribute DOMString? textContent;
 
   // a document is not cloned: NotSupportedError
