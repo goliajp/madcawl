@@ -33,11 +33,12 @@ pub(crate) fn get_named_item<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: Sid
 
 /// The supported property names: the attributes' qualified names, each
 /// once, leaving out those with an ASCII upper case letter on an HTML
-/// element, which `getNamedItem` lowercases and so never finds.
+/// element in an HTML document, which `getNamedItem` lowercases and so
+/// never finds.
 pub(crate) fn supported_names<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<Names, Thrown> {
     let el = element(h, this);
     let Names(all) = super::attributes::get_attribute_names(e, h, el)?;
-    let html = h.dom.in_html_namespace(el);
+    let html = super::element::html_cased(&h.dom, el);
     let mut seen = HashSet::new();
     let names = all.into_iter().filter(|s| !(html && s.units().any(|u| (u16::from(b'A')..=u16::from(b'Z')).contains(&u))) && seen.insert(s.clone()));
     Ok(Names(names.collect()))

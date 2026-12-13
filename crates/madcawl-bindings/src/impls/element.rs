@@ -1,4 +1,4 @@
-use madcawl_dom::{Dom, NodeId};
+use madcawl_dom::{ContentType, Dom, NodeId};
 use madcawl_js::Engine;
 use madcawl_str::{Atom, DomString};
 
@@ -51,11 +51,18 @@ pub(crate) fn set_style<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, 
     super::css_style_declaration::set_css_text(e, h, r, v)
 }
 
-/// An HTML element's name in ASCII upper case; others' as they are.
+/// Whether element `el` takes HTML's case rules: it is in the HTML
+/// namespace and its node document is an HTML document.
+pub(crate) fn html_cased(dom: &Dom, el: NodeId) -> bool {
+    dom.in_html_namespace(el) && dom.content_type(dom.owner_document(el)) == ContentType::Html
+}
+
+/// The name of an HTML element in an HTML document in ASCII upper case;
+/// others' as they are.
 pub(crate) fn html_upper(dom: &Dom, el: NodeId) -> DomString {
     let mut b = Vec::new();
     dom.local_name(el).expect("an element").write_wtf8(&mut b);
-    if dom.in_html_namespace(el) {
+    if html_cased(dom, el) {
         b.make_ascii_uppercase();
     }
     DomString::from_wtf8(&b)

@@ -188,3 +188,26 @@ fn made_documents_are_freed_once_script_lets_go_and_kept_ones_live() {
     assert_eq!(h.dom.audit().mismatches(), 0);
     h.close(&mut e);
 }
+
+#[test]
+fn html_case_rules_hold_only_in_an_html_document() {
+    let (mut e, mut h) = page("<!doctype html><p>x");
+    let src = "const xhtml = 'http://www.w3.org/1999/xhtml';
+        const x = document.implementation.createDocument(xhtml, 'html'), el = x.documentElement;
+        el.setAttribute('FOO', 'a');
+        el.setAttribute('foo', 'b');
+        const names = Object.getOwnPropertyNames(el.attributes).filter(k => isNaN(k)).join();
+        const r = [el.tagName, el.nodeName, el.getAttributeNames().join(), el.getAttribute('FOO'), String(el.getAttribute('Foo')),
+                   el.hasAttribute('foo'), names, x.createAttribute('FOO').name, x.getElementsByTagName('HTML').length,
+                   x.getElementsByTagName('html').length];
+        el.removeAttribute('FOO');
+        r.push(el.getAttributeNames().join());
+        const d = document.implementation.createHTMLDocument(), hel = d.documentElement;
+        hel.setAttribute('FOO', 'a');
+        r.push(hel.tagName, hel.getAttributeNames().join(), hel.getAttribute('Foo'), d.createAttribute('FOO').name,
+               d.getElementsByTagName('HTML').length, document.createAttribute('BAR').name);
+        return r.join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "html html FOO,foo a null true FOO,foo FOO 0 1 foo HTML foo a foo 1 bar");
+    assert_eq!(h.dom.audit().mismatches(), 0);
+    h.close(&mut e);
+}

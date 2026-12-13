@@ -85,7 +85,7 @@ impl ListState {
                     }
                     local.clear();
                     dom.local_name(n).expect("an element").write_wtf8(&mut local);
-                    local[..] == **if dom.in_html_namespace(n) { lower } else { name }
+                    local[..] == **if crate::impls::element::html_cased(dom, n) { lower } else { name }
                 }));
             }
             Filter::Classes(names) if dom.quirks_mode() == QuirksMode::Quirks => {
