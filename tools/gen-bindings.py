@@ -15,9 +15,6 @@ converts the result. The table holds a C-ABI shell per member
 (`<glue>_abi`), which takes the words the engine passes and calls the
 glue (`shell.rs`).
 
-A `USVString` argument reaches the implementation as a `String`, its
-lone surrogates replaced.
-
 The parser reads the subset of Web IDL the files use: interfaces with
 a parent, partial interfaces (their members are put on the interface,
 after its own), a constructor, constants, attributes, operations (static
@@ -28,8 +25,8 @@ implementation gets a `Vec` of the converted values),
 nullable types, an indexed `getter` operation with an `iterable<T>`
 declaration, and extended attribute
 lists (only `[HostOps]`, `[Side]` (its objects are not nodes),
-`[Targets]` (nodes, and side objects of its own) and `[ErrorPrototype]`
-(its prototype object inherits from Error.prototype) on an interface, `[Atom]` and `[EnforceRange]` on an argument, and `[CEReactions]`,
+`[Targets]` (also on an operation: accepts nodes and matching side objects), and
+`[ErrorPrototype]` on an interface; `[Atom]` and `[EnforceRange]` on an argument; and `[CEReactions]`,
 `[NewObject]`, `[RunsScript]` and `[Throws]` on a member are acted on; `[SameObject]` documents the
 implementation's caching). A readonly attribute with `[PutForwards=x]`
 gets a setter that converts the value as attribute `x` of the interface
@@ -276,7 +273,8 @@ def emit(ifaces, sources):
                 # past the end the indexed getter gives no property, the operation the empty string
                 call += '.map(cv::or_empty)'
             body.append(call)
-            out += glue(f"{m}_{snake(o['name'])}", i, body, kind, bool(o['args']), f"{i['name']}.{o['name']}")
+            receiver = {**i, 'targets': True} if 'Targets' in o['flags'] else i
+            out += glue(f"{m}_{snake(o['name'])}", receiver, body, kind, bool(o['args']), f"{i['name']}.{o['name']}")
     return '\n'.join(out).rstrip('\n') + '\n'
 
 

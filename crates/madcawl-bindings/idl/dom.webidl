@@ -155,6 +155,7 @@ interface Node : EventTarget {
   [CEReactions, NewObject, Throws] Node cloneNode(optional boolean deep = false);
   // otherNode is a Node or an Attr, which is no node here
   [Throws] boolean isEqualNode(any otherNode);
+  [Targets, Throws] boolean isSameNode(any otherNode);
 
   const unsigned short DOCUMENT_POSITION_DISCONNECTED = 0x01;
   const unsigned short DOCUMENT_POSITION_PRECEDING = 0x02;
