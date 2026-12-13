@@ -4,7 +4,7 @@
 use madcawl_dom::NodeKind;
 use madcawl_js::{ClassDef, Engine, ErrorKind, Host, HostRef, ModuleRequest, Owned};
 
-use crate::generated::{DocumentClass, NodeClass};
+use crate::generated::{DocumentClass, DocumentTypeClass};
 use crate::host::DomHost;
 
 impl<E: Engine> Host<E> for DomHost<E> {
@@ -19,7 +19,7 @@ impl<E: Engine> Host<E> for DomHost<E> {
             NodeKind::Comment => &crate::generated::CommentClass::<E>::DEF,
             NodeKind::Fragment => &crate::generated::DocumentFragmentClass::<E>::DEF,
             NodeKind::ProcessingInstruction => &crate::generated::ProcessingInstructionClass::<E>::DEF,
-            NodeKind::Doctype => &NodeClass::<E>::DEF,
+            NodeKind::Doctype => &DocumentTypeClass::<E>::DEF,
         }
     }
 

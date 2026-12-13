@@ -14,6 +14,7 @@ pub(crate) mod css_style_declaration;
 pub(crate) mod crypto;
 pub(crate) mod custom_event;
 pub(crate) mod document;
+pub(crate) mod document_type;
 pub(crate) mod document_fragment;
 pub(crate) mod document_state;
 pub(crate) mod dom_exception;

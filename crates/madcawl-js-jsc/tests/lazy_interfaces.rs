@@ -9,7 +9,7 @@ use madcawl_js_jsc::Jsc;
 use madcawl_str::DomString;
 
 const NAMES: &str = "AbortController,AbortSignal,Attr,NamedNodeMap,DOMTokenList,DOMStringMap,CSSStyleDeclaration,CharacterData,Text,\
-Comment,ProcessingInstruction,DocumentFragment,CustomEvent,DOMException,EventTarget,Node,Element,Document,HTMLElement,HTMLUnknownElement,\
+Comment,ProcessingInstruction,DocumentType,DocumentFragment,CustomEvent,DOMException,EventTarget,Node,Element,Document,HTMLElement,HTMLUnknownElement,\
 HTMLHtmlElement,HTMLHeadElement,HTMLBodyElement,HTMLDivElement,HTMLSpanElement,HTMLAnchorElement,HTMLLinkElement,\
 HTMLStyleElement,HTMLImageElement,HTMLIFrameElement,HTMLObjectElement,HTMLButtonElement,HTMLInputElement,\
 HTMLScriptElement,Event,NodeList,HTMLCollection,Location,History,Crypto,Performance,PerformanceObserver";

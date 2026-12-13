@@ -51,6 +51,7 @@ impl<E: Engine> DomHost<E> {
         &TextClass::<E>::DEF,
         &CommentClass::<E>::DEF,
         &g::ProcessingInstructionClass::<E>::DEF,
+        &g::DocumentTypeClass::<E>::DEF,
         &DocumentFragmentClass::<E>::DEF,
         &CustomEventClass::<E>::DEF,
         &DOMExceptionClass::<E>::DEF,
