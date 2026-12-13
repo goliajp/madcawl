@@ -1194,6 +1194,7 @@ impl<E: Engine> NodeClass<E> {
             Operation { name: "hasChildNodes", length: 0, call: unsafe { Bound::host_fn(node_has_child_nodes_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
             Operation { name: "cloneNode", length: 0, call: unsafe { Bound::host_fn(node_clone_node_abi::<E>) }, sig: Signature { args: &[IdlType::Boolean], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT).with(Effects::WRITES) } },
             Operation { name: "isEqualNode", length: 1, call: unsafe { Bound::host_fn(node_is_equal_node_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Boolean, effects: Effects::THROWS } },
+            Operation { name: "isSameNode", length: 1, call: unsafe { Bound::host_fn(node_is_same_node_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Boolean, effects: Effects::THROWS } },
             Operation { name: "compareDocumentPosition", length: 1, call: unsafe { Bound::host_fn(node_compare_document_position_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Number, effects: Effects::THROWS } },
             Operation { name: "contains", length: 1, call: unsafe { Bound::host_fn(node_contains_abi::<E>) }, sig: Signature { args: &[IdlType::NullableObject], result: IdlType::Boolean, effects: Effects::THROWS } },
             Operation { name: "insertBefore", length: 2, call: unsafe { Bound::host_fn(node_insert_before_abi::<E>) }, sig: Signature { args: &[IdlType::Object, IdlType::NullableObject], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -1389,6 +1390,18 @@ fn node_is_equal_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, 
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn node_is_equal_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_is_equal_node::<E>) } }
+
+fn node_is_same_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_target(e, h, this, &NodeClass::<E>::DEF, "Node.isSameNode")?;
+        cv::need(e, args, 1)?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::node::is_same_node(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn node_is_same_node_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, node_is_same_node::<E>) } }
 
 fn node_compare_document_position<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {

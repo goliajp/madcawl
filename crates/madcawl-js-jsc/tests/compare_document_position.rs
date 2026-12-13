@@ -99,3 +99,30 @@ fn an_attribute_on_no_element_is_disconnected_and_ordered_one_way() {
     assert_eq!(eval(&mut e, &mut h, src), "33 33 6 33 6 true true");
     h.close(&mut e);
 }
+
+#[test]
+fn same_node_compares_identity_including_attributes() {
+    let (mut e, mut h) = page(TREE);
+    let src = "const el = document.getElementById('a'), attr = el.getAttributeNode('id');
+        return [
+            document.isSameNode(document), el.isSameNode(el), attr.isSameNode(attr),
+            Node.prototype.isSameNode.call(attr, attr), el.isSameNode(el.cloneNode(true)),
+            attr.isSameNode(attr.cloneNode()), attr.isSameNode(el), el.isSameNode(attr),
+            el.isSameNode(null), attr.isSameNode(undefined)
+        ].join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "true true true true false false false false false false");
+    h.close(&mut e);
+}
+
+#[test]
+fn same_node_requires_an_argument_and_a_node_receiver() {
+    let (mut e, mut h) = page(TREE);
+    let src = "const same = Node.prototype.isSameNode;
+        function check(call) {
+            try { call(); return false; } catch (x) { return x instanceof TypeError; }
+        }
+        return [check(() => document.isSameNode()), check(() => document.isSameNode({})),
+            check(() => same.call({}, document))].join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "true true true");
+    h.close(&mut e);
+}

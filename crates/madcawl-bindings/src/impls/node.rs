@@ -3,6 +3,7 @@ use madcawl_js::Engine;
 use madcawl_str::DomString;
 
 use crate::convert::{Thrown, throw_dom};
+use crate::event::Target;
 use crate::host::DomHost;
 
 pub(crate) use super::collections::child_nodes;
@@ -74,6 +75,18 @@ pub(crate) fn next_sibling<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeI
 
 pub(crate) fn contains<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId, other: Option<NodeId>) -> Result<bool, Thrown> {
     Ok(other.is_some_and(|o| h.dom.is_inclusive_ancestor_of(this, o)))
+}
+
+pub(crate) fn is_same_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Target, other: E::Value) -> Result<bool, Thrown> {
+    if other == E::null() || other == E::undefined() {
+        return Ok(false);
+    }
+    let other = super::node_order::place(e, h, other)?;
+    let target = match other.attr {
+        Some(attr) => Target::Side(attr),
+        None => Target::Node(other.node.expect("a node")),
+    };
+    Ok(this == target)
 }
 
 pub(crate) fn insert_before<E: Engine>(
