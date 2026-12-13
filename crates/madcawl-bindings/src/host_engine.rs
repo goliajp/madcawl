@@ -18,7 +18,7 @@ impl<E: Engine> Host<E> for DomHost<E> {
             NodeKind::Text => &crate::generated::TextClass::<E>::DEF,
             NodeKind::Comment => &crate::generated::CommentClass::<E>::DEF,
             NodeKind::Fragment => &crate::generated::DocumentFragmentClass::<E>::DEF,
-            NodeKind::ProcessingInstruction => &crate::generated::CharacterDataClass::<E>::DEF,
+            NodeKind::ProcessingInstruction => &crate::generated::ProcessingInstructionClass::<E>::DEF,
             NodeKind::Doctype => &NodeClass::<E>::DEF,
         }
     }

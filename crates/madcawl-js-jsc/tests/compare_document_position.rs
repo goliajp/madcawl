@@ -33,6 +33,31 @@ fn eval(e: &mut Jsc, h: &mut DomHost<Jsc>, src: &str) -> String {
 const TREE: &str = "<!doctype html><div id=a><p id=b><i id=c></i></p><p id=d></p></div>";
 
 #[test]
+fn processing_instructions_preserve_their_target_and_character_data() {
+    let (mut e, mut h) = page(TREE);
+    let src = r"const pi = document.createProcessingInstruction('xml:\u{EFFFF}', '\uD800');
+        const copy = pi.cloneNode();
+        const identity = pi.isSameNode(pi) && !pi.isSameNode(copy);
+        pi.appendData('!');
+        return [pi instanceof ProcessingInstruction, pi instanceof CharacterData, pi.ownerDocument === document,
+                pi.nodeType, pi.nodeName === pi.target, pi.target === 'xml:\u{EFFFF}',
+                pi.data.charCodeAt(0), pi.data.charAt(1), copy.target === pi.target, identity].join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "true true true 7 true true 55296 ! true true");
+    h.close(&mut e);
+}
+
+#[test]
+fn processing_instructions_reject_invalid_targets_and_closing_delimiters() {
+    let (mut e, mut h) = page(TREE);
+    let src = r"return [['', ''], ['-a', ''], ['a\uD800', ''], ['\u{F0000}', ''], ['ok', '前?>後']].map(args => {
+        try { document.createProcessingInstruction(...args); return 'no throw'; }
+        catch (error) { return error.name; }
+    }).join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "InvalidCharacterError InvalidCharacterError InvalidCharacterError InvalidCharacterError InvalidCharacterError");
+    h.close(&mut e);
+}
+
+#[test]
 fn the_constants_are_on_node_and_its_prototype() {
     let (mut e, mut h) = page(TREE);
     let names = "['DISCONNECTED','PRECEDING','FOLLOWING','CONTAINS','CONTAINED_BY','IMPLEMENTATION_SPECIFIC']";

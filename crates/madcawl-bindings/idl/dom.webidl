@@ -265,6 +265,7 @@ interface Document : Node {
   [NewObject] DocumentFragment createDocumentFragment();
   [NewObject] Text createTextNode(DOMString data);
   [NewObject] Comment createComment(DOMString data);
+  [NewObject] ProcessingInstruction createProcessingInstruction(DOMString target, DOMString data);
   [NewObject] Attr createAttribute(DOMString localName);
   // as Element's setAttributeNS, for the namespace and the prefix
   [NewObject] Attr createAttributeNS(DOMString? namespace, DOMString qualifiedName);
@@ -337,6 +338,11 @@ interface Text : CharacterData {
 [Exposed=Window]
 interface Comment : CharacterData {
   constructor(optional DOMString data = "");
+};
+
+[Exposed=Window]
+interface ProcessingInstruction : CharacterData {
+  readonly attribute DOMString target;
 };
 
 // [Side]: a collection is a side object; one from querySelectorAll is
