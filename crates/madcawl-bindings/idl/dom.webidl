@@ -240,9 +240,11 @@ interface Element : Node {
 
 [Exposed=Window]
 interface Document : Node {
+  [SameObject] readonly attribute DOMImplementation implementation;
+  readonly attribute DOMString compatMode;
+  readonly attribute DOMString contentType;
   readonly attribute DocumentType? doctype;
   readonly attribute Element? documentElement;
-  readonly attribute DOMString compatMode;
   // the HTML Standard's, from its partial Document interface
   readonly attribute Element? currentScript;
   [PutForwards=href] readonly attribute Location? location;
@@ -293,6 +295,21 @@ interface Document : Node {
   // one string, not the standard's variadic list, until variadic
   // arguments are bound
   [CEReactions, RunsScript] undefined write(DOMString text);
+};
+
+[Exposed=Window]
+interface XMLDocument : Document {};
+
+// [Side]: an object of its document, which it holds
+[Exposed=Window, Side]
+interface DOMImplementation {
+  [NewObject] DocumentType createDocumentType(DOMString name, DOMString publicId, DOMString systemId);
+  // the doctype, DocumentType? defaulting to null in the standard, is
+  // given as any and converted by the implementation
+  [NewObject] XMLDocument createDocument(DOMString? namespace, [LegacyNullToEmptyString] DOMString qualifiedName, optional any doctype);
+  // the title is given as any, to tell a missing one from "undefined"
+  [NewObject] Document createHTMLDocument(optional any title);
+  boolean hasFeature();
 };
 
 [Exposed=Window]

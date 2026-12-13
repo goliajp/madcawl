@@ -6,8 +6,9 @@
 //! the wrappers of its `childNodes`, `children`, `attributes` and
 //! `Attr`s and of the observers registered on it (member handles), and
 //! its wrapper when preserved. Each is
-//! reported once. A node in a document is never entered; leaving a
-//! document makes it a candidate.
+//! reported once. A node in a document is never entered, unless script
+//! made the document, which only counts hold; leaving a document makes
+//! a node a candidate.
 
 use std::marker::PhantomData;
 
@@ -79,7 +80,7 @@ fn unlink<E: Engine>(h: &mut DomHost<E>, obj: HostRef, u: &mut E::Unlinker) {
 }
 
 fn can_skip<E: Engine>(h: &DomHost<E>, obj: HostRef) -> bool {
-    h.dom.is_connected(h.node(obj))
+    h.dom.in_kept_document(h.node(obj))
 }
 
 fn preserve<E: Engine>(h: &mut DomHost<E>, obj: HostRef) {

@@ -47,6 +47,8 @@ pub(crate) enum SideData {
     /// An element's `classList` and `dataset`: the element, by a count.
     TokenList(Held),
     StringMap(Held),
+    /// A document's `implementation`: the document, by a count.
+    Implementation(Held),
     /// An element's `style` (`style_attr.rs`) and a computed style (`computed_style.rs`).
     Style(Box<crate::style_attr::StyleState>),
     Computed(Box<crate::computed_style::ComputedState>),
@@ -102,7 +104,7 @@ impl SideData {
         match self {
             SideData::Event(ev) => ev.held(f),
             SideData::List(l) => l.held(f),
-            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => f(s),
+            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) | SideData::Implementation(s) => f(s),
             SideData::Style(s) => f(&s.owner),
             SideData::Computed(c) => f(&c.owner),
             SideData::Sheet(s) => s.held(f),
@@ -122,7 +124,7 @@ impl SideData {
             SideData::Event(ev) => ev.release(out),
             SideData::List(l) => l.release(out),
             // given back once: the object is freed or unlinked after this
-            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) => out.push(std::mem::replace(s, Held::Window(0))),
+            SideData::Controller(s) | SideData::AttrMap(s) | SideData::TokenList(s) | SideData::StringMap(s) | SideData::Implementation(s) => out.push(std::mem::replace(s, Held::Window(0))),
             SideData::Style(s) => out.push(std::mem::replace(&mut s.owner, Held::Window(0))),
             SideData::Computed(c) => out.push(std::mem::replace(&mut c.owner, Held::Window(0))),
             SideData::Sheet(s) => s.release(out),
@@ -152,6 +154,7 @@ impl SideData {
             SideData::AttrMap(_) => &g::NamedNodeMapClass::<E>::DEF,
             SideData::TokenList(_) => &g::DOMTokenListClass::<E>::DEF,
             SideData::StringMap(_) => &g::DOMStringMapClass::<E>::DEF,
+            SideData::Implementation(_) => &g::DOMImplementationClass::<E>::DEF,
             SideData::Style(_) | SideData::Computed(_) => &g::CSSStyleDeclarationClass::<E>::DEF,
             SideData::MediaList(_) => &g::MediaQueryListClass::<E>::DEF,
             SideData::Location => &g::LocationClass::<E>::DEF,

@@ -893,7 +893,7 @@ impl<E: Engine> EventTargetClass<E> {
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "EventTarget",
         id: ClassId(10),
-        last: ClassId(41),
+        last: ClassId(42),
         parent: None,
         attributes: &[],
         operations: &[
@@ -1174,7 +1174,7 @@ impl<E: Engine> NodeClass<E> {
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Node",
         id: ClassId(13),
-        last: ClassId(38),
+        last: ClassId(39),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "nodeType", get: unsafe { Bound::host_fn(node_get_node_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -3547,12 +3547,14 @@ impl<E: Engine> DocumentClass<E> {
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Document",
         id: ClassId(32),
-        last: ClassId(32),
+        last: ClassId(33),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
+            Attribute { name: "implementation", get: unsafe { Bound::host_fn(document_get_implementation_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "compatMode", get: unsafe { Bound::host_fn(document_get_compat_mode_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
+            Attribute { name: "contentType", get: unsafe { Bound::host_fn(document_get_content_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "doctype", get: unsafe { Bound::host_fn(document_get_doctype_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "documentElement", get: unsafe { Bound::host_fn(document_get_document_element_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
-            Attribute { name: "compatMode", get: unsafe { Bound::host_fn(document_get_compat_mode_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "currentScript", get: unsafe { Bound::host_fn(document_get_current_script_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::NONE } },
             Attribute { name: "location", get: unsafe { Bound::host_fn(document_get_location_abi::<E>) }, set: Some(unsafe { Bound::host_fn(document_set_location_abi::<E>) }), sig: AttributeSig { ty: IdlType::NullableObject, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
             Attribute { name: "cookie", get: unsafe { Bound::host_fn(document_get_cookie_abi::<E>) }, set: Some(unsafe { Bound::host_fn(document_set_cookie_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -3597,6 +3599,36 @@ impl<E: Engine> DocumentClass<E> {
     };
 }
 
+fn document_get_implementation<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.implementation getter")?;
+        impls::document::implementation(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn document_get_implementation_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_implementation::<E>) } }
+
+fn document_get_compat_mode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.compatMode getter")?;
+        impls::document::compat_mode(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn document_get_compat_mode_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_compat_mode::<E>) } }
+
+fn document_get_content_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.contentType getter")?;
+        impls::document::content_type(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn document_get_content_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_content_type::<E>) } }
+
 fn document_get_doctype<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
         let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.doctype getter")?;
@@ -3616,16 +3648,6 @@ fn document_get_document_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this:
 
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn document_get_document_element_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_document_element::<E>) } }
-
-fn document_get_compat_mode<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
-    cv::run(e, h, |e, h| {
-        let this = cv::this_node(e, h, this, &DocumentClass::<E>::DEF, "Document.compatMode getter")?;
-        impls::document::compat_mode(e, h, this)
-    })
-}
-
-// SAFETY: called as the host function of its table entry
-unsafe extern "C" fn document_get_compat_mode_abi<E: Engine>(ctx: *mut Ctx, this: u64, _: *const u64, _: usize) -> u64 { unsafe { shell::get(ctx, this, document_get_compat_mode::<E>) } }
 
 fn document_get_current_script<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value) -> Owned<E::Value> {
     cv::run(e, h, |e, h| {
@@ -4016,14 +4038,35 @@ fn document_write<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn document_write_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, document_write::<E>) } }
 
+pub struct XMLDocumentClass<E>(PhantomData<E>);
+
+impl<E: Engine> XMLDocumentClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "XMLDocument",
+        id: ClassId(33),
+        last: ClassId(33),
+        parent: Some(&DocumentClass::<E>::DEF),
+        attributes: &[],
+        operations: &[],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: None,
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
 pub struct DocumentFragmentClass<E>(PhantomData<E>);
 
 impl<E: Engine> DocumentFragmentClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DocumentFragment",
-        id: ClassId(33),
-        last: ClassId(33),
+        id: ClassId(34),
+        last: ClassId(34),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "children", get: unsafe { Bound::host_fn(document_fragment_get_children_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
@@ -4163,8 +4206,8 @@ impl<E: Engine> CharacterDataClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "CharacterData",
-        id: ClassId(34),
-        last: ClassId(37),
+        id: ClassId(35),
+        last: ClassId(38),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "data", get: unsafe { Bound::host_fn(character_data_get_data_abi::<E>) }, set: Some(unsafe { Bound::host_fn(character_data_set_data_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -4322,8 +4365,8 @@ impl<E: Engine> TextClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Text",
-        id: ClassId(35),
-        last: ClassId(35),
+        id: ClassId(36),
+        last: ClassId(36),
         parent: Some(&CharacterDataClass::<E>::DEF),
         attributes: &[
             Attribute { name: "wholeText", get: unsafe { Bound::host_fn(text_get_whole_text_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -4379,8 +4422,8 @@ impl<E: Engine> CommentClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Comment",
-        id: ClassId(36),
-        last: ClassId(36),
+        id: ClassId(37),
+        last: ClassId(37),
         parent: Some(&CharacterDataClass::<E>::DEF),
         attributes: &[],
         operations: &[],
@@ -4410,8 +4453,8 @@ impl<E: Engine> ProcessingInstructionClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ProcessingInstruction",
-        id: ClassId(37),
-        last: ClassId(37),
+        id: ClassId(38),
+        last: ClassId(38),
         parent: Some(&CharacterDataClass::<E>::DEF),
         attributes: &[
             Attribute { name: "target", get: unsafe { Bound::host_fn(processing_instruction_get_target_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -4443,8 +4486,8 @@ impl<E: Engine> DocumentTypeClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DocumentType",
-        id: ClassId(38),
-        last: ClassId(38),
+        id: ClassId(39),
+        last: ClassId(39),
         parent: Some(&NodeClass::<E>::DEF),
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(document_type_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -4498,8 +4541,8 @@ impl<E: Engine> WorkerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Worker",
-        id: ClassId(39),
-        last: ClassId(39),
+        id: ClassId(40),
+        last: ClassId(40),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onmessage", get: unsafe { Bound::host_fn(worker_get_onmessage_abi::<E>) }, set: Some(unsafe { Bound::host_fn(worker_set_onmessage_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -4624,8 +4667,8 @@ impl<E: Engine> XMLHttpRequestEventTargetClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "XMLHttpRequestEventTarget",
-        id: ClassId(40),
-        last: ClassId(41),
+        id: ClassId(41),
+        last: ClassId(42),
         parent: Some(&EventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onloadstart", get: unsafe { Bound::host_fn(xml_http_request_event_target_get_onloadstart_abi::<E>) }, set: Some(unsafe { Bound::host_fn(xml_http_request_event_target_set_onloadstart_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -4800,8 +4843,8 @@ impl<E: Engine> XMLHttpRequestClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "XMLHttpRequest",
-        id: ClassId(41),
-        last: ClassId(41),
+        id: ClassId(42),
+        last: ClassId(42),
         parent: Some(&XMLHttpRequestEventTargetClass::<E>::DEF),
         attributes: &[
             Attribute { name: "onreadystatechange", get: unsafe { Bound::host_fn(xml_http_request_get_onreadystatechange_abi::<E>) }, set: Some(unsafe { Bound::host_fn(xml_http_request_set_onreadystatechange_abi::<E>) }), sig: AttributeSig { ty: IdlType::Callback, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -5081,8 +5124,8 @@ impl<E: Engine> DOMExceptionClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMException",
-        id: ClassId(42),
-        last: ClassId(42),
+        id: ClassId(43),
+        last: ClassId(43),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(dom_exception_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5173,8 +5216,8 @@ impl<E: Engine> EventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Event",
-        id: ClassId(43),
-        last: ClassId(48),
+        id: ClassId(44),
+        last: ClassId(49),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(event_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5437,8 +5480,8 @@ impl<E: Engine> MediaQueryListEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MediaQueryListEvent",
-        id: ClassId(44),
-        last: ClassId(44),
+        id: ClassId(45),
+        last: ClassId(45),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "media", get: unsafe { Bound::host_fn(media_query_list_event_get_media_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5493,8 +5536,8 @@ impl<E: Engine> CustomEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "CustomEvent",
-        id: ClassId(45),
-        last: ClassId(45),
+        id: ClassId(46),
+        last: ClassId(46),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(custom_event_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -5555,8 +5598,8 @@ impl<E: Engine> MessageEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MessageEvent",
-        id: ClassId(46),
-        last: ClassId(46),
+        id: ClassId(47),
+        last: ClassId(47),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "data", get: unsafe { Bound::host_fn(message_event_get_data_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -5644,8 +5687,8 @@ impl<E: Engine> ErrorEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ErrorEvent",
-        id: ClassId(47),
-        last: ClassId(47),
+        id: ClassId(48),
+        last: ClassId(48),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "message", get: unsafe { Bound::host_fn(error_event_get_message_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -5733,8 +5776,8 @@ impl<E: Engine> ProgressEventClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ProgressEvent",
-        id: ClassId(48),
-        last: ClassId(48),
+        id: ClassId(49),
+        last: ClassId(49),
         parent: Some(&EventClass::<E>::DEF),
         attributes: &[
             Attribute { name: "lengthComputable", get: unsafe { Bound::host_fn(progress_event_get_length_computable_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -5800,8 +5843,8 @@ impl<E: Engine> AbortControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "AbortController",
-        id: ClassId(49),
-        last: ClassId(49),
+        id: ClassId(50),
+        last: ClassId(50),
         parent: None,
         attributes: &[
             Attribute { name: "signal", get: unsafe { Bound::host_fn(abort_controller_get_signal_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
@@ -5849,14 +5892,89 @@ fn abort_controller_constructor<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this:
 // SAFETY: called as the host function of its table entry
 unsafe extern "C" fn abort_controller_constructor_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, abort_controller_constructor::<E>) } }
 
+pub struct DOMImplementationClass<E>(PhantomData<E>);
+
+impl<E: Engine> DOMImplementationClass<E> {
+    // SAFETY: every shell in the table reads its context as E and DomHost<E>
+    pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
+        name: "DOMImplementation",
+        id: ClassId(51),
+        last: ClassId(51),
+        parent: None,
+        attributes: &[],
+        operations: &[
+            Operation { name: "createDocumentType", length: 3, call: unsafe { Bound::host_fn(dom_implementation_create_document_type_abi::<E>) }, sig: Signature { args: &[IdlType::String, IdlType::String, IdlType::String], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
+            Operation { name: "createDocument", length: 2, call: unsafe { Bound::host_fn(dom_implementation_create_document_abi::<E>) }, sig: Signature { args: &[IdlType::NullableString, IdlType::String, IdlType::Any], result: IdlType::Object, effects: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::NEW_OBJECT) } },
+            Operation { name: "createHTMLDocument", length: 0, call: unsafe { Bound::host_fn(dom_implementation_create_html_document_abi::<E>) }, sig: Signature { args: &[IdlType::Any], result: IdlType::Object, effects: Effects::THROWS.with(Effects::NEW_OBJECT) } },
+            Operation { name: "hasFeature", length: 0, call: unsafe { Bound::host_fn(dom_implementation_has_feature_abi::<E>) }, sig: Signature { args: &[], result: IdlType::Boolean, effects: Effects::NONE } },
+        ],
+        statics: &[],
+        constants: &[],
+        interceptors: None,
+        ops: Some(&SideOps::<E>::OPS),
+        constructor: None,
+        length: 0,
+        error_prototype: false,
+    };
+}
+
+fn dom_implementation_create_document_type<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMImplementationClass::<E>::DEF, "DOMImplementation.createDocumentType")?;
+        cv::need(e, args, 3)?;
+        let a0 = cv::dom_string(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string(e, h, cv::arg::<E>(args, 1))?;
+        let a2 = cv::dom_string(e, h, cv::arg::<E>(args, 2))?;
+        impls::dom_implementation::create_document_type(e, h, this, a0, a1, a2)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_implementation_create_document_type_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_implementation_create_document_type::<E>) } }
+
+fn dom_implementation_create_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMImplementationClass::<E>::DEF, "DOMImplementation.createDocument")?;
+        cv::need(e, args, 2)?;
+        let a0 = cv::dom_string_or_null(e, h, cv::arg::<E>(args, 0))?;
+        let a1 = cv::dom_string_null_empty(e, h, cv::arg::<E>(args, 1))?;
+        let a2 = cv::arg::<E>(args, 2);
+        impls::dom_implementation::create_document(e, h, this, a0, a1, a2)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_implementation_create_document_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_implementation_create_document::<E>) } }
+
+fn dom_implementation_create_html_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMImplementationClass::<E>::DEF, "DOMImplementation.createHTMLDocument")?;
+        let a0 = cv::arg::<E>(args, 0);
+        impls::dom_implementation::create_html_document(e, h, this, a0)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_implementation_create_html_document_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_implementation_create_html_document::<E>) } }
+
+fn dom_implementation_has_feature<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: E::Value, _args: &[E::Value]) -> Owned<E::Value> {
+    cv::run(e, h, |e, h| {
+        let this = cv::this_side(e, h, this, &DOMImplementationClass::<E>::DEF, "DOMImplementation.hasFeature")?;
+        impls::dom_implementation::has_feature(e, h, this)
+    })
+}
+
+// SAFETY: called as the host function of its table entry
+unsafe extern "C" fn dom_implementation_has_feature_abi<E: Engine>(ctx: *mut Ctx, this: u64, argv: *const u64, argc: usize) -> u64 { unsafe { shell::op(ctx, this, argv, argc, dom_implementation_has_feature::<E>) } }
+
 pub struct NodeListClass<E>(PhantomData<E>);
 
 impl<E: Engine> NodeListClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "NodeList",
-        id: ClassId(50),
-        last: ClassId(50),
+        id: ClassId(52),
+        last: ClassId(52),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(node_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -5929,8 +6047,8 @@ impl<E: Engine> HTMLCollectionClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "HTMLCollection",
-        id: ClassId(51),
-        last: ClassId(51),
+        id: ClassId(53),
+        last: ClassId(53),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(html_collection_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -6037,8 +6155,8 @@ impl<E: Engine> DOMTokenListClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMTokenList",
-        id: ClassId(52),
-        last: ClassId(52),
+        id: ClassId(54),
+        last: ClassId(54),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(dom_token_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -6224,8 +6342,8 @@ impl<E: Engine> TextDecoderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "TextDecoder",
-        id: ClassId(53),
-        last: ClassId(53),
+        id: ClassId(55),
+        last: ClassId(55),
         parent: None,
         attributes: &[
             Attribute { name: "encoding", get: unsafe { Bound::host_fn(text_decoder_get_encoding_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -6304,8 +6422,8 @@ impl<E: Engine> TextEncoderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "TextEncoder",
-        id: ClassId(54),
-        last: ClassId(54),
+        id: ClassId(56),
+        last: ClassId(56),
         parent: None,
         attributes: &[
             Attribute { name: "encoding", get: unsafe { Bound::host_fn(text_encoder_get_encoding_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -6373,8 +6491,8 @@ impl<E: Engine> HeadersClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Headers",
-        id: ClassId(55),
-        last: ClassId(55),
+        id: ClassId(57),
+        last: ClassId(57),
         parent: None,
         attributes: &[],
         operations: &[
@@ -6530,8 +6648,8 @@ impl<E: Engine> RequestClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Request",
-        id: ClassId(56),
-        last: ClassId(56),
+        id: ClassId(58),
+        last: ClassId(58),
         parent: None,
         attributes: &[
             Attribute { name: "method", get: unsafe { Bound::host_fn(request_get_method_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -6752,8 +6870,8 @@ impl<E: Engine> ResponseClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Response",
-        id: ClassId(57),
-        last: ClassId(57),
+        id: ClassId(59),
+        last: ClassId(59),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(response_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -6975,8 +7093,8 @@ impl<E: Engine> BlobClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Blob",
-        id: ClassId(58),
-        last: ClassId(58),
+        id: ClassId(60),
+        last: ClassId(60),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(blob_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7067,8 +7185,8 @@ impl<E: Engine> DOMRectReadOnlyClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMRectReadOnly",
-        id: ClassId(59),
-        last: ClassId(60),
+        id: ClassId(61),
+        last: ClassId(62),
         parent: None,
         attributes: &[
             Attribute { name: "x", get: unsafe { Bound::host_fn(dom_rect_read_only_get_x_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7202,8 +7320,8 @@ impl<E: Engine> DOMRectClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMRect",
-        id: ClassId(60),
-        last: ClassId(60),
+        id: ClassId(62),
+        last: ClassId(62),
         parent: Some(&DOMRectReadOnlyClass::<E>::DEF),
         attributes: &[
             Attribute { name: "x", get: unsafe { Bound::host_fn(dom_rect_get_x_abi::<E>) }, set: Some(unsafe { Bound::host_fn(dom_rect_set_x_abi::<E>) }), sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::THROWS.with(Effects::WRITES) } },
@@ -7325,8 +7443,8 @@ impl<E: Engine> DOMRectListClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMRectList",
-        id: ClassId(61),
-        last: ClassId(61),
+        id: ClassId(63),
+        last: ClassId(63),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(dom_rect_list_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7399,8 +7517,8 @@ impl<E: Engine> DOMStringMapClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "DOMStringMap",
-        id: ClassId(62),
-        last: ClassId(62),
+        id: ClassId(64),
+        last: ClassId(64),
         parent: None,
         attributes: &[],
         operations: &[],
@@ -7479,8 +7597,8 @@ impl<E: Engine> MutationObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MutationObserver",
-        id: ClassId(63),
-        last: ClassId(63),
+        id: ClassId(65),
+        last: ClassId(65),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7548,8 +7666,8 @@ impl<E: Engine> MutationRecordClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "MutationRecord",
-        id: ClassId(64),
-        last: ClassId(64),
+        id: ClassId(66),
+        last: ClassId(66),
         parent: None,
         attributes: &[
             Attribute { name: "type", get: unsafe { Bound::host_fn(mutation_record_get_type_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -7669,8 +7787,8 @@ impl<E: Engine> IntersectionObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "IntersectionObserver",
-        id: ClassId(65),
-        last: ClassId(65),
+        id: ClassId(67),
+        last: ClassId(67),
         parent: None,
         attributes: &[
             Attribute { name: "root", get: unsafe { Bound::host_fn(intersection_observer_get_root_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -7818,8 +7936,8 @@ impl<E: Engine> IntersectionObserverEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "IntersectionObserverEntry",
-        id: ClassId(66),
-        last: ClassId(66),
+        id: ClassId(68),
+        last: ClassId(68),
         parent: None,
         attributes: &[
             Attribute { name: "time", get: unsafe { Bound::host_fn(intersection_observer_entry_get_time_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -7928,8 +8046,8 @@ impl<E: Engine> ResizeObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ResizeObserver",
-        id: ClassId(67),
-        last: ClassId(67),
+        id: ClassId(69),
+        last: ClassId(69),
         parent: None,
         attributes: &[],
         operations: &[
@@ -7999,8 +8117,8 @@ impl<E: Engine> ResizeObserverEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ResizeObserverEntry",
-        id: ClassId(68),
-        last: ClassId(68),
+        id: ClassId(70),
+        last: ClassId(70),
         parent: None,
         attributes: &[
             Attribute { name: "target", get: unsafe { Bound::host_fn(resize_observer_entry_get_target_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Object, get: Effects::NONE, set: Effects::NONE } },
@@ -8076,8 +8194,8 @@ impl<E: Engine> ResizeObserverSizeClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ResizeObserverSize",
-        id: ClassId(69),
-        last: ClassId(69),
+        id: ClassId(71),
+        last: ClassId(71),
         parent: None,
         attributes: &[
             Attribute { name: "inlineSize", get: unsafe { Bound::host_fn(resize_observer_size_get_inline_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -8120,8 +8238,8 @@ impl<E: Engine> ReadableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStream",
-        id: ClassId(70),
-        last: ClassId(70),
+        id: ClassId(72),
+        last: ClassId(72),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(readable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -8217,8 +8335,8 @@ impl<E: Engine> ReadableStreamDefaultReaderClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultReader",
-        id: ClassId(71),
-        last: ClassId(71),
+        id: ClassId(73),
+        last: ClassId(73),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(readable_stream_default_reader_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8296,8 +8414,8 @@ impl<E: Engine> ReadableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "ReadableStreamDefaultController",
-        id: ClassId(72),
-        last: ClassId(72),
+        id: ClassId(74),
+        last: ClassId(74),
         parent: None,
         attributes: &[
             Attribute { name: "desiredSize", get: unsafe { Bound::host_fn(readable_stream_default_controller_get_desired_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8365,8 +8483,8 @@ impl<E: Engine> WritableStreamClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStream",
-        id: ClassId(73),
-        last: ClassId(73),
+        id: ClassId(75),
+        last: ClassId(75),
         parent: None,
         attributes: &[
             Attribute { name: "locked", get: unsafe { Bound::host_fn(writable_stream_get_locked_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Boolean, get: Effects::NONE, set: Effects::NONE } },
@@ -8444,8 +8562,8 @@ impl<E: Engine> WritableStreamDefaultWriterClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultWriter",
-        id: ClassId(74),
-        last: ClassId(74),
+        id: ClassId(76),
+        last: ClassId(76),
         parent: None,
         attributes: &[
             Attribute { name: "closed", get: unsafe { Bound::host_fn(writable_stream_default_writer_get_closed_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -8557,8 +8675,8 @@ impl<E: Engine> WritableStreamDefaultControllerClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "WritableStreamDefaultController",
-        id: ClassId(75),
-        last: ClassId(75),
+        id: ClassId(77),
+        last: ClassId(77),
         parent: None,
         attributes: &[],
         operations: &[
@@ -8591,8 +8709,8 @@ impl<E: Engine> URLClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URL",
-        id: ClassId(76),
-        last: ClassId(76),
+        id: ClassId(78),
+        last: ClassId(78),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(url_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(url_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -8941,8 +9059,8 @@ impl<E: Engine> URLSearchParamsClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "URLSearchParams",
-        id: ClassId(77),
-        last: ClassId(77),
+        id: ClassId(79),
+        last: ClassId(79),
         parent: None,
         attributes: &[
             Attribute { name: "size", get: unsafe { Bound::host_fn(url_search_params_get_size_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -9136,8 +9254,8 @@ impl<E: Engine> LocationClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Location",
-        id: ClassId(78),
-        last: ClassId(78),
+        id: ClassId(80),
+        last: ClassId(80),
         parent: None,
         attributes: &[
             Attribute { name: "href", get: unsafe { Bound::host_fn(location_get_href_abi::<E>) }, set: Some(unsafe { Bound::host_fn(location_set_href_abi::<E>) }), sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::RUNS_SCRIPT.with(Effects::THROWS).with(Effects::WRITES) } },
@@ -9328,8 +9446,8 @@ impl<E: Engine> NavigatorClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Navigator",
-        id: ClassId(79),
-        last: ClassId(79),
+        id: ClassId(81),
+        last: ClassId(81),
         parent: None,
         attributes: &[
             Attribute { name: "appCodeName", get: unsafe { Bound::host_fn(navigator_get_app_code_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -9549,8 +9667,8 @@ impl<E: Engine> ScreenClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Screen",
-        id: ClassId(80),
-        last: ClassId(80),
+        id: ClassId(82),
+        last: ClassId(82),
         parent: None,
         attributes: &[
             Attribute { name: "availWidth", get: unsafe { Bound::host_fn(screen_get_avail_width_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -9637,8 +9755,8 @@ impl<E: Engine> HistoryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "History",
-        id: ClassId(81),
-        last: ClassId(81),
+        id: ClassId(83),
+        last: ClassId(83),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(history_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -9746,8 +9864,8 @@ impl<E: Engine> CryptoClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Crypto",
-        id: ClassId(82),
-        last: ClassId(82),
+        id: ClassId(84),
+        last: ClassId(84),
         parent: None,
         attributes: &[],
         operations: &[
@@ -9792,8 +9910,8 @@ impl<E: Engine> PerformanceClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Performance",
-        id: ClassId(83),
-        last: ClassId(83),
+        id: ClassId(85),
+        last: ClassId(85),
         parent: None,
         attributes: &[
             Attribute { name: "timeOrigin", get: unsafe { Bound::host_fn(performance_get_time_origin_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
@@ -9928,8 +10046,8 @@ impl<E: Engine> PerformanceEntryClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceEntry",
-        id: ClassId(84),
-        last: ClassId(86),
+        id: ClassId(86),
+        last: ClassId(88),
         parent: None,
         attributes: &[
             Attribute { name: "name", get: unsafe { Bound::host_fn(performance_entry_get_name_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::String, get: Effects::NONE, set: Effects::NONE } },
@@ -10006,8 +10124,8 @@ impl<E: Engine> PerformanceMarkClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMark",
-        id: ClassId(85),
-        last: ClassId(85),
+        id: ClassId(87),
+        last: ClassId(87),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_mark_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -10051,8 +10169,8 @@ impl<E: Engine> PerformanceMeasureClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceMeasure",
-        id: ClassId(86),
-        last: ClassId(86),
+        id: ClassId(88),
+        last: ClassId(88),
         parent: Some(&PerformanceEntryClass::<E>::DEF),
         attributes: &[
             Attribute { name: "detail", get: unsafe { Bound::host_fn(performance_measure_get_detail_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Any, get: Effects::NONE, set: Effects::NONE } },
@@ -10084,8 +10202,8 @@ impl<E: Engine> PerformanceObserverClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "PerformanceObserver",
-        id: ClassId(87),
-        last: ClassId(87),
+        id: ClassId(89),
+        last: ClassId(89),
         parent: None,
         attributes: &[],
         operations: &[
@@ -10151,8 +10269,8 @@ impl<E: Engine> StorageClass<E> {
     // SAFETY: every shell in the table reads its context as E and DomHost<E>
     pub const DEF: ClassDef<E, DomHost<E>> = ClassDef {
         name: "Storage",
-        id: ClassId(88),
-        last: ClassId(88),
+        id: ClassId(90),
+        last: ClassId(90),
         parent: None,
         attributes: &[
             Attribute { name: "length", get: unsafe { Bound::host_fn(storage_get_length_abi::<E>) }, set: None, sig: AttributeSig { ty: IdlType::Number, get: Effects::NONE, set: Effects::NONE } },
