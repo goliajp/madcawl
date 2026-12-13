@@ -240,6 +240,7 @@ interface Element : Node {
 
 [Exposed=Window]
 interface Document : Node {
+  readonly attribute DocumentType? doctype;
   readonly attribute Element? documentElement;
   readonly attribute DOMString compatMode;
   // the HTML Standard's, from its partial Document interface
@@ -343,6 +344,13 @@ interface Comment : CharacterData {
 [Exposed=Window]
 interface ProcessingInstruction : CharacterData {
   readonly attribute DOMString target;
+};
+
+[Exposed=Window]
+interface DocumentType : Node {
+  readonly attribute DOMString name;
+  readonly attribute DOMString publicId;
+  readonly attribute DOMString systemId;
 };
 
 // [Side]: a collection is a side object; one from querySelectorAll is

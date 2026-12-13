@@ -33,6 +33,24 @@ fn eval(e: &mut Jsc, h: &mut DomHost<Jsc>, src: &str) -> String {
 const TREE: &str = "<!doctype html><div id=a><p id=b><i id=c></i></p><p id=d></p></div>";
 
 #[test]
+fn document_doctype_tracks_its_child_and_preserves_its_wrapper() {
+    let (mut e, mut h) = page(r#"<!--before--><!DOCTYPE html PUBLIC "public-id" "system-id"><p>body"#);
+    let src = r"const declaration = document.doctype;
+        const result = [declaration === document.firstChild.nextSibling, declaration instanceof DocumentType,
+                        declaration instanceof Node, declaration.nodeType, declaration.ownerDocument === document,
+                        declaration.name, declaration.publicId, declaration.systemId];
+        document.removeChild(declaration);
+        result.push(document.doctype === null, declaration.name);
+        return result.join(' ')";
+    assert_eq!(eval(&mut e, &mut h, src), "true true true 10 true html public-id system-id true html");
+    h.close(&mut e);
+
+    let (mut e, mut h) = page("<p>body");
+    assert_eq!(eval(&mut e, &mut h, "return document.doctype === null"), "true");
+    h.close(&mut e);
+}
+
+#[test]
 fn processing_instructions_preserve_their_target_and_character_data() {
     let (mut e, mut h) = page(TREE);
     let src = r"const pi = document.createProcessingInstruction('xml:\u{EFFFF}', '\uD800');
