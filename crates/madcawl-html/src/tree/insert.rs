@@ -19,7 +19,7 @@ pub(crate) fn is_html_ip(ns: Namespace, s: &Start<'_>) -> bool {
                 })
         }
         Namespace::Svg => matches!(s.name.tag, Tag::ForeignObject | Tag::Desc | Tag::Title),
-        Namespace::Html => false,
+        Namespace::Html | Namespace::Other => false,
     }
 }
 
@@ -94,6 +94,7 @@ impl<S: TreeSink> TreeBuilder<S> {
             Namespace::Html => (name, Adjust::Html),
             Namespace::Svg => (svg_tag(name).unwrap_or(name), Adjust::Svg),
             Namespace::MathMl => (name, Adjust::MathMl),
+            Namespace::Other => (name, Adjust::Foreign),
         };
         let el = self
             .sink

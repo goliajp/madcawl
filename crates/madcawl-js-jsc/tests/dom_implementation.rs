@@ -139,11 +139,11 @@ fn create_document_makes_an_xml_document_with_a_doctype_and_an_element() {
                 name(() => i.createDocument(null, 'a b')), name(() => i.createDocument(null, null, false)),
                 name(() => i.createDocument()), name(() => i.createDocument('')),
                 name(() => i.createDocument(null, '', document.createElement('p'))),
-                name(() => i.createDocument(null, '').createElement('p'))].join(' ')"
+                i.createDocument(null, '').createElement('P').tagName, i.createDocument('urn:x', 'a:b').documentElement.namespaceURI].join(' ')"
     );
     assert_eq!(
         eval(&mut e, &mut h, &src),
-        "true true true true true InvalidCharacterError TypeError TypeError TypeError TypeError NotSupportedError"
+        "true true true true true InvalidCharacterError TypeError TypeError TypeError TypeError P urn:x"
     );
     assert_eq!(h.dom.audit().mismatches(), 0);
     h.close(&mut e);

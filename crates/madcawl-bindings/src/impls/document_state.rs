@@ -1,9 +1,9 @@
 //! Document members of the HTML Standard about the document as a whole:
-//! `readyState`, `title`, `defaultView` and `hasFocus`; `compatMode` of
-//! the DOM Standard.
+//! `readyState`, `title`, `defaultView` and `hasFocus`; `compatMode`, the
+//! URL and the encoding of the DOM Standard.
 
 use madcawl_dom::{NodeId, NodeKind};
-use madcawl_html::{Namespace, QuirksMode};
+use madcawl_html::{Encoding, Namespace, QuirksMode};
 use madcawl_js::Engine;
 use madcawl_str::{DomString, atom};
 
@@ -29,6 +29,24 @@ pub(crate) fn ready_state<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId
 pub(crate) fn compat_mode<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<DomString, Thrown> {
     let s: &[u8] = if h.dom.quirks_mode_of(this) == QuirksMode::Quirks { b"BackCompat" } else { b"CSS1Compat" };
     Ok(DomString::from_latin1(s))
+}
+
+/// The document's URL, a navigable's its own; `about:blank` for one that
+/// is no window's.
+pub(crate) fn document_uri<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<String, Thrown> {
+    let url = match h.window_of_doc(this) {
+        Some(0) => &h.nav.url,
+        Some(w) => &h.frames.live[&w].url,
+        None => &h.nav.blank,
+    };
+    Ok(url.as_str().to_owned())
+}
+
+/// The name of the encoding the document was read in: the embedder says
+/// it for the main one, and every other is read as UTF-8.
+pub(crate) fn character_set<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<DomString, Thrown> {
+    let enc = if this == h.dom.document() { h.nav.encoding } else { Encoding::Utf8 };
+    Ok(DomString::from_latin1(enc.name().as_bytes()))
 }
 
 /// The has focus steps: false, as no top-level traversable of a

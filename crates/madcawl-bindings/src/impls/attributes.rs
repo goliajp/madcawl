@@ -74,19 +74,13 @@ pub(crate) fn get_attribute_names<E: Engine>(_: &mut E, h: &mut DomHost<E>, this
     ))
 }
 
-/// The names `setAttribute` refuses: empty, or holding a character no
-/// attribute name can.
-pub(crate) fn bad_name(b: &[u8]) -> bool {
-    b.is_empty() || b.iter().any(|&c| matches!(c, b'\t' | b'\n' | 0x0C | b'\r' | b' ' | b'/' | b'>' | b'=' | 0))
-}
-
 /// `name` as an attribute's local name, lowercased on an HTML element in
 /// an HTML document;
 /// an InvalidCharacterError for a name no attribute can have.
 fn checked_name<E: Engine>(e: &mut E, h: &mut DomHost<E>, el: NodeId, name: &DomString) -> Result<Vec<u8>, Thrown> {
     let mut n = Vec::new();
     name.write_wtf8(&mut n);
-    if bad_name(&n) {
+    if !super::names::valid_attribute_local_name(&n) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid attribute name"));
     }
     if super::element::html_cased(&h.dom, el) {

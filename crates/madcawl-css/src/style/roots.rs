@@ -120,12 +120,12 @@ pub(super) struct Appends {
     batches: HashMap<NodeId, Batch>,
     /// By parent and element name and namespace, the nearest element of
     /// that name before the next append, once looked for
-    same: HashMap<(NodeId, u32, u8), Option<NodeId>>,
+    same: HashMap<(NodeId, u32, u32), Option<NodeId>>,
 }
 
-fn name_of(dom: &Dom, n: NodeId) -> (u32, u8) {
+fn name_of(dom: &Dom, n: NodeId) -> (u32, u32) {
     let name = dom.local_name(n).map_or(u32::MAX, |a| a.index());
-    (name, dom.namespace(n).map_or(9, |x| x as u8))
+    (name, dom.namespace_key(n))
 }
 
 /// The nearest node before `from`, itself included, that `want` takes;

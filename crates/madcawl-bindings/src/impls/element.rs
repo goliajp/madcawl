@@ -57,11 +57,11 @@ pub(crate) fn html_cased(dom: &Dom, el: NodeId) -> bool {
     dom.in_html_namespace(el) && dom.content_type(dom.owner_document(el)) == ContentType::Html
 }
 
-/// The name of an HTML element in an HTML document in ASCII upper case;
-/// others' as they are.
+/// The qualified name, in ASCII upper case for an HTML element in an
+/// HTML document.
 pub(crate) fn html_upper(dom: &Dom, el: NodeId) -> DomString {
     let mut b = Vec::new();
-    dom.local_name(el).expect("an element").write_wtf8(&mut b);
+    dom.write_qualified_name(el, &mut b);
     if html_cased(dom, el) {
         b.make_ascii_uppercase();
     }
@@ -70,6 +70,14 @@ pub(crate) fn html_upper(dom: &Dom, el: NodeId) -> DomString {
 
 fn atom_string(a: Option<Atom>) -> DomString {
     a.map_or_else(DomString::empty, Atom::to_dom_string)
+}
+
+pub(crate) fn namespace_uri<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<DomString>, Thrown> {
+    Ok(h.dom.namespace_url(this))
+}
+
+pub(crate) fn prefix<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<Option<DomString>, Thrown> {
+    Ok(h.dom.prefix(this).map(Atom::to_dom_string))
 }
 
 pub(crate) fn local_name<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<DomString, Thrown> {

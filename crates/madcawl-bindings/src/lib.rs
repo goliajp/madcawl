@@ -112,6 +112,7 @@ mod generated;
 pub use console::ConsoleCall;
 pub use convert::Thrown;
 pub use madcawl_css::style::{Cors, Device, LinkKey};
+pub use madcawl_html::Encoding;
 pub use cookie::CookieStore;
 pub use event_loop::{Clock, EventLoop};
 pub use fetches::{Credentials, FetchRequest, FetchResponse, Mode, Redirect};

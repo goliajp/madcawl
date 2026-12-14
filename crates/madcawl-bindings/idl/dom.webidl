@@ -138,6 +138,8 @@ interface Node : EventTarget {
   readonly attribute unsigned short nodeType;
   readonly attribute DOMString nodeName;
 
+  readonly attribute USVString baseURI;
+
   readonly attribute boolean isConnected;
   readonly attribute Document? ownerDocument;
   readonly attribute Node? parentNode;
@@ -175,6 +177,8 @@ interface Node : EventTarget {
 
 [Exposed=Window]
 interface Element : Node {
+  readonly attribute DOMString? namespaceURI;
+  readonly attribute DOMString? prefix;
   readonly attribute DOMString localName;
   readonly attribute DOMString tagName;
 
@@ -242,7 +246,12 @@ interface Element : Node {
 [Exposed=Window]
 interface Document : Node {
   [SameObject] readonly attribute DOMImplementation implementation;
+  readonly attribute USVString URL;
+  readonly attribute USVString documentURI;
   readonly attribute DOMString compatMode;
+  readonly attribute DOMString characterSet;
+  readonly attribute DOMString charset;
+  readonly attribute DOMString inputEncoding;
   readonly attribute DOMString contentType;
   readonly attribute DocumentType? doctype;
   readonly attribute Element? documentElement;
@@ -263,15 +272,13 @@ interface Document : Node {
   boolean hasFocus();
 
   [NewObject] Element createElement(DOMString localName);
-  // an element of the HTML, SVG or MathML namespace with no prefix: no
-  // other is kept, and asking for one is a NotSupportedError
   [NewObject] Element createElementNS(DOMString? namespace, DOMString qualifiedName);
   [NewObject] DocumentFragment createDocumentFragment();
   [NewObject] Text createTextNode(DOMString data);
   [NewObject] Comment createComment(DOMString data);
   [NewObject] ProcessingInstruction createProcessingInstruction(DOMString target, DOMString data);
   [NewObject] Attr createAttribute(DOMString localName);
-  // as Element's setAttributeNS, for the namespace and the prefix
+  // as Element's setAttributeNS, for the namespaces and prefixes kept
   [NewObject] Attr createAttributeNS(DOMString? namespace, DOMString qualifiedName);
 
   Element? getElementById(DOMString elementId);

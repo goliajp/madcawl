@@ -12,7 +12,7 @@ pub use startup::entry_points;
 use std::mem::ManuallyDrop;
 use std::time::{Duration, Instant};
 
-use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, FetchResponse, LinkKey, MAX_NOTES, Mode, Navigation, Note, Redirect};
+use madcawl_bindings::{CookieStore, Credentials, Device, DomHost, Encoding, FetchResponse, LinkKey, MAX_NOTES, Mode, Navigation, Note, Redirect};
 use madcawl_dom::Dom;
 use madcawl_js::Control;
 use madcawl_js_jsc::Jsc;
@@ -52,16 +52,17 @@ impl CookieStore for Jar {
     }
 }
 
-/// A document of WTF-8 `html` with its scripts run on that engine,
+/// A document of WTF-8 `html`, decoded from `encoding`, with its scripts run on that engine,
 /// parsed as far as its scripts let it, each stopped once it has run
 /// for `limit` at a stretch, for a viewport of `viewport` CSS px.
-pub fn open(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage> {
+pub fn open(html: &[u8], encoding: Encoding, url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage> {
     let mut e = Jsc::new();
     e.set_time_limit(limit).expect("an isolate with the watchdog");
     let mut h = DomHost::new(&mut e, Dom::new());
     // a URL the network service fetched always parses
     let parsed = h.set_url(url);
     debug_assert!(parsed, "a document URL that does not parse");
+    h.set_encoding(encoding);
     h.set_user_agent(madcawl_net::USER_AGENT);
     if let Some(c) = cookies {
         h.set_cookie_store(Box::new(Jar(c)));

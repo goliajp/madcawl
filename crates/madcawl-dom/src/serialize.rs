@@ -43,9 +43,8 @@ impl Dom {
     fn write_node(&self, c: NodeId, scripting: bool, out: &mut Vec<u8>) {
         match self.kind(c) {
             NodeKind::Element => {
-                let name = self.local_name(c).expect("an element");
                 out.push(b'<');
-                name.write_wtf8(out);
+                self.write_tag_name(c, out);
                 for a in self.attributes(c) {
                     out.push(b' ');
                     match a.ns {
@@ -66,7 +65,7 @@ impl Dom {
                 }
                 self.write_html(c, scripting, out);
                 out.extend_from_slice(b"</");
-                name.write_wtf8(out);
+                self.write_tag_name(c, out);
                 out.push(b'>');
             }
             NodeKind::Text => {
@@ -102,6 +101,16 @@ impl Dom {
             NodeKind::Document | NodeKind::Fragment => {
                 unreachable!("a document or fragment is never a child")
             }
+        }
+    }
+
+    /// An element's name in markup: without its prefix in the HTML, SVG
+    /// and MathML namespaces.
+    fn write_tag_name(&self, el: NodeId, out: &mut Vec<u8>) {
+        if self.namespace(el).is_some() {
+            self.local_name(el).expect("an element").write_wtf8(out);
+        } else {
+            self.write_qualified_name(el, out);
         }
     }
 

@@ -81,10 +81,10 @@ fn the_element_is_the_context_the_markup_is_parsed_for() {
 t.innerHTML = '<tr><td>1'; out.push(t.innerHTML);
 ta.innerHTML = '<b>x</b>'; out.push(ta.childNodes.length, ta.firstChild.nodeType, ta.textContent);
 tpl.innerHTML = '<i>c</i>'; out.push(tpl.childNodes.length, tpl.innerHTML);
-s.innerHTML = '<circle/><p>'; out.push(s.firstChild.namespaceURI === undefined ? s.firstChild.tagName : '', s.childNodes.length);
+s.innerHTML = '<circle/><p>'; out.push(s.firstChild.namespaceURI.slice(-3), s.firstChild.tagName, s.childNodes.length);
 document.body.innerHTML = '<td>1</td>x'; out.push(document.body.innerHTML);
 return out.join('|');";
-    let want = "<tr><td>1</td></tr>|1|3|<b>x</b>|0|<i>c</i>|circle|2|1x";
+    let want = "<tr><td>1</td></tr>|1|3|<b>x</b>|0|<i>c</i>|svg|circle|2|1x";
     assert_eq!(run("<table><tbody></tbody></table><textarea></textarea><template></template>", src), want);
 }
 

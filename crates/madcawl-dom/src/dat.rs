@@ -69,12 +69,12 @@ impl Dom {
 
     fn write_element(&self, el: NodeId, depth: usize, out: &mut Vec<u8>) {
         out.push(b'<');
-        match self.namespace(el).expect("an element") {
-            Namespace::Html => {}
-            Namespace::Svg => out.extend_from_slice(b"svg "),
-            Namespace::MathMl => out.extend_from_slice(b"math "),
+        match self.namespace(el) {
+            Some(Namespace::Svg) => out.extend_from_slice(b"svg "),
+            Some(Namespace::MathMl) => out.extend_from_slice(b"math "),
+            Some(Namespace::Html | Namespace::Other) | None => {}
         }
-        self.local_name(el).expect("an element").write_wtf8(out);
+        self.write_qualified_name(el, out);
         out.extend_from_slice(b">\n");
         let mut attrs: Vec<(Vec<u8>, Vec<u8>)> = self
             .attributes(el)

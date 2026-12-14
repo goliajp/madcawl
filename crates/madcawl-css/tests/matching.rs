@@ -151,3 +151,23 @@ fn namespaces() {
     assert_eq!(p.display("s"), Display::None);
     assert_eq!(p.display("h"), Display::Inline);
 }
+
+#[test]
+fn elements_of_no_and_of_other_namespaces() {
+    let mut dom = style::parse(
+        "<style>@namespace x url(urn:x); @namespace z url(urn:z); @namespace n ''; x|a { display: none } z|a { display: grid }
+         |a { display: flex } a:nth-of-type(2) { order: 2 } n|a { order: 3 }</style><body>",
+    );
+    let body = dom.descendants(dom.document()).find(|&n| dom.local_name(n) == Some(madcawl_html::atom!("body"))).unwrap();
+    let html = b"http://www.w3.org/1999/xhtml";
+    let urls: [Option<&[u8]>; 6] = [Some(b"urn:x"), Some(b"urn:y"), None, Some(html), Some(b"urn:z"), Some(b"urn:x")];
+    let els = urls.map(|u| {
+        let el = dom.new_element_named(u, None, b"a").unwrap();
+        dom.insert_node(body, el, None);
+        el
+    });
+    let styles = madcawl_css::style::style_document(&dom, madcawl_css::style::Device::default(), &mut |_| None);
+    let got = els.map(|el| styles.get(el).expect("a styled element")).map(|s| (s.display, s.rare.order));
+    let want = [(Display::None, 0), (Display::Inline, 0), (Display::Flex, 3), (Display::Inline, 0), (Display::Grid, 0), (Display::None, 2)];
+    assert_eq!(got, want);
+}

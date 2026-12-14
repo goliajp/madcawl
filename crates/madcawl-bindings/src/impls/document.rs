@@ -1,5 +1,4 @@
 use madcawl_dom::{ContentType, NodeId, NodeKind};
-use madcawl_html::Namespace;
 use madcawl_js::Engine;
 use madcawl_str::{Atom, DomString, atom};
 
@@ -10,9 +9,13 @@ pub(crate) use super::collections::{
     child_element_count, children, first_element_child, get_elements_by_class_name, get_elements_by_tag_name,
     last_element_child,
 };
-pub(crate) use super::document_state::{compat_mode, default_view, has_focus, ready_state, set_title, title};
+pub(crate) use super::document_state::{
+    character_set, character_set as charset, character_set as input_encoding, compat_mode, default_view, document_uri, document_uri as url, has_focus, ready_state,
+    set_title, title,
+};
 pub(crate) use super::style_sheets::style_sheets;
 pub(crate) use super::attributes_ns::create_attribute_ns;
+use super::names::{valid_attribute_local_name, valid_element_local_name, validate_and_extract};
 pub(crate) use super::parent::{append, prepend, query_selector, query_selector_all};
 pub(crate) use super::processing_instruction::create_processing_instruction;
 
@@ -108,35 +111,27 @@ pub(crate) fn set_body<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, e
     }
 }
 
-/// The names `createElement` refuses: empty, or holding a character
-/// no element name can (whitespace, `/`, `>`, NUL).
-fn bad_name(b: &[u8]) -> bool {
-    b.is_empty() || b.iter().any(|&c| matches!(c, b'\t' | b'\n' | 0x0C | b'\r' | b' ' | b'/' | b'>' | 0))
-}
-
 pub(crate) fn create_element<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, local: DomString) -> Result<NodeId, Thrown> {
     let mut b = Vec::new();
     local.write_wtf8(&mut b);
-    if bad_name(&b) {
+    if !valid_element_local_name(&b) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid element name"));
     }
     // an XML document's elements are in no namespace, except in an
     // application/xhtml+xml one, and keep their name's case
-    match h.dom.content_type(this) {
-        ContentType::Html => b.make_ascii_lowercase(),
-        ContentType::Xhtml => {}
-        ContentType::Svg | ContentType::Xml => {
-            return Err(throw_dom(e, h, "NotSupportedError", "only elements of the HTML, SVG and MathML namespaces are kept"));
+    let made = match h.dom.content_type(this) {
+        ContentType::Html => {
+            b.make_ascii_lowercase();
+            h.dom.in_document(this, |d| d.new_element(&b))
         }
-    }
-    match h.dom.in_document(this, |d| d.new_element(&b)) {
-        Some(n) => Ok(n),
-        None => Err(full(e, h)),
-    }
+        ContentType::Xhtml => h.dom.in_document(this, |d| d.new_element(&b)),
+        ContentType::Svg | ContentType::Xml => h.dom.in_document(this, |d| d.new_element_named(None, None, &b)),
+    };
+    made.ok_or_else(|| full(e, h))
 }
 
-/// The DOM Standard's "validate and extract" with its namespace errors,
-/// then an element in one of the namespaces the DOM keeps.
+/// The DOM Standard's internal createElementNS steps: "validate and
+/// extract", then an element of that name.
 pub(crate) fn create_element_ns<E: Engine>(
     e: &mut E,
     h: &mut DomHost<E>,
@@ -144,16 +139,13 @@ pub(crate) fn create_element_ns<E: Engine>(
     namespace: Option<DomString>,
     name: DomString,
 ) -> Result<NodeId, Thrown> {
-    let x = super::validate_and_extract(e, h, namespace, &name, bad_name)?;
-    let is = |s: &str| x.ns.as_ref().is_some_and(|n| n.eq_str(s));
-    let kept = [Namespace::Html, Namespace::Svg, Namespace::MathMl].into_iter().find(|k| is(k.url()));
-    let (Some(kept), None) = (kept, &x.prefix) else {
-        return Err(throw_dom(e, h, "NotSupportedError", "only elements of the HTML, SVG and MathML namespaces with no prefix are kept"));
-    };
-    match h.dom.in_document(this, |d| d.new_element_ns(kept, &x.local)) {
-        Some(n) => Ok(n),
-        None => Err(full(e, h)),
-    }
+    let x = validate_and_extract(e, h, namespace, &name, valid_element_local_name)?;
+    let url = x.ns.map(|ns| {
+        let mut b = Vec::new();
+        ns.write_wtf8(&mut b);
+        b
+    });
+    h.dom.in_document(this, |d| d.new_element_named(url.as_deref(), x.prefix.as_deref(), &x.local)).ok_or_else(|| full(e, h))
 }
 
 pub(crate) fn create_text_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, data: DomString) -> Result<NodeId, Thrown> {
@@ -182,14 +174,14 @@ pub(crate) fn create_comment<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Nod
 pub(crate) fn create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, local: DomString) -> Result<crate::side::SideRef, Thrown> {
     let mut n = Vec::new();
     local.write_wtf8(&mut n);
-    if super::attributes::bad_name(&n) {
+    if !valid_attribute_local_name(&n) {
         return Err(throw_dom(e, h, "InvalidCharacterError", "not a valid attribute name"));
     }
     if h.dom.content_type(this) == ContentType::Html {
         n.make_ascii_lowercase();
     }
     let local = h.names.hold(&n);
-    Ok(h.loose_attr(local))
+    Ok(h.loose_attr(this, local))
 }
 
 pub(crate) fn get_element_by_id<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId, id: DomString) -> Result<Option<NodeId>, Thrown> {

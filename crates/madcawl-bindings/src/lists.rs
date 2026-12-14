@@ -75,17 +75,15 @@ impl ListState {
         match filter {
             Filter::Children => self.nodes.extend(dom.children(root)),
             Filter::ElementChildren => self.nodes.extend(dom.children(root).filter(element)),
-            // an element in this DOM has no prefix: its qualified name is
-            // its local name
             Filter::Tag { name, lower } => {
-                let mut local = Vec::new();
+                let mut q = Vec::new();
                 self.nodes.extend(dom.descendants(root).filter(element).filter(|&n| {
                     if &name[..] == b"*" {
                         return true;
                     }
-                    local.clear();
-                    dom.local_name(n).expect("an element").write_wtf8(&mut local);
-                    local[..] == **if crate::impls::element::html_cased(dom, n) { lower } else { name }
+                    q.clear();
+                    dom.write_qualified_name(n, &mut q);
+                    q[..] == **if crate::impls::element::html_cased(dom, n) { lower } else { name }
                 }));
             }
             Filter::Classes(names) if dom.quirks_mode() == QuirksMode::Quirks => {

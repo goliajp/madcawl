@@ -30,7 +30,7 @@ fn shown(dom: &Dom) -> String {
 
 #[test]
 fn a_resize_reaches_the_scripts_media_queries() {
-    let mut page = madcawl_content::open(PAGE, "https://a.test/", None, None, (500.0, 800.0));
+    let mut page = madcawl_content::open(PAGE, madcawl_bindings::Encoding::Utf8, "https://a.test/", None, None, (500.0, 800.0));
     let until = || Instant::now() + Duration::from_millis(50);
     assert!(page.run(100, until()).0, "the page loads");
     let mut dom = Dom::new();

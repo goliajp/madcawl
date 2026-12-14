@@ -52,6 +52,11 @@ pub(crate) fn set_node_value<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Nod
     super::character_data::set_data(e, h, this, value.unwrap_or_else(DomString::empty))
 }
 
+/// The base URL of the node's node document.
+pub(crate) fn base_uri<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<String, Thrown> {
+    Ok(h.base_url(h.dom.owner_document(this)).as_str().to_owned())
+}
+
 pub(crate) fn is_connected<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId) -> Result<bool, Thrown> {
     Ok(h.dom.is_connected(this))
 }

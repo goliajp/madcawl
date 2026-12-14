@@ -113,9 +113,9 @@ impl Dom {
     /// template's contents are copied too when `contents`.
     pub(crate) fn clone_element(&mut self, x: u32, doc: u32, contents: bool) -> Option<u32> {
         let id = crate::NodeId::at(x);
-        let ns = self.namespace(id).expect("an element");
+        let ns = self.element_ns(id).expect("an element");
         let local = self.local_name(id).expect("an element");
-        let el = self.element(ns, local, doc)?;
+        let el = self.element_named(ns, self.prefix(id), local, doc)?;
         let from = self.n(x).attrs;
         if from != 0 {
             let n = self.attrs.attrs(from).len();
