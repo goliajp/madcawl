@@ -110,6 +110,7 @@ fn default_boundary<H>(e: &Open<H>) -> bool {
             Tag::Mi | Tag::Mo | Tag::Mn | Tag::Ms | Tag::Mtext | Tag::AnnotationXml
         ),
         Namespace::Svg => matches!(e.name.tag, Tag::ForeignObject | Tag::Desc | Tag::Title),
+        Namespace::Other => false,
     }
 }
 

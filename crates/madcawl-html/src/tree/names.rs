@@ -200,6 +200,7 @@ pub(crate) fn adjust_attr(a: &Attribute, name: Atom, adjust: Adjust) -> AttrRef<
                 return plain(atom!("definitionURL"));
             }
         }
+        Adjust::Foreign => {}
     }
     match FOREIGN_ATTRS.iter().find(|(n, _)| *n == name) {
         Some(&(_, (ns, prefix, local))) => AttrRef {

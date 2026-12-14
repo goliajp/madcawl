@@ -72,7 +72,7 @@ impl Dom {
         match self.namespace(el) {
             Some(Namespace::Svg) => out.extend_from_slice(b"svg "),
             Some(Namespace::MathMl) => out.extend_from_slice(b"math "),
-            Some(Namespace::Html) | None => {}
+            Some(Namespace::Html | Namespace::Other) | None => {}
         }
         self.write_qualified_name(el, out);
         out.extend_from_slice(b">\n");

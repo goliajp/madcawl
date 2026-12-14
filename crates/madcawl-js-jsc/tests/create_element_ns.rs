@@ -73,6 +73,14 @@ fn elements_that_only_share_a_name_with_an_html_one_are_plain() {
 s.textContent = 'window.ran = 1'; b.appendChild(s);
 const t = document.createElementNS(null, 'td'); b.appendChild(t); t.innerHTML = '<tr><b>x</b>';
 t.setAttribute('AbC', '1');
-return [window.ran, t.innerHTML, t.firstChild.namespaceURI, t.getAttributeNames()].join(' ');";
-    assert_eq!(eval("<body>", src), " <b>x</b> http://www.w3.org/1999/xhtml AbC");
+return [window.ran, t.innerHTML, String(t.firstChild.namespaceURI), t.lastChild.namespaceURI, t.getAttributeNames()].join(' ');";
+    assert_eq!(eval("<body>", src), " <tr></tr><b>x</b> null http://www.w3.org/1999/xhtml AbC");
+}
+
+#[test]
+fn markup_set_on_an_element_of_another_namespace_makes_elements_of_that_namespace() {
+    let src = "const x = document.createElementNS('urn:x', 'r'); x.innerHTML = '<item>1</item>';
+const i = x.firstChild;
+return [i.namespaceURI, i.tagName, i.localName, String(i.prefix), i.textContent].join(' ');";
+    assert_eq!(eval("<body>", src), "urn:x item item null 1");
 }

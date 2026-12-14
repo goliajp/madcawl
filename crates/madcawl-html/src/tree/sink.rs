@@ -11,14 +11,24 @@ pub enum Namespace {
     Html,
     Svg,
     MathMl,
+    /// A fragment context's namespace when it is none of the three (null
+    /// or any other URL): the builder gives it back only for the
+    /// elements it makes in that context's namespace.
+    Other,
 }
 
 impl Namespace {
+    /// The namespace's URL.
+    ///
+    /// # Panics
+    ///
+    /// For `Other`, whose URL only the sink knows.
     pub fn url(self) -> &'static str {
         match self {
             Namespace::Html => "http://www.w3.org/1999/xhtml",
             Namespace::Svg => "http://www.w3.org/2000/svg",
             Namespace::MathMl => "http://www.w3.org/1998/Math/MathML",
+            Namespace::Other => panic!("only the sink knows the context's namespace"),
         }
     }
 }
@@ -67,6 +77,8 @@ pub(crate) enum Adjust {
     Html,
     Svg,
     MathMl,
+    /// Only the foreign attributes (`xlink:href` and the like)
+    Foreign,
 }
 
 /// The attributes of a start tag, adjusted as they are read.

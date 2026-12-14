@@ -15,6 +15,7 @@ use madcawl_html::{
 use madcawl_str::{Atom, atom};
 
 use crate::dom::{Dom, HEADROOM, NodeId};
+use crate::names::ElementNs;
 use crate::node::NodeKind;
 
 /// What [`Dom::parse_fragment`] made: a document fragment, held by
@@ -32,6 +33,9 @@ struct Frag<'a> {
     doc: NodeId,
     root: Option<NodeId>,
     stopped: bool,
+    /// What the builder's `Namespace::Other` stands for: the context's
+    /// namespace when it is not one the builder knows
+    other: ElementNs,
 }
 
 impl TreeSink for Frag<'_> {
@@ -41,7 +45,8 @@ impl TreeSink for Frag<'_> {
         self.doc
     }
     fn create_element(&mut self, ns: Namespace, local: Atom, attrs: Attrs<'_>) -> NodeId {
-        self.dom.create_element(ns, local, attrs)
+        let ns = if ns == Namespace::Other { self.other } else { ElementNs::Known(ns) };
+        self.dom.create_parsed(ns, local, attrs)
     }
     fn create_comment(&mut self, data: &[u8]) -> NodeId {
         self.dom.create_comment(data)
@@ -115,12 +120,14 @@ impl Dom {
         }
         let owner = self.n(context.index()).owner;
         let fragment = NodeId::at(self.new_node(NodeKind::Fragment, owner).expect("room for the fragment"));
-        // the tree builder knows only its own namespaces: an element of
-        // another is a context like a `div`, whatever its local name
-        let (ns, local) = match self.namespace(context) {
-            Some(ns) => (ns, self.local_name(context).expect("an element")),
-            None => (Namespace::Html, atom!("div")),
+        // a context in another namespace makes the adjusted current node
+        // foreign: its start tags become elements of its namespace
+        let other = self.element_ns(context).expect("an element");
+        let ns = match other {
+            ElementNs::Known(ns) => ns,
+            ElementNs::None | ElementNs::Other(_) => Namespace::Other,
         };
+        let local = self.local_name(context).expect("an element");
         let attrs = self.context_attrs(context, ns, local);
         let quirks = crate::node::quirks(self.n(owner).flags);
         let form = std::iter::successors(Some(context), |&n| self.parent(n))
@@ -128,7 +135,7 @@ impl Dom {
         // the refusals so far were script's: they do not stop this parser
         let (main, cut) = (self.doc, self.cut.take());
         self.doc = owner;
-        let sink = Frag { dom: self, doc: NodeId::at(owner), root: None, stopped: false };
+        let sink = Frag { dom: self, doc: NodeId::at(owner), root: None, stopped: false, other };
         let opts = madcawl_html::Options { scripting, ..Default::default() };
         let mut b = TreeBuilder::new_fragment(sink, opts, FragmentContext { ns, local, attrs: &attrs, form, quirks });
         let mut tok = Tokenizer::new();

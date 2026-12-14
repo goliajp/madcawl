@@ -208,11 +208,30 @@ mod tests {
         let mut out = Vec::new();
         dom.write_html(div, false, &mut out);
         assert_eq!(String::from_utf8(out).unwrap(), "<br><a:br></a:br>");
-        // a td of another namespace is no table cell to the parser
+    }
+
+    #[test]
+    fn a_context_of_another_namespace_parses_its_start_tags_into_that_namespace() {
+        let mut dom = Dom::new();
+        // a td of no namespace is no table cell: its tr is foreign, and b
+        // breaks out of foreign content
         let td = dom.new_element_named(None, None, b"td").unwrap();
-        let parsed = dom.parse_fragment(td, b"<tr><p>x", false).unwrap();
+        let parsed = dom.parse_fragment(td, b"<tr><b>x</b>", false).unwrap();
         let mut out = Vec::new();
         dom.write_html(parsed.fragment, false, &mut out);
-        assert_eq!(String::from_utf8(out).unwrap(), "<p>x</p>");
+        assert_eq!(String::from_utf8(out).unwrap(), "<tr></tr><b>x</b>");
+        let tr = dom.first_child(parsed.fragment).unwrap();
+        let b = dom.next_sibling(tr).unwrap();
+        assert_eq!(dom.element_ns(tr), Some(ElementNs::None));
+        assert_eq!(dom.element_ns(b), Some(ElementNs::Known(Namespace::Html)));
+        let r = dom.new_element_named(Some(b"urn:x"), None, b"r").unwrap();
+        let parsed = dom.parse_fragment(r, b"<item xlink:href=a>1</item>", false).unwrap();
+        let item = dom.first_child(parsed.fragment).unwrap();
+        assert!(dom.namespace_url(item).unwrap().eq_str("urn:x"));
+        assert_eq!((name(&dom, item), dom.prefix(item)), ("item".to_owned(), None));
+        let a = dom.attributes(item).next().unwrap();
+        assert_eq!(a.ns, madcawl_html::AttrNamespace::XLink);
+        assert_eq!(dom.namespace_key(item), dom.namespace_key(r));
+        assert_eq!(dom.audit().mismatches(), 0);
     }
 }

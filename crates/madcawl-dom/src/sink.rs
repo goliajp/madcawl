@@ -5,6 +5,7 @@ use madcawl_str::{Atom, DomString, atom};
 
 use crate::attrs::Unit;
 use crate::dom::{Dom, NodeId};
+use crate::names::ElementNs;
 use crate::node::{
     HAS_CLASS, HAS_ID, HAS_STYLE, INERT, LOOSE, NS_SHIFT, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
 };
@@ -36,6 +37,7 @@ impl Dom {
             Namespace::Html => 0,
             Namespace::Svg => 1,
             Namespace::MathMl => 2,
+            Namespace::Other => unreachable!("an element of another namespace is made by name"),
         };
         let n = self.m(el);
         n.name = local.index();
@@ -117,6 +119,24 @@ impl Dom {
 }
 
 impl Dom {
+    /// An element the parser makes, in the node document it parses
+    /// into, with the start tag's attributes.
+    pub(crate) fn create_parsed(&mut self, ns: ElementNs, local: Atom, attrs: Attrs<'_>) -> NodeId {
+        let el = self.element_named(ns, None, local, self.doc).expect(FULL);
+        // 16 bytes for the block's head, 16 for each attribute
+        if !attrs.is_empty() && self.charge(16) {
+            self.m(el).attrs = self.attrs.alloc(attrs.len());
+        }
+        // past the byte limit the rest is left out; a value the id or
+        // class table refuses leaves only itself out
+        for a in attrs.iter() {
+            if !self.add_attr(el, a) && self.cut.is_some() {
+                break;
+            }
+        }
+        NodeId::at(el)
+    }
+
     /// Whether the parser may put `child` into `parent`: a document
     /// takes one element child ("insert an element at the adjusted
     /// insertion location" gives up otherwise), and no node goes into
@@ -144,19 +164,7 @@ impl TreeSink for Dom {
     }
 
     fn create_element(&mut self, ns: Namespace, local: Atom, attrs: Attrs<'_>) -> NodeId {
-        let el = self.element(ns, local, self.doc).expect(FULL);
-        // 16 bytes for the block's head, 16 for each attribute
-        if !attrs.is_empty() && self.charge(16) {
-            self.m(el).attrs = self.attrs.alloc(attrs.len());
-        }
-        // past the byte limit the rest is left out; a value the id or
-        // class table refuses leaves only itself out
-        for a in attrs.iter() {
-            if !self.add_attr(el, a) && self.cut.is_some() {
-                break;
-            }
-        }
-        NodeId::at(el)
+        self.create_parsed(ElementNs::Known(ns), local, attrs)
     }
 
     fn create_comment(&mut self, data: &[u8]) -> NodeId {
