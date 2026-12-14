@@ -9,6 +9,7 @@ use madcawl_str::DomString;
 
 use crate::dom::{Dom, NodeId};
 use crate::node::{LOOSE, NodeKind, TYPE_MASK, TYPE_SHIFT};
+use crate::tree::Extra;
 
 /// A document's content type: `text/html` makes it an HTML document,
 /// the others an XML document.
@@ -82,7 +83,7 @@ impl Dom {
             self.bytes -= cost;
             return None;
         };
-        self.rare_mut(d).doctype = Some(Box::new(strings));
+        self.rare_mut(d).extra = Some(Box::new(Extra::Doctype(strings)));
         Some(NodeId::at(d))
     }
 }

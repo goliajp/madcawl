@@ -11,12 +11,20 @@ pub(crate) struct Rare {
     pub contents: u32,
     pub inert: u32,
     pub form: u32,
-    pub doctype: Option<Box<[DomString; 3]>>,
+    pub extra: Option<Box<Extra>>,
     /// A select's first option and first selectedcontent below it, when
     /// `select_known`; otherwise found again by a scan.
     pub select_option: u32,
     pub select_content: u32,
     pub select_known: bool,
+}
+
+/// What only one kind of node has in its rare data.
+pub(crate) enum Extra {
+    /// A doctype's name, public id and system id.
+    Doctype([DomString; 3]),
+    /// An element's name, as far as the node does not hold it.
+    Name(crate::names::RareName),
 }
 
 /// What changed, as styles and later observers need to know.

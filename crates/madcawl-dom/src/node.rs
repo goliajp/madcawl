@@ -60,7 +60,8 @@ const _: () = assert!(size_of::<usize>() == 8);
 
 /// The kind, in the low three bits; 0 is a free slot.
 pub(crate) const KIND_MASK: u32 = 0b111;
-/// An element's namespace: 0 HTML, 1 SVG, 2 MathML.
+/// An element's namespace: 0 HTML, 1 SVG, 2 MathML, 3 none or another
+/// (`names.rs`).
 pub(crate) const NS_SHIFT: u32 = 3;
 pub(crate) const NS_MASK: u32 = 0b11 << NS_SHIFT;
 /// The node's root is a document.

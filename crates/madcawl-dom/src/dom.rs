@@ -14,7 +14,7 @@ pub use crate::node_id::NodeId;
 use crate::node::{IN_DOCUMENT, INERT, KIND_MASK, NS_MASK, NS_SHIFT, Node, NodeKind};
 use crate::short::ShortStrings;
 use crate::text::Tail;
-use crate::tree::Rare;
+use crate::tree::{Extra, Rare};
 
 pub struct Dom {
     pub(crate) arena: Arena,
@@ -183,12 +183,16 @@ impl Dom {
         })
     }
 
+    /// The namespace of an element the parser could have made; `None` for
+    /// another node and for an element in no or another namespace, which
+    /// `element_ns` tells apart.
     pub fn namespace(&self, n: NodeId) -> Option<Namespace> {
         let f = self.n(n.index()).flags;
         let ns = match (f & NS_MASK) >> NS_SHIFT {
             0 => Namespace::Html,
             1 => Namespace::Svg,
-            _ => Namespace::MathMl,
+            2 => Namespace::MathMl,
+            _ => return None,
         };
         (f & KIND_MASK == NodeKind::Element as u32).then_some(ns)
     }
@@ -238,8 +242,10 @@ impl Dom {
 
     /// A DOCTYPE's name, public id and system id.
     pub fn doctype(&self, n: NodeId) -> Option<&[DomString; 3]> {
-        let r = self.n(n.index()).rare;
-        self.rare[r as usize].doctype.as_deref().filter(|_| r != 0)
+        match self.rare[self.n(n.index()).rare as usize].extra.as_deref() {
+            Some(Extra::Doctype(strings)) => Some(strings),
+            _ => None,
+        }
     }
 
     /// A template element's contents.

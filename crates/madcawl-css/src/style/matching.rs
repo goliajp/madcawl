@@ -6,8 +6,8 @@
 
 use std::{borrow::Cow, cell::RefCell};
 
-use madcawl_dom::{Dom, NodeId, NodeKind};
-use madcawl_html::{AttrNamespace, Namespace as ElementNs};
+use madcawl_dom::{Dom, ElementNs, NodeId, NodeKind};
+use madcawl_html::AttrNamespace;
 use madcawl_str::{Atom, DomString};
 
 use crate::Name;
@@ -85,7 +85,7 @@ impl Matcher<'_, '_> {
     }
 
     pub(crate) fn is_html(&self, el: NodeId) -> bool {
-        self.dom.namespace(el) == Some(ElementNs::Html)
+        self.dom.in_html_namespace(el)
     }
 
     pub(crate) fn is_root(&self, el: NodeId) -> bool {
@@ -171,11 +171,16 @@ impl Matcher<'_, '_> {
     fn ns_ok(&self, k: u32, ns: Namespace, el: NodeId) -> bool {
         let url = match ns {
             Namespace::Implicit(None) | Namespace::Any => return true,
-            Namespace::None => return false,
+            Namespace::None => return self.dom.element_ns(el) == Some(ElementNs::None),
             Namespace::Implicit(Some(url)) | Namespace::Prefix { url, .. } => url,
         };
-        let want = self.rules.sheets[k as usize].ns[url.index()];
-        want.is_some() && self.dom.namespace(el) == want
+        match self.dom.element_ns(el) {
+            Some(ElementNs::Known(ns)) => self.rules.sheets[k as usize].ns[url.index()] == Some(ns),
+            Some(ElementNs::Other(ns)) => ns == self.atom(k, url),
+            // `@namespace ""` names the null namespace
+            Some(ElementNs::None) => self.name(k, url).is_empty(),
+            None => false,
+        }
     }
 
     fn simple(&self, k: u32, c: &Component, el: NodeId, parent: u32) -> bool {

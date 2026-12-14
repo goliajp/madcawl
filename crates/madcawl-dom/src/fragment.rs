@@ -115,8 +115,12 @@ impl Dom {
         }
         let owner = self.n(context.index()).owner;
         let fragment = NodeId::at(self.new_node(NodeKind::Fragment, owner).expect("room for the fragment"));
-        let ns = self.namespace(context).expect("an element");
-        let local = self.local_name(context).expect("an element");
+        // the tree builder knows only its own namespaces: an element of
+        // another is a context like a `div`, whatever its local name
+        let (ns, local) = match self.namespace(context) {
+            Some(ns) => (ns, self.local_name(context).expect("an element")),
+            None => (Namespace::Html, atom!("div")),
+        };
         let attrs = self.context_attrs(context, ns, local);
         let quirks = crate::node::quirks(self.n(owner).flags);
         let form = std::iter::successors(Some(context), |&n| self.parent(n))

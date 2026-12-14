@@ -5,6 +5,7 @@
 
 use crate::dom::{Dom, NodeId};
 use crate::node::NodeKind;
+use crate::tree::Extra;
 
 impl Dom {
     /// A copy of `n`, and of everything below it when `deep`; `None`
@@ -48,7 +49,7 @@ impl Dom {
             NodeKind::Doctype => {
                 let strings = self.doctype(NodeId::at(x)).expect("a doctype's strings").clone();
                 let d = self.new_node(NodeKind::Doctype, doc)?;
-                self.rare_mut(d).doctype = Some(Box::new(strings));
+                self.rare_mut(d).extra = Some(Box::new(Extra::Doctype(strings)));
                 d
             }
             NodeKind::Fragment => self.new_node(NodeKind::Fragment, doc)?,
@@ -98,7 +99,7 @@ impl Dom {
         }
         match kind {
             NodeKind::Element => {
-                if self.namespace(a) != self.namespace(b) || self.local_name(a) != self.local_name(b) {
+                if self.element_ns(a) != self.element_ns(b) || self.prefix(a) != self.prefix(b) || self.local_name(a) != self.local_name(b) {
                     return false;
                 }
                 let n = self.attributes(a).count();

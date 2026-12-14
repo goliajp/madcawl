@@ -32,7 +32,7 @@ impl Matcher<'_, '_> {
         let ty = |x: NodeId| {
             (
                 self.dom.local_name(x),
-                self.dom.namespace(x).map(|n| n as u8),
+                self.dom.namespace_key(x),
             )
         };
         let mut types: HashMap<_, u32> = HashMap::new();

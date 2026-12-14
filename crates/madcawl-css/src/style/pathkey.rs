@@ -113,8 +113,7 @@ impl Run<'_, '_> {
         let f = &self.prep.features;
         self.sig.clear();
         let name = dom.local_name(el).map_or(0, |a| u64::from(a.index()));
-        let ns = dom.namespace(el).map_or(9, |n| n as u64);
-        self.sig.push(name | ns << 32);
+        self.sig.push(name | u64::from(dom.namespace_key(el)) << 32);
         // only the id and classes some selector names, by their text: the
         // DOM gives back id atoms and class list numbers no element holds
         // any more, and may give them to other values later

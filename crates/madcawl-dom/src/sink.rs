@@ -8,7 +8,7 @@ use crate::dom::{Dom, NodeId};
 use crate::node::{
     HAS_CLASS, HAS_ID, HAS_STYLE, INERT, LOOSE, NS_SHIFT, NodeKind, QUIRKS_MASK, QUIRKS_SHIFT,
 };
-use crate::tree::Change;
+use crate::tree::{Change, Extra};
 
 const FULL: &str = "the parser stops while there is room for its nodes";
 
@@ -185,7 +185,7 @@ impl TreeSink for Dom {
             self.string(system_id),
         ];
         let d = self.new_node(NodeKind::Doctype, self.doc).expect(FULL);
-        self.rare_mut(d).doctype = Some(Box::new(strings));
+        self.rare_mut(d).extra = Some(Box::new(Extra::Doctype(strings)));
         self.insert(self.doc, d, 0);
     }
 
