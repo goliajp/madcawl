@@ -138,6 +138,8 @@ interface Node : EventTarget {
   readonly attribute unsigned short nodeType;
   readonly attribute DOMString nodeName;
 
+  readonly attribute USVString baseURI;
+
   readonly attribute boolean isConnected;
   readonly attribute Document? ownerDocument;
   readonly attribute Node? parentNode;

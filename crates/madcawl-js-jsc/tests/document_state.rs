@@ -130,3 +130,26 @@ fn a_document_tells_its_url_and_encoding() {
     let blank = "about:blank,true,UTF-8,UTF-8,UTF-8";
     assert_eq!(String::from_utf8(b).unwrap(), format!("https://a.test/x?y#z,true,Shift_JIS,Shift_JIS,Shift_JIS|{blank}|{blank}|{blank}"));
 }
+
+#[test]
+fn a_node_and_an_attr_tell_their_documents_base_url() {
+    let mut e = Jsc::new();
+    let mut h = DomHost::new(&mut e, Dom::new());
+    h.install_window(&mut e);
+    assert!(h.set_url("https://a.test/x?y#z"));
+    h.parse_document(&mut e, b"<p id=a>t</p><iframe></iframe>");
+    let src = "const p = document.querySelector('p'), f = document.querySelector('iframe').contentDocument;
+        const o = document.implementation.createHTMLDocument();
+        [document, p, p.firstChild, p.getAttributeNode('id'), document.createAttribute('b'), f, f.body,
+            o.body].map(n => n.baseURI).join('|')";
+    let (url, realm) = (DomString::from_wtf8(b"base"), h.realm);
+    let r = e.evaluate(&mut h, realm, &DomString::from_wtf8(src.as_bytes()), &ScriptOrigin { url: &url, line: 1, column: 0 });
+    let mut b = Vec::new();
+    e.to_string(&mut h, r.get()).expect("a string").write_wtf8(&mut b);
+    e.release(r);
+    h.close(&mut e);
+    let u = "https://a.test/x?y#z";
+    // an about:blank frame takes its parent's base URL; a document of no
+    // navigable has its own URL, about:blank
+    assert_eq!(String::from_utf8(b).unwrap(), format!("{u}|{u}|{u}|{u}|{u}|{u}|{u}|about:blank"));
+}

@@ -97,6 +97,15 @@ pub(crate) fn owner_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: Sid
     }
 }
 
+/// The base URL of the element's node document, or the document's for
+/// one on no element.
+pub(crate) fn base_uri<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<String, Thrown> {
+    match h.attr(this).element() {
+        Some(el) => super::node::base_uri(e, h, el),
+        None => Ok(h.base_url(h.dom.document()).as_str().to_owned()),
+    }
+}
+
 pub(crate) fn none<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: SideRef) -> Result<Option<NodeId>, Thrown> {
     Ok(None)
 }
