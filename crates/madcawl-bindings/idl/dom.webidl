@@ -175,6 +175,8 @@ interface Node : EventTarget {
 
 [Exposed=Window]
 interface Element : Node {
+  readonly attribute DOMString? namespaceURI;
+  readonly attribute DOMString? prefix;
   readonly attribute DOMString localName;
   readonly attribute DOMString tagName;
 
@@ -263,15 +265,13 @@ interface Document : Node {
   boolean hasFocus();
 
   [NewObject] Element createElement(DOMString localName);
-  // an element of the HTML, SVG or MathML namespace with no prefix: no
-  // other is kept, and asking for one is a NotSupportedError
   [NewObject] Element createElementNS(DOMString? namespace, DOMString qualifiedName);
   [NewObject] DocumentFragment createDocumentFragment();
   [NewObject] Text createTextNode(DOMString data);
   [NewObject] Comment createComment(DOMString data);
   [NewObject] ProcessingInstruction createProcessingInstruction(DOMString target, DOMString data);
   [NewObject] Attr createAttribute(DOMString localName);
-  // as Element's setAttributeNS, for the namespace and the prefix
+  // as Element's setAttributeNS, for the namespaces and prefixes kept
   [NewObject] Attr createAttributeNS(DOMString? namespace, DOMString qualifiedName);
 
   Element? getElementById(DOMString elementId);

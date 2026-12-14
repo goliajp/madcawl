@@ -1,5 +1,5 @@
 //! `document.createElementNS` on JavaScriptCore: the DOM Standard's name
-//! and namespace checks, and elements of the namespaces the DOM keeps.
+//! and namespace checks, and elements of any namespace and prefix.
 
 use madcawl_bindings::DomHost;
 use madcawl_dom::Dom;
@@ -25,7 +25,7 @@ fn eval(html: &str, src: &str) -> String {
 }
 
 #[test]
-fn elements_of_the_kept_namespaces() {
+fn elements_of_the_parsers_namespaces() {
     let src = "var S = 'http://www.w3.org/2000/svg', s = document.createElementNS(S, 'linearGradient'),
   h = document.createElementNS('http://www.w3.org/1999/xhtml', 'DIV'), m = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'mi');
 s.setAttribute('id', 'g'); document.body.appendChild(s);
@@ -36,13 +36,43 @@ return [s.localName, s.tagName, h.localName, h.tagName, m.localName, s instanceo
 
 #[test]
 fn bad_names_and_namespaces_throw_in_the_standard_order() {
-    let src = "var out = [], S = 'http://www.w3.org/2000/svg';
-for (const [ns, n] of [[S, ''], [S, 'a b'], [S, ':a'], [S, 'a:'], [null, 'p:a'], ['', 'p:a'], [S, 'xml:a'], [S, 'xmlns'],
-  ['http://www.w3.org/2000/xmlns/', 'a'], [S, 'p:a'], ['urn:x', 'a'], [null, 'a'], [S, 'a:b:c']]) {
+    let src = "var out = [], S = 'http://www.w3.org/2000/svg', X = 'http://www.w3.org/2000/xmlns/';
+for (const [ns, n] of [[S, ''], [S, 'a b'], [S, ':a'], [S, 'a:'], [null, '1a'], [null, 'a:1'], [S, '_}'], [null, 'p:a'], [null, '1:a'], ['', 'p:a'],
+  [S, 'xml:a'], [S, 'xmlns'], [S, 'xmlns:a'], [X, 'a'], [X, 'a:xmlns'],
+  [S, 'p:a'], ['urn:x', 'a'], [null, 'a'], [S, 'a:b:c'], ['urn:x', '1:a'], [null, 'a}<'], [X, 'xmlns:a'], [X, 'xmlns'], [null, '\\u0300']]) {
   try { document.createElementNS(ns, n); out.push('ok'); } catch (x) { out.push(x.name); }
 }
 return out.join();";
-    let want = "InvalidCharacterError,InvalidCharacterError,InvalidCharacterError,InvalidCharacterError,NamespaceError,NamespaceError,\
-NamespaceError,NamespaceError,NamespaceError,NotSupportedError,NotSupportedError,NotSupportedError,NotSupportedError";
+    let want = [["InvalidCharacterError"; 7].join(","), ["NamespaceError"; 8].join(","), ["ok"; 9].join(",")].join(",");
     assert_eq!(eval("<body>", src), want);
+}
+
+#[test]
+fn an_element_keeps_its_namespace_prefix_and_local_name() {
+    let src = "const X = 'http://www.w3.org/1999/xhtml', show = e => [e.namespaceURI, e.prefix, e.localName, e.tagName, e.nodeName, e instanceof HTMLElement].join(' ');
+return [document.createElementNS('urn:x', 'a:b:c'), document.createElementNS('', 'DiV'), document.createElementNS(X, 'h:span'),
+  document.createElementNS('urn:x', 'p:B').cloneNode(), document.body, document.createElement('x:Y')].map(show).join('|');";
+    let want = "urn:x a b:c a:b:c a:b:c false|  DiV DiV DiV false|http://www.w3.org/1999/xhtml h span H:SPAN H:SPAN true|\
+urn:x p B p:B p:B false|http://www.w3.org/1999/xhtml  body BODY BODY true|http://www.w3.org/1999/xhtml  x:y X:Y X:Y true";
+    assert_eq!(eval("<body>", src), want);
+}
+
+#[test]
+fn collections_selectors_and_markup_see_the_name() {
+    let src = "const X = 'http://www.w3.org/1999/xhtml', b = document.body, add = (ns, n) => b.appendChild(document.createElementNS(ns, n));
+const [n, u, h] = [add(null, 'i'), add('urn:x', 'a:i'), add(X, 'h:i')], by = s => b.getElementsByTagName(s).length;
+const all = s => [...b.querySelectorAll(s)].map(e => [n, u, h].indexOf(e)).join('');
+return [by('i'), by('a:i'), by('h:i'), by('H:I'), all('i'), all('|i'), all('*|i'), all('i:first-of-type'), all('i:only-of-type'), b.innerHTML,
+  n.isEqualNode(u), u.isEqualNode(document.createElementNS('urn:x', 'a:i')), u.isEqualNode(document.createElementNS('urn:x', 'b:i'))].join(' ');";
+    assert_eq!(eval("<body>", src), "1 1 1 1 012 0 012 012 012 <i></i><a:i></a:i><i></i> false true false");
+}
+
+#[test]
+fn elements_that_only_share_a_name_with_an_html_one_are_plain() {
+    let src = "const b = document.body, s = document.createElementNS('urn:x', 'script');
+s.textContent = 'window.ran = 1'; b.appendChild(s);
+const t = document.createElementNS(null, 'td'); b.appendChild(t); t.innerHTML = '<tr><b>x</b>';
+t.setAttribute('AbC', '1');
+return [window.ran, t.innerHTML, t.firstChild.namespaceURI, t.getAttributeNames()].join(' ');";
+    assert_eq!(eval("<body>", src), " <b>x</b> http://www.w3.org/1999/xhtml AbC");
 }
