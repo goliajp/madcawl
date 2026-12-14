@@ -30,20 +30,33 @@ pub(crate) struct RareName {
 
 impl Dom {
     /// An element named `local` with `prefix` in the namespace `url`
-    /// (null for `None`), otherwise as `new_element`.
+    /// (null for `None`), otherwise as `new_element`. The URL of another
+    /// namespace and the prefix are counted against the byte limit: the
+    /// DOM holds their names for as long as it lives.
     pub fn new_element_named(&mut self, url: Option<&[u8]>, prefix: Option<&[u8]>, local: &[u8]) -> Option<NodeId> {
-        let ns = match url {
-            None => ElementNs::None,
-            Some(u) => [Namespace::Html, Namespace::Svg, Namespace::MathMl]
+        let known = url.and_then(|u| {
+            [Namespace::Html, Namespace::Svg, Namespace::MathMl]
                 .into_iter()
                 .find(|k| k.url().as_bytes() == u)
-                .map_or_else(|| ElementNs::Other(self.atoms.hold(u)), ElementNs::Known),
+        });
+        let other = url.filter(|_| known.is_none());
+        let cost = other.map_or(0, <[u8]>::len) + prefix.map_or(0, <[u8]>::len);
+        if !self.take(cost) {
+            return None;
+        }
+        let ns = match (known, other) {
+            (Some(k), _) => ElementNs::Known(k),
+            (None, Some(u)) => ElementNs::Other(self.atoms.hold(u)),
+            (None, None) => ElementNs::None,
         };
         let prefix = prefix.map(|p| self.atoms.hold(p));
         let local = self.atoms.hold(local);
         let cut = self.cut;
         let el = self.element_named(ns, prefix, local, self.doc);
         self.cut = cut;
+        if el.is_none() {
+            self.bytes -= cost;
+        }
         el.map(NodeId::at)
     }
 
@@ -233,5 +246,29 @@ mod tests {
         assert_eq!(a.ns, madcawl_html::AttrNamespace::XLink);
         assert_eq!(dom.namespace_key(item), dom.namespace_key(r));
         assert_eq!(dom.audit().mismatches(), 0);
+    }
+
+    #[test]
+    fn a_namespace_url_and_prefix_count_against_the_byte_limit() {
+        let mut dom = Dom::with_limits(crate::Limits { bytes: 12, ..crate::Limits::default() });
+        assert!(dom.new_element_named(Some(b"urn:too-long"), Some(b"p"), b"a").is_none());
+        let html = Namespace::Html.url().as_bytes();
+        assert!(dom.new_element_named(Some(html), None, b"a").is_some(), "a known URL is no new name");
+        assert_eq!(dom.bytes(), 0);
+        assert!(dom.new_element_named(Some(b"urn:x"), Some(b"p"), b"a").is_some());
+        assert_eq!(dom.bytes(), 6);
+        assert!(dom.new_element_named(Some(b"urn:y"), Some(b"pq"), b"a").is_none());
+        assert_eq!(dom.bytes(), 6);
+    }
+
+    #[test]
+    fn an_element_refused_at_the_node_limit_spends_no_bytes() {
+        let nodes = 2 * crate::HEADROOM;
+        let mut dom = Dom::with_limits(crate::Limits { nodes, ..crate::Limits::default() });
+        for _ in 1..nodes {
+            assert!(dom.new_fragment().is_some());
+        }
+        assert!(dom.new_element_named(Some(b"urn:x"), Some(b"p"), b"a").is_none());
+        assert_eq!(dom.bytes(), 0);
     }
 }
