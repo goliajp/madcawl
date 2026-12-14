@@ -32,7 +32,8 @@ impl Dom {
     /// An element named `local` with `prefix` in the namespace `url`
     /// (null for `None`), otherwise as `new_element`. The URL of another
     /// namespace and the prefix are counted against the byte limit: the
-    /// DOM holds their names for as long as it lives.
+    /// DOM holds their names for as long as it lives, so a name first
+    /// held here stays counted even when no element is made.
     pub fn new_element_named(&mut self, url: Option<&[u8]>, prefix: Option<&[u8]>, local: &[u8]) -> Option<NodeId> {
         let known = url.and_then(|u| {
             [Namespace::Html, Namespace::Svg, Namespace::MathMl]
@@ -41,6 +42,8 @@ impl Dom {
         });
         let other = url.filter(|_| known.is_none());
         let cost = other.map_or(0, <[u8]>::len) + prefix.map_or(0, <[u8]>::len);
+        let held_before = |n: Option<&[u8]>| n.filter(|n| self.atoms.holds(n)).map_or(0, <[u8]>::len);
+        let refund = held_before(other) + held_before(prefix);
         if !self.take(cost) {
             return None;
         }
@@ -55,7 +58,7 @@ impl Dom {
         let el = self.element_named(ns, prefix, local, self.doc);
         self.cut = cut;
         if el.is_none() {
-            self.bytes -= cost;
+            self.bytes -= refund;
         }
         el.map(NodeId::at)
     }
@@ -262,13 +265,21 @@ mod tests {
     }
 
     #[test]
-    fn an_element_refused_at_the_node_limit_spends_no_bytes() {
+    fn an_element_refused_at_the_node_limit_counts_only_the_names_it_left_held() {
         let nodes = 2 * crate::HEADROOM;
         let mut dom = Dom::with_limits(crate::Limits { nodes, ..crate::Limits::default() });
         for _ in 1..nodes {
             assert!(dom.new_fragment().is_some());
         }
-        assert!(dom.new_element_named(Some(b"urn:x"), Some(b"p"), b"a").is_none());
-        assert_eq!(dom.bytes(), 0);
+        // the names are held from now on, and stay counted
+        assert!(dom.new_element_named(Some(b"urn:x"), Some(b"zq"), b"a").is_none());
+        assert_eq!(dom.bytes(), 7);
+        assert!(dom.new_element_named(Some(b"urn:x"), Some(b"zq"), b"a").is_none());
+        assert_eq!(dom.bytes(), 7, "names held already cost nothing more");
+        let held = dom.atoms.len();
+        for i in 0..4 {
+            assert!(dom.new_element_named(Some(format!("urn:y{i}").as_bytes()), Some(b"zq"), b"a").is_none());
+        }
+        assert_eq!((dom.atoms.len() - held, dom.bytes()), (4, 7 + 4 * 6));
     }
 }
