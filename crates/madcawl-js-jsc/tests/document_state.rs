@@ -110,3 +110,23 @@ fn a_windowless_document_has_no_focus() {
     let src = "const d = document.querySelector('iframe').contentDocument; return [document.hasFocus(), d.hasFocus()].join();";
     assert_eq!(run("<iframe srcdoc='<p>x'></iframe>", src), "false,false");
 }
+
+#[test]
+fn a_document_tells_its_url_and_encoding() {
+    let mut e = Jsc::new();
+    let mut h = DomHost::new(&mut e, Dom::new());
+    h.install_window(&mut e);
+    assert!(h.set_url("https://a.test/x?y#z"));
+    h.set_encoding(madcawl_bindings::Encoding::ShiftJis);
+    h.parse_document(&mut e, b"<iframe></iframe>");
+    let src = "[document, document.querySelector('iframe').contentDocument, document.implementation.createHTMLDocument(),
+        document.implementation.createDocument('urn:x', 'a')].map(d => [d.URL, d.documentURI === d.URL, d.characterSet, d.charset, d.inputEncoding]).join('|')";
+    let (url, realm) = (DomString::from_wtf8(b"state"), h.realm);
+    let r = e.evaluate(&mut h, realm, &DomString::from_wtf8(src.as_bytes()), &ScriptOrigin { url: &url, line: 1, column: 0 });
+    let mut b = Vec::new();
+    e.to_string(&mut h, r.get()).expect("a string").write_wtf8(&mut b);
+    e.release(r);
+    h.close(&mut e);
+    let blank = "about:blank,true,UTF-8,UTF-8,UTF-8";
+    assert_eq!(String::from_utf8(b).unwrap(), format!("https://a.test/x?y#z,true,Shift_JIS,Shift_JIS,Shift_JIS|{blank}|{blank}|{blank}"));
+}

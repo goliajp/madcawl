@@ -106,11 +106,11 @@ pub trait ScriptPage {
     fn close(self: Box<Self>, dom: &mut Dom);
 }
 
-/// Starts a document of WTF-8 `html` at `url` with its scripts run,
+/// Starts a document of WTF-8 `html`, decoded from `encoding`, at `url` with its scripts run,
 /// `document.cookie` in `cookies` when the page has a network, each
 /// stopped once it has run for `limit` at a stretch, for a viewport of
 /// `viewport` CSS px.
-pub type Open = fn(html: &[u8], url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage>;
+pub type Open = fn(html: &[u8], encoding: Encoding, url: &str, cookies: Option<Box<dyn Cookies>>, limit: Option<Duration>, viewport: (f32, f32)) -> Box<dyn ScriptPage>;
 
 /// What a new document's script starts with: whether its animation
 /// frames are stopped, and its viewport in CSS px.
@@ -149,7 +149,7 @@ pub(crate) fn open(
     let (url, masked, status) = commit;
     // the parser runs the first scripts as it starts
     super::watch::stage("script");
-    let mut page = open(&html, &url, cookies, limit, start.viewport);
+    let mut page = open(&html, encoding, &url, cookies, limit, start.viewport);
     page.set_frames_stopped(start.frames_stopped);
     super::watch::stage("network");
     Some(Scripting { page, encoding, sheets: Default::default(), fetches: HashMap::new(), asked: 0, frames: HashMap::new(), frames_asked: 0, requests: ScriptFetches::default(), ran: 0, quiet_until: None, url, masked, navigation: None, status })

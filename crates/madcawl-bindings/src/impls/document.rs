@@ -9,7 +9,10 @@ pub(crate) use super::collections::{
     child_element_count, children, first_element_child, get_elements_by_class_name, get_elements_by_tag_name,
     last_element_child,
 };
-pub(crate) use super::document_state::{compat_mode, default_view, has_focus, ready_state, set_title, title};
+pub(crate) use super::document_state::{
+    character_set, character_set as charset, character_set as input_encoding, compat_mode, default_view, document_uri, document_uri as url, has_focus, ready_state,
+    set_title, title,
+};
 pub(crate) use super::style_sheets::style_sheets;
 pub(crate) use super::attributes_ns::create_attribute_ns;
 use super::names::{valid_attribute_local_name, valid_element_local_name, validate_and_extract};

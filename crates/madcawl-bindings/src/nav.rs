@@ -50,6 +50,8 @@ impl fmt::Display for Navigation {
 
 pub(crate) struct Nav<E: Engine> {
     pub url: Url,
+    /// The encoding the document was decoded from
+    pub encoding: madcawl_html::Encoding,
     /// `about:blank`, the URL of every document but the main one
     pub blank: Url,
     /// The session history's entries and the current one's index: this
@@ -76,6 +78,7 @@ impl<E: Engine> Nav<E> {
     pub fn new() -> Self {
         Nav {
             url: Url::parse("about:blank").expect("a valid URL"),
+            encoding: madcawl_html::Encoding::Utf8,
             blank: Url::parse("about:blank").expect("a valid URL"),
             length: 1,
             index: 0,
@@ -123,6 +126,12 @@ impl<E: Engine> DomHost<E> {
     /// The document's URL, `about:blank` until the embedder sets it.
     pub fn url(&self) -> &str {
         self.nav.url.as_str()
+    }
+
+    /// The encoding the document's bytes were decoded from, which script
+    /// reads as `characterSet`: UTF-8 until the embedder sets it.
+    pub fn set_encoding(&mut self, encoding: madcawl_html::Encoding) {
+        self.nav.encoding = encoding;
     }
 
     /// The base URL of document `doc`: its URL, as no `base` element is

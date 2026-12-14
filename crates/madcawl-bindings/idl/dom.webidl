@@ -244,7 +244,12 @@ interface Element : Node {
 [Exposed=Window]
 interface Document : Node {
   [SameObject] readonly attribute DOMImplementation implementation;
+  readonly attribute USVString URL;
+  readonly attribute USVString documentURI;
   readonly attribute DOMString compatMode;
+  readonly attribute DOMString characterSet;
+  readonly attribute DOMString charset;
+  readonly attribute DOMString inputEncoding;
   readonly attribute DOMString contentType;
   readonly attribute DocumentType? doctype;
   readonly attribute Element? documentElement;
