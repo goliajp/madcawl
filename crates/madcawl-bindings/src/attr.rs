@@ -34,6 +34,8 @@ pub(crate) struct AttrState {
     pub local: Atom,
     /// The value while it is on no element.
     pub value: DomString,
+    /// Its node document, by a count, while it is on no element.
+    pub document: Option<Held>,
 }
 
 impl AttrState {
@@ -108,22 +110,33 @@ impl<E: Engine> DomHost<E> {
         if let Some(&r) = self.attrs.by_attr.get(&key(el, ns, local)) {
             return r;
         }
-        let state = AttrState { owner: None, ns, prefix, local, value: DomString::empty() };
+        let state = AttrState { owner: None, ns, prefix, local, value: DomString::empty(), document: None };
         let r = self.sides.add(SideData::Attr(state));
         self.own_attr(r, el);
         r
     }
 
-    /// A new `Attr` on no element.
-    pub(crate) fn loose_attr(&mut self, local: Atom) -> SideRef {
-        self.loose_attr_ns(AttrNamespace::None, None, local)
+    /// A new `Attr` of document `doc` on no element.
+    pub(crate) fn loose_attr(&mut self, doc: NodeId, local: Atom) -> SideRef {
+        self.loose_attr_ns(doc, AttrNamespace::None, None, local)
     }
 
-    /// A new `Attr` in namespace `ns` with `prefix` (a static atom) on no
-    /// element.
-    pub(crate) fn loose_attr_ns(&mut self, ns: AttrNamespace, prefix: Option<Atom>, local: Atom) -> SideRef {
-        let state = AttrState { owner: None, ns, prefix, local, value: DomString::empty() };
+    /// A new `Attr` of document `doc` in namespace `ns` with `prefix` (a
+    /// static atom) on no element.
+    pub(crate) fn loose_attr_ns(&mut self, doc: NodeId, ns: AttrNamespace, prefix: Option<Atom>, local: Atom) -> SideRef {
+        let document = Some(self.hold_target(Target::Node(doc)));
+        let state = AttrState { owner: None, ns, prefix, local, value: DomString::empty(), document };
         self.sides.add(SideData::Attr(state))
+    }
+
+    /// The node document of `Attr` `r`.
+    pub(crate) fn attr_document(&self, r: SideRef) -> NodeId {
+        let a = self.attr(r);
+        match (a.element(), &a.document) {
+            (Some(el), _) => self.dom.owner_document(el),
+            (None, Some(Held::Node(d))) => d.id(),
+            _ => unreachable!("an attribute on no element holds its document"),
+        }
     }
 
     /// The place among `el`'s attributes of the one `Attr` `r` is for.
@@ -138,6 +151,11 @@ impl<E: Engine> DomHost<E> {
         let a = self.attr_mut(r);
         a.owner = Some(held);
         a.value = DomString::empty();
+        let document = a.document.take();
+        if let Some(d) = document {
+            self.let_go_held(d);
+        }
+        let a = self.attr(r);
         let k = key(el, a.ns, a.local);
         self.attrs.by_attr.insert(k, r);
         self.attrs.owned.entry(el.index()).or_default().push(r);
@@ -167,8 +185,11 @@ impl<E: Engine> DomHost<E> {
         if let Some(mut m) = self.target_edges.remove(&r) {
             m.clear(e);
         }
-        let held = self.attr_mut(r).owner.take().expect("an attribute on its element");
-        self.attr_mut(r).value = value;
+        let document = self.hold_target(Target::Node(self.dom.owner_document(el)));
+        let a = self.attr_mut(r);
+        let held = a.owner.take().expect("an attribute on its element");
+        a.value = value;
+        a.document = Some(document);
         self.let_go_held(held);
         Some(r)
     }

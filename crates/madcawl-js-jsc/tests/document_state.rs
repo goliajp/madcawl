@@ -153,3 +153,31 @@ fn a_node_and_an_attr_tell_their_documents_base_url() {
     // navigable has its own URL, about:blank
     assert_eq!(String::from_utf8(b).unwrap(), format!("{u}|{u}|{u}|{u}|{u}|{u}|{u}|about:blank"));
 }
+
+#[test]
+fn an_attr_on_no_element_belongs_to_the_document_that_made_it() {
+    let mut e = Jsc::new();
+    let mut h = DomHost::new(&mut e, Dom::new());
+    h.install_window(&mut e);
+    assert!(h.set_url("https://a.test/x"));
+    h.parse_document(&mut e, b"<p>t</p>");
+    let src = "const o = document.implementation.createHTMLDocument();
+        const p = o.createElement('p');
+        p.setAttribute('c', '1');
+        const attrs = [o.createAttribute('b'), o.createAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href'), o.createAttribute('b').cloneNode(),
+            p.removeAttributeNode(p.getAttributeNode('c'))];
+        const mine = document.createAttribute('b');
+        document.querySelector('p').setAttributeNode(attrs[0]);
+        return attrs.map(a => a.baseURI + ':' + (a.ownerDocument === (a.ownerElement ? document : o))).join('|')
+            + '|' + mine.baseURI + ':' + (mine.ownerDocument === document)";
+    let src = format!("(function () {{ {src} }})()");
+    let (url, realm) = (DomString::from_wtf8(b"loose"), h.realm);
+    let r = e.evaluate(&mut h, realm, &DomString::from_wtf8(src.as_bytes()), &ScriptOrigin { url: &url, line: 1, column: 0 });
+    let mut b = Vec::new();
+    e.to_string(&mut h, r.get()).expect("a string").write_wtf8(&mut b);
+    e.release(r);
+    h.close(&mut e);
+    let u = "https://a.test/x";
+    // the first, set on an element of the main document, now belongs to it
+    assert_eq!(String::from_utf8(b).unwrap(), format!("{u}:true|about:blank:true|about:blank:true|about:blank:true|{u}:true"));
+}

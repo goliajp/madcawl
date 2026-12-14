@@ -34,8 +34,9 @@ fn copy_started<E: Engine>(h: &mut DomHost<E>, from: NodeId, to: NodeId) {
 /// A new attribute on no element, with this one's name and value.
 pub(crate) fn attr_clone_node<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef, _deep: bool) -> Result<SideRef, Thrown> {
     let value = super::attr::value(e, h, this)?;
+    let doc = h.attr_document(this);
     let a = h.attr(this);
-    let r = h.loose_attr_ns(a.ns, a.prefix, a.local);
+    let r = h.loose_attr_ns(doc, a.ns, a.prefix, a.local);
     h.attr_mut(r).value = value;
     Ok(r)
 }

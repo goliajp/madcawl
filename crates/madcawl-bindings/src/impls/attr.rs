@@ -89,21 +89,13 @@ pub(crate) fn is_connected<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: SideRef)
     Ok(false)
 }
 
-/// The element's node document, or the document for one on no element.
-pub(crate) fn owner_document<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<Option<NodeId>, Thrown> {
-    match h.attr(this).element() {
-        Some(el) => super::node::owner_document(e, h, el),
-        None => Ok(Some(h.dom.document())),
-    }
+pub(crate) fn owner_document<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<Option<NodeId>, Thrown> {
+    Ok(Some(h.attr_document(this)))
 }
 
-/// The base URL of the element's node document, or the document's for
-/// one on no element.
-pub(crate) fn base_uri<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<String, Thrown> {
-    match h.attr(this).element() {
-        Some(el) => super::node::base_uri(e, h, el),
-        None => Ok(h.base_url(h.dom.document()).as_str().to_owned()),
-    }
+/// The base URL of its node document.
+pub(crate) fn base_uri<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: SideRef) -> Result<String, Thrown> {
+    Ok(h.base_url(h.attr_document(this)).as_str().to_owned())
 }
 
 pub(crate) fn none<E: Engine>(_: &mut E, _: &mut DomHost<E>, _: SideRef) -> Result<Option<NodeId>, Thrown> {

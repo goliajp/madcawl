@@ -181,7 +181,7 @@ pub(crate) fn create_attribute<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: N
         n.make_ascii_lowercase();
     }
     let local = h.names.hold(&n);
-    Ok(h.loose_attr(local))
+    Ok(h.loose_attr(this, local))
 }
 
 pub(crate) fn get_element_by_id<E: Engine>(_: &mut E, h: &mut DomHost<E>, this: NodeId, id: DomString) -> Result<Option<NodeId>, Thrown> {

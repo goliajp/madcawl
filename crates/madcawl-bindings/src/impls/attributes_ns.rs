@@ -81,9 +81,9 @@ pub(crate) fn set_attribute_ns<E: Engine>(
 }
 
 /// `createAttributeNS`: an `Attr` on no element.
-pub(crate) fn create_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, _this: NodeId, ns: Option<DomString>, name: DomString) -> Result<SideRef, Thrown> {
+pub(crate) fn create_attribute_ns<E: Engine>(e: &mut E, h: &mut DomHost<E>, this: NodeId, ns: Option<DomString>, name: DomString) -> Result<SideRef, Thrown> {
     let x = validate_and_extract(e, h, ns, &name, valid_attribute_local_name)?;
     let (ns, prefix) = kept(e, h, &x)?;
     let local = h.names.hold(&x.local);
-    Ok(h.loose_attr_ns(ns, prefix, local))
+    Ok(h.loose_attr_ns(this, ns, prefix, local))
 }
